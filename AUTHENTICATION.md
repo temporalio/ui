@@ -53,6 +53,8 @@ auth:
 | `clientId`             | string   | OAuth2 client ID                                                                                                                                                      |
 | `clientSecret`         | string   | OAuth2 client secret                                                                                                                                                  |
 | `clientAssertionFile`  | string   | Path to a JWT sent as the client assertion instead of `clientSecret`. See [Client assertion](#client-assertion)                                                       |
+| `caFile`               | string   | Path to a PEM CA bundle used to verify the provider's TLS certificate                                                                                                 |
+| `caData`               | string   | Base64-encoded PEM CA bundle, as an alternative to `caFile`                                                                                                           |
 | `scopes`               | array    | OAuth2 scopes. Include `offline_access` to enable token refresh                                                                                                       |
 | `callbackUrl`          | string   | OAuth2 callback URL for your deployment                                                                                                                               |
 | `options`              | object   | Additional URL parameters for the auth redirect                                                                                                                       |
@@ -76,6 +78,8 @@ Docker deployment can be configured without supplying a custom config file.
 | `TEMPORAL_AUTH_CLIENT_ID`              | `auth.providers[0].clientId`                 | unset             |
 | `TEMPORAL_AUTH_CLIENT_SECRET`          | `auth.providers[0].clientSecret`             | unset             |
 | `TEMPORAL_AUTH_CLIENT_ASSERTION_FILE`  | `auth.providers[0].clientAssertionFile`      | unset             |
+| `TEMPORAL_AUTH_CA`                     | `auth.providers[0].caFile`                   | unset             |
+| `TEMPORAL_AUTH_CA_DATA`                | `auth.providers[0].caData`                   | unset             |
 | `TEMPORAL_AUTH_CALLBACK_URL`           | `auth.providers[0].callbackUrl`              | unset             |
 | `TEMPORAL_AUTH_SCOPES`                 | `auth.providers[0].scopes` (comma separated) | unset             |
 | `TEMPORAL_AUTH_USE_ID_TOKEN_AS_BEARER` | `auth.providers[0].useIdTokenAsBearer`       | `false`           |
