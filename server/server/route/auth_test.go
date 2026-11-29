@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -98,7 +99,14 @@ func TestAuthenticateKeepsNonceShort(t *testing.T) {
 		cookies[ck.Name] = ck.Value
 	}
 	assert.Equal(t, nonce, cookies["nonce"])
-	assert.Equal(t, returnURL, cookies["return_url"])
+
+	callback := httptest.NewRequest(http.MethodGet, "/auth/sso/callback", nil)
+	for _, ck := range rec.Result().Cookies() {
+		if ck.MaxAge > 0 {
+			callback.AddCookie(ck)
+		}
+	}
+	assert.Equal(t, returnURL, returnURLFromRequest(e.NewContext(callback, httptest.NewRecorder()), nil))
 }
 
 func TestAuthenticateClearsStaleReturnURL(t *testing.T) {
@@ -134,15 +142,32 @@ func TestAuthenticateRejectsDisallowedReturnURL(t *testing.T) {
 }
 
 func TestReturnURLFromRequest(t *testing.T) {
-	legacyNonce := base64.RawURLEncoding.EncodeToString([]byte(`{"nonce":"abc","return_url":"/legacy"}`))
+	encode := func(v string) string { return base64.RawURLEncoding.EncodeToString([]byte(v)) }
+	legacy := func(returnURL string) string {
+		return encode(`{"nonce":"abc","return_url":` + strconv.Quote(returnURL) + `}`)
+	}
+	bound := func(returnURL string) []*http.Cookie {
+		nonce, err := newNonce(returnURL)
+		assert.NoError(t, err)
+		return []*http.Cookie{{Name: "nonce", Value: nonce}, {Name: "return_url", Value: encode(returnURL)}}
+	}
+	altered := bound("/new")
+	altered[1].Value = encode("/other")
 
 	tests := []struct {
 		name    string
 		cookies []*http.Cookie
 		want    string
 	}{
-		{"return_url cookie", []*http.Cookie{{Name: "nonce", Value: "opaque"}, {Name: "return_url", Value: "/new"}}, "/new"},
-		{"legacy JSON nonce", []*http.Cookie{{Name: "nonce", Value: legacyNonce}}, "/legacy"},
+		{"return_url cookie", bound("/new"), "/new"},
+		{"characters not allowed in cookies", bound(`/w?query=a="b";c`), `/w?query=a="b";c`},
+		{"allowed origin", bound("https://app.example.com/x"), "https://app.example.com/x"},
+		{"disallowed origin", bound("https://evil.example.org/x"), "/"},
+		{"altered return_url cookie", altered, "/"},
+		{"return_url cookie without a bound nonce", []*http.Cookie{{Name: "nonce", Value: "opaque"}, {Name: "return_url", Value: encode("/new")}}, "/"},
+		{"legacy JSON nonce", []*http.Cookie{{Name: "nonce", Value: legacy("/legacy")}}, "/legacy"},
+		{"legacy JSON nonce with disallowed origin", []*http.Cookie{{Name: "nonce", Value: legacy("https://evil.example.org/x")}}, "/"},
+		{"legacy JSON nonce with stray return_url cookie", []*http.Cookie{{Name: "nonce", Value: legacy("/legacy")}, {Name: "return_url", Value: encode("/other")}}, "/legacy"},
 		{"opaque nonce only", []*http.Cookie{{Name: "nonce", Value: "opaque"}}, "/"},
 		{"no cookies", nil, "/"},
 	}
@@ -153,7 +178,7 @@ func TestReturnURLFromRequest(t *testing.T) {
 				req.AddCookie(ck)
 			}
 			c := echo.New().NewContext(req, httptest.NewRecorder())
-			assert.Equal(t, tt.want, returnURLFromRequest(c))
+			assert.Equal(t, tt.want, returnURLFromRequest(c, []string{"https://app.example.com"}))
 		})
 	}
 }

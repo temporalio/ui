@@ -23,6 +23,7 @@
 package route
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -123,8 +125,8 @@ func SetAuthRoutes(e *echo.Echo, cfgProvider *config.ConfigProviderWithRefresh) 
 
 	api := e.Group("/auth")
 	api.GET("/sso", authenticate(&oauthCfg, providerCfg.Options, serverCfg.CORS.AllowOrigins, secure))
-	api.GET("/sso/callback", authenticateCb(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, secure))
-	api.GET("/sso_callback", authenticateCb(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, secure)) // compatibility with UI v1
+	api.GET("/sso/callback", authenticateCb(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, serverCfg.CORS.AllowOrigins, secure))
+	api.GET("/sso_callback", authenticateCb(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, serverCfg.CORS.AllowOrigins, secure)) // compatibility with UI v1
 	api.GET("/refresh", refreshTokens(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, secure))
 	api.GET("/logout", logout(secure))
 }
@@ -158,20 +160,21 @@ func authenticate(config *oauth2.Config, options map[string]interface{}, allowed
 		if err != nil {
 			return echo.NewHTTPError(http.StatusInternalServerError, err)
 		}
-		nonce, err := randString()
-		if err != nil {
-			return echo.NewHTTPError(http.StatusInternalServerError, err)
-		}
 		returnURL := c.QueryParam("returnUrl")
 		if err := validateReturnURL(returnURL, allowedOrigins, c.Request().Host); err != nil {
 			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}
+		nonce, err := newNonce(returnURL)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusInternalServerError, err)
+		}
 		setCallbackCookie(c, "state", state, secure)
 		setCallbackCookie(c, "nonce", nonce, secure)
-		// The return URL travels in its own cookie so the nonce stays short and opaque:
+		// The return URL travels in its own cookie so the nonce stays short:
 		// FAPI 2.0 providers reject nonces longer than 64 characters.
+		// It is base64 encoded because cookie values cannot hold every URL character.
 		if returnURL != "" {
-			setCallbackCookie(c, "return_url", returnURL, secure)
+			setCallbackCookie(c, "return_url", base64.RawURLEncoding.EncodeToString([]byte(returnURL)), secure)
 		} else {
 			// Drop a return_url left by an earlier login that never completed or was followed by logout.
 			clearCookie(c, "return_url", secure)
@@ -202,7 +205,7 @@ func authenticate(config *oauth2.Config, options map[string]interface{}, allowed
 	}
 }
 
-func authenticateCb(ctx context.Context, oauthCfg *oauth2.Config, provider *oidc.Provider, maxSessionDuration time.Duration, refreshTokenDuration time.Duration, secure bool) func(echo.Context) error {
+func authenticateCb(ctx context.Context, oauthCfg *oauth2.Config, provider *oidc.Provider, maxSessionDuration time.Duration, refreshTokenDuration time.Duration, allowedOrigins []string, secure bool) func(echo.Context) error {
 	return func(c echo.Context) error {
 		user, err := auth.ExchangeCode(ctx, c.Request(), oauthCfg, provider)
 		if err != nil {
@@ -227,7 +230,7 @@ func authenticateCb(ctx context.Context, oauthCfg *oauth2.Config, provider *oidc
 		// Set session start time for max session duration enforcement
 		auth.SetSessionStart(c, maxSessionDuration, secure)
 
-		returnURL := returnURLFromRequest(c)
+		returnURL := returnURLFromRequest(c, allowedOrigins)
 		clearCookie(c, "return_url", secure)
 
 		return c.Redirect(http.StatusSeeOther, returnURL)
@@ -380,21 +383,58 @@ func randString() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// returnURLFromRequest returns the post-login redirect target stored by authenticate,
-// or "/" if there is none. Logins started before the return URL moved to its own cookie
-// carry it inside a JSON-encoded nonce, so that form is still honored.
-func returnURLFromRequest(c echo.Context) string {
-	if cookie, err := c.Request().Cookie("return_url"); err == nil && cookie.Value != "" {
-		return cookie.Value
+// newNonce returns a random OIDC nonce. With a return URL, a digest of it is appended:
+// ExchangeCode matches the nonce cookie against the ID token, so this ties the
+// return_url cookie to the login it was issued for.
+func newNonce(returnURL string) (string, error) {
+	v, err := randString()
+	if err != nil || returnURL == "" {
+		return v, err
 	}
 
-	if cookie, err := c.Request().Cookie("nonce"); err == nil {
-		if n, err := nonceFromString(cookie.Value); err == nil && n.ReturnURL != "" {
-			return n.ReturnURL
+	return v + "." + returnURLDigest(returnURL), nil
+}
+
+// returnURLDigest is truncated to 128 bits to keep the nonce under 64 characters.
+func returnURLDigest(returnURL string) string {
+	sum := sha256.Sum256([]byte(returnURL))
+	return base64.RawURLEncoding.EncodeToString(sum[:16])
+}
+
+// returnURLFromRequest returns the post-login redirect target, or "/" if there is
+// none, it does not match the nonce, or it is not an allowed destination.
+// It must only be called once the nonce cookie has been checked against the ID token.
+func returnURLFromRequest(c echo.Context, allowedOrigins []string) string {
+	returnURL := boundReturnURL(c)
+	if returnURL == "" || validateReturnURL(returnURL, allowedOrigins, c.Request().Host) != nil {
+		return "/"
+	}
+
+	return returnURL
+}
+
+// boundReturnURL reads the return URL covered by the nonce cookie. Logins started
+// before the return URL moved to its own cookie carry it inside a JSON-encoded nonce,
+// so that form is still honored.
+func boundReturnURL(c echo.Context) string {
+	nonce, err := c.Request().Cookie("nonce")
+	if err != nil {
+		return ""
+	}
+
+	if cookie, err := c.Request().Cookie("return_url"); err == nil {
+		_, digest, found := strings.Cut(nonce.Value, ".")
+		b, err := base64.RawURLEncoding.DecodeString(cookie.Value)
+		if found && err == nil && digest == returnURLDigest(string(b)) {
+			return string(b)
 		}
 	}
 
-	return "/"
+	if n, err := nonceFromString(nonce.Value); err == nil {
+		return n.ReturnURL
+	}
+
+	return ""
 }
 
 func nonceFromString(nonce string) (*Nonce, error) {
