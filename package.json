@@ -119,7 +119,7 @@
     "hast-util-sanitize": "^5.0.1",
     "hast-util-to-html": "^9.0.1",
     "hastscript": "^9.0.0",
-    "i18next": "^22.4.15",
+    "i18next": "^26.3.4",
     "i18next-browser-languagedetector": "^7.0.1",
     "json-bigint": "^1.0.0",
     "mdast-util-from-markdown": "^2.0.1",
