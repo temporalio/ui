@@ -1,5 +1,19 @@
 <script lang="ts" module>
+  import type { HTMLAttributes } from 'svelte/elements';
+
+  import type { ButtonSize } from '../button';
+  import type { GroupRoundness } from '../roundness-group';
   import type { SplitButtonColorScheme } from './context';
+
+  export interface SplitButtonProps extends Omit<
+    HTMLAttributes<HTMLSpanElement>,
+    'class'
+  > {
+    colorScheme?: SplitButtonColorScheme;
+    size?: ButtonSize;
+    roundness?: GroupRoundness;
+    class?: string;
+  }
 
   const joinClasses: Record<SplitButtonColorScheme, string> = {
     primary: '[&>*:not(:first-child)]:ml-px',
@@ -11,13 +25,8 @@
 <script lang="ts">
   import { twMerge } from 'tailwind-merge';
 
-  import { RoundnessGroup, type RoundnessGroupProps } from '../roundness-group';
-  import { setSplitButtonContext, type SplitButtonContext } from './context';
-
-  interface SplitButtonProps
-    extends
-      Partial<Omit<RoundnessGroupProps, 'innerBorderHandling'>>,
-      SplitButtonContext {}
+  import { RoundnessGroup } from '../roundness-group';
+  import { setSplitButtonContext } from './context';
 
   const {
     colorScheme = 'primary',

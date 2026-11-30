@@ -6,6 +6,7 @@
 
   import type { ButtonSize } from '../button';
   import type { SplitButtonColorScheme } from './context';
+  import usage from './split-button.usage.md?raw';
 
   import SplitButtonButton from './split-button-button.svelte';
   import SplitButtonLink from './split-button-link.svelte';
@@ -47,6 +48,7 @@
           component:
             'Joins adjacent buttons, such as an action and its menu trigger. `SplitButtonButton` and `SplitButtonLink` always use the split button’s color scheme and size; plain `Button`s inside it, such as those in a menu, are unaffected.',
         },
+        usage,
       },
       layout: 'padded',
     },
