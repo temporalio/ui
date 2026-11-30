@@ -23,7 +23,7 @@
     tags: ['autodocs'],
     component: SplitButton,
     args: {
-      colorScheme: 'tertiary',
+      colorScheme: 'primary',
       size: 'md',
       roundness: 'base',
     },
@@ -52,12 +52,18 @@
   });
 </script>
 
+{#snippet menuTrigger()}
+  <SplitButtonButton
+    TrailingIcon={IconChevronDown}
+    aria-label="More create options"
+  />
+{/snippet}
+
 {#snippet template(args: ComponentProps<typeof SplitButton>)}
   <div class="bg-background-primary p-6 text-primary">
     <SplitButton {...args}>
-      <SplitButtonButton>First</SplitButtonButton>
-      <SplitButtonButton>Second</SplitButtonButton>
-      <SplitButtonButton>Third</SplitButtonButton>
+      <SplitButtonButton LeadingIcon={IconAdd}>Create</SplitButtonButton>
+      {@render menuTrigger()}
     </SplitButton>
   </div>
 {/snippet}
@@ -69,7 +75,7 @@
     <div class="overflow-x-auto bg-background-primary p-6 text-primary">
       <table class="border-separate border-spacing-4">
         <caption class="text-left text-sm text-secondary">
-          Groups across all color schemes and sizes.
+          Split buttons across all color schemes and sizes.
         </caption>
         <thead>
           <tr>
@@ -90,9 +96,10 @@
               {#each colorSchemes as colorScheme (colorScheme)}
                 <td>
                   <SplitButton {...args} {size} {colorScheme}>
-                    <SplitButtonButton>One</SplitButtonButton>
-                    <SplitButtonButton>Two</SplitButtonButton>
-                    <SplitButtonButton>Three</SplitButtonButton>
+                    <SplitButtonButton LeadingIcon={IconAdd}
+                      >Create</SplitButtonButton
+                    >
+                    {@render menuTrigger()}
                   </SplitButton>
                 </td>
               {/each}
@@ -104,29 +111,15 @@
   {/snippet}
 </Story>
 
-<Story name="Action with menu trigger" args={{ colorScheme: 'primary' }}>
-  {#snippet template(args)}
-    <div class="bg-background-primary p-6 text-primary">
-      <SplitButton {...args}>
-        <SplitButtonButton LeadingIcon={IconAdd}>Create</SplitButtonButton>
-        <SplitButtonButton
-          TrailingIcon={IconChevronDown}
-          aria-label="More create options"
-        ></SplitButtonButton>
-      </SplitButton>
-    </div>
-  {/snippet}
-</Story>
-
 <Story name="Links">
   {#snippet template(args)}
     <div class="bg-background-primary p-6 text-primary">
       <SplitButton {...args}>
         <SplitButtonLink href="https://docs.temporal.io">Docs</SplitButtonLink>
-        <SplitButtonLink href="https://temporal.io/blog">Blog</SplitButtonLink>
-        <SplitButtonLink href="https://community.temporal.io"
-          >Community</SplitButtonLink
-        >
+        <SplitButtonButton
+          TrailingIcon={IconChevronDown}
+          aria-label="More docs links"
+        />
       </SplitButton>
     </div>
   {/snippet}
