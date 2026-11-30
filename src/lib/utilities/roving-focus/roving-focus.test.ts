@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { type ComponentProps, flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
-import RovingFocusFixture from './roving-focus-fixture.svelte';
+import RovingFocusFixture from './roving-focus-fixture.test.svelte';
 
 type FixtureProps = ComponentProps<typeof RovingFocusFixture>;
 

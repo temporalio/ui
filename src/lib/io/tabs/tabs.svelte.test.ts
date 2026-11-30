@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 
-import TabsFixture from './tabs-fixture.svelte';
+import TabsFixture from './tabs-fixture.test.svelte';
 
 describe('Tabs', () => {
   it('selects the first tab when no tab is bound', () => {

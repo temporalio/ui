@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { type ComponentProps, flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 
-import TabsFixture from './tabs-fixture.svelte';
+import TabsFixture from './tabs-fixture.test.svelte';
 
 type FixtureProps = ComponentProps<typeof TabsFixture>;
 
