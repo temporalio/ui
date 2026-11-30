@@ -31,7 +31,6 @@ const wrapperClasses = twJoin(
   'border',
   'border-transparent',
   'cursor-pointer',
-  'focus-visible:z-10',
   'focus-visible:outline',
   'focus-visible:outline-2',
   'focus-visible:outline-offset-2',
@@ -40,7 +39,6 @@ const wrapperClasses = twJoin(
 
 const colorSchemeClasses: Record<ButtonColorScheme, string> = {
   primary: twJoin(
-    '[--button-divider:var(--color-surface-primary)]',
     'text-white bg-interactive-primary',
     '[&:not(:disabled)]:hover:bg-interactive-primary-hover',
     '[&:not(:disabled)[data-state=hover]]:bg-interactive-primary-hover',
@@ -49,7 +47,6 @@ const colorSchemeClasses: Record<ButtonColorScheme, string> = {
     '[&:not(:disabled)]:focus-visible:bg-interactive-primary-hover',
   ),
   secondary: twJoin(
-    '[--button-divider:var(--color-border-brand)]',
     'border-brand bg-interactive-secondary text-brand',
     '[&:not(:disabled)]:hover:bg-interactive-secondary-hover',
     '[&:not(:disabled)[data-state=hover]]:bg-interactive-secondary-hover',
@@ -58,7 +55,6 @@ const colorSchemeClasses: Record<ButtonColorScheme, string> = {
     '[&:not(:disabled)]:focus-visible:bg-interactive-secondary-hover',
   ),
   tertiary: twJoin(
-    '[--button-divider:var(--color-border-secondary)]',
     'border-secondary bg-interactive-tertiary text-primary',
     '[&:not(:disabled)]:hover:bg-interactive-tertiary-hover',
     '[&:not(:disabled)[data-state=hover]]:bg-interactive-tertiary-hover',
@@ -67,7 +63,6 @@ const colorSchemeClasses: Record<ButtonColorScheme, string> = {
     '[&:not(:disabled)]:focus-visible:bg-interactive-tertiary-hover',
   ),
   ghost: twJoin(
-    '[--button-divider:transparent]',
     'bg-interactive-tertiary text-primary',
     '[&:not(:disabled)]:hover:bg-interactive-tertiary-hover',
     '[&:not(:disabled)[data-state=hover]]:bg-interactive-tertiary-hover',
@@ -76,7 +71,6 @@ const colorSchemeClasses: Record<ButtonColorScheme, string> = {
     '[&:not(:disabled)]:focus-visible:bg-interactive-tertiary-hover',
   ),
   danger: twJoin(
-    '[--button-divider:var(--color-surface-primary)]',
     'bg-interactive-danger text-white',
     '[&:not(:disabled)]:hover:bg-interactive-danger-hover',
     '[&:not(:disabled)[data-state=hover]]:bg-interactive-danger-hover',

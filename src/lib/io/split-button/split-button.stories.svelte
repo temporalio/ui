@@ -4,30 +4,28 @@
 
   import { IconAdd, IconChevronDown } from '$lib/io/icon';
 
-  import type { ButtonColorScheme, ButtonSize } from '../button';
+  import type { ButtonSize } from '../button';
+  import type { SplitButtonColorScheme } from './context';
 
-  import ButtonGroupButton from './button-group-button.svelte';
-  import ButtonGroupLink from './button-group-link.svelte';
-  import ButtonGroup from './button-group.svelte';
+  import SplitButtonButton from './split-button-button.svelte';
+  import SplitButtonLink from './split-button-link.svelte';
+  import SplitButton from './split-button.svelte';
 
-  const colorSchemes: ButtonColorScheme[] = [
+  const colorSchemes: SplitButtonColorScheme[] = [
     'primary',
     'secondary',
     'tertiary',
-    'ghost',
-    'danger',
   ];
   const sizes: ButtonSize[] = ['md', 'sm', 'xs'];
 
   const { Story } = defineMeta({
-    title: 'IO/Components/Button Group',
+    title: 'IO/Components/Split Button',
     tags: ['autodocs'],
-    component: ButtonGroup,
+    component: SplitButton,
     args: {
       colorScheme: 'tertiary',
       size: 'md',
       roundness: 'base',
-      innerBorderHandling: 'collapse',
     },
     argTypes: {
       colorScheme: { control: 'select', options: colorSchemes },
@@ -35,10 +33,6 @@
       roundness: {
         control: 'select',
         options: ['none', 'sm', 'base', 'lg', 'full'],
-      },
-      innerBorderHandling: {
-        control: 'select',
-        options: ['none', 'collapse'],
       },
       children: {
         control: false,
@@ -50,7 +44,7 @@
       docs: {
         description: {
           component:
-            'Joins adjacent buttons. `ButtonGroupButton` and `ButtonGroupLink` always use the group’s size and take its color scheme unless they set their own; plain `Button`s inside the group, such as those in a menu, are unaffected.',
+            'Joins adjacent buttons, such as an action and its menu trigger. `SplitButtonButton` and `SplitButtonLink` always use the split button’s color scheme and size; plain `Button`s inside it, such as those in a menu, are unaffected.',
         },
       },
       layout: 'padded',
@@ -58,13 +52,13 @@
   });
 </script>
 
-{#snippet template(args: ComponentProps<typeof ButtonGroup>)}
+{#snippet template(args: ComponentProps<typeof SplitButton>)}
   <div class="bg-background-primary p-6 text-primary">
-    <ButtonGroup {...args}>
-      <ButtonGroupButton>First</ButtonGroupButton>
-      <ButtonGroupButton>Second</ButtonGroupButton>
-      <ButtonGroupButton>Third</ButtonGroupButton>
-    </ButtonGroup>
+    <SplitButton {...args}>
+      <SplitButtonButton>First</SplitButtonButton>
+      <SplitButtonButton>Second</SplitButtonButton>
+      <SplitButtonButton>Third</SplitButtonButton>
+    </SplitButton>
   </div>
 {/snippet}
 
@@ -95,11 +89,11 @@
               >
               {#each colorSchemes as colorScheme (colorScheme)}
                 <td>
-                  <ButtonGroup {...args} {size} {colorScheme}>
-                    <ButtonGroupButton>One</ButtonGroupButton>
-                    <ButtonGroupButton>Two</ButtonGroupButton>
-                    <ButtonGroupButton>Three</ButtonGroupButton>
-                  </ButtonGroup>
+                  <SplitButton {...args} {size} {colorScheme}>
+                    <SplitButtonButton>One</SplitButtonButton>
+                    <SplitButtonButton>Two</SplitButtonButton>
+                    <SplitButtonButton>Three</SplitButtonButton>
+                  </SplitButton>
                 </td>
               {/each}
             </tr>
@@ -113,26 +107,13 @@
 <Story name="Split button" args={{ colorScheme: 'primary' }}>
   {#snippet template(args)}
     <div class="bg-background-primary p-6 text-primary">
-      <ButtonGroup {...args}>
-        <ButtonGroupButton LeadingIcon={IconAdd}>Create</ButtonGroupButton>
-        <ButtonGroupButton
+      <SplitButton {...args}>
+        <SplitButtonButton LeadingIcon={IconAdd}>Create</SplitButtonButton>
+        <SplitButtonButton
           TrailingIcon={IconChevronDown}
           aria-label="More create options"
-        ></ButtonGroupButton>
-      </ButtonGroup>
-    </div>
-  {/snippet}
-</Story>
-
-<Story name="Button overrides">
-  {#snippet template(args)}
-    <div class="bg-background-primary p-6 text-primary">
-      <ButtonGroup {...args}>
-        <ButtonGroupButton>Inherited</ButtonGroupButton>
-        <ButtonGroupButton colorScheme="primary"
-          >Own color scheme</ButtonGroupButton
-        >
-      </ButtonGroup>
+        ></SplitButtonButton>
+      </SplitButton>
     </div>
   {/snippet}
 </Story>
@@ -140,13 +121,13 @@
 <Story name="Links">
   {#snippet template(args)}
     <div class="bg-background-primary p-6 text-primary">
-      <ButtonGroup {...args}>
-        <ButtonGroupLink href="https://docs.temporal.io">Docs</ButtonGroupLink>
-        <ButtonGroupLink href="https://temporal.io/blog">Blog</ButtonGroupLink>
-        <ButtonGroupLink href="https://community.temporal.io"
-          >Community</ButtonGroupLink
+      <SplitButton {...args}>
+        <SplitButtonLink href="https://docs.temporal.io">Docs</SplitButtonLink>
+        <SplitButtonLink href="https://temporal.io/blog">Blog</SplitButtonLink>
+        <SplitButtonLink href="https://community.temporal.io"
+          >Community</SplitButtonLink
         >
-      </ButtonGroup>
+      </SplitButton>
     </div>
   {/snippet}
 </Story>
