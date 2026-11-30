@@ -19,7 +19,7 @@
   const sizes: ButtonSize[] = ['md', 'sm', 'xs'];
 
   const { Story } = defineMeta({
-    title: 'IO/Components/Split Button',
+    title: 'Components/Split Button',
     tags: ['autodocs'],
     component: SplitButton,
     args: {
@@ -42,6 +42,7 @@
     },
     parameters: {
       docs: {
+        group: 'Actions and navigation',
         description: {
           component:
             'Joins adjacent buttons, such as an action and its menu trigger. `SplitButtonButton` and `SplitButtonLink` always use the split button’s color scheme and size; plain `Button`s inside it, such as those in a menu, are unaffected.',
