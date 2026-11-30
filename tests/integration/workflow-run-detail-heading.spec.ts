@@ -105,7 +105,7 @@ test.describe('Run page timeline heading', () => {
   });
 
   test('shows every link from a mid-chain Run', async ({ page }) => {
-    await mockChain(page, { runs: linearChain(3), current: () => 'run-03' });
+    await mockChain(page, { runs: linearChain(4), current: () => 'run-04' });
 
     await page.goto(runPath('run-02'));
 
@@ -122,6 +122,18 @@ test.describe('Run page timeline heading', () => {
       'href',
       timelineOf('run-03'),
     );
+    await expect(navigationLink(page, 'Latest')).toHaveAttribute(
+      'href',
+      timelineOf('run-04'),
+    );
+  });
+
+  test('hides Next when the next Run is the Latest Run', async ({ page }) => {
+    await mockChain(page, { runs: linearChain(3), current: () => 'run-03' });
+
+    await page.goto(runPath('run-02'));
+
+    await expect(navigationLinks(page)).toHaveText(['Previous', 'Latest']);
     await expect(navigationLink(page, 'Latest')).toHaveAttribute(
       'href',
       timelineOf('run-03'),
@@ -181,7 +193,7 @@ test.describe('Run page timeline heading', () => {
   test('keeps the Timeline tab and filter params when navigating', async ({
     page,
   }) => {
-    await mockChain(page, { runs: linearChain(3), current: () => 'run-03' });
+    await mockChain(page, { runs: linearChain(4), current: () => 'run-04' });
 
     await page.goto(`${runPath('run-02')}?status=pending&sort=ascending`);
     await navigationLink(page, 'Next').click();
