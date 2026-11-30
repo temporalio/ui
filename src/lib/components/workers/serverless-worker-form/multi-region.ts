@@ -142,9 +142,12 @@ export const accessValue = (
   provider: ComputeProviderValue,
   fields: PreviewFields,
 ): string => {
-  return provider === 'cloud-run'
-    ? fields.gcpServiceAccount
-    : fields.iamRoleArn;
+  const byProvider: Record<ComputeProviderValue, string> = {
+    lambda: fields.iamRoleArn,
+    agentcore: fields.iamRoleArn,
+    'cloud-run': fields.gcpServiceAccount,
+  };
+  return byProvider[provider];
 };
 
 export const regionPreview = (
@@ -206,10 +209,12 @@ export const resourceRegion = (
     gcpRegion: string;
   },
 ): string | undefined => {
-  if (provider === 'cloud-run') return fields.gcpRegion || undefined;
-  const arn =
-    provider === 'agentcore' ? fields.agentCoreEndpointArn : fields.lambdaArn;
-  return arn.match(ARN_REGION)?.[1];
+  const byProvider: Record<ComputeProviderValue, string | undefined> = {
+    lambda: fields.lambdaArn.match(ARN_REGION)?.[1],
+    agentcore: fields.agentCoreEndpointArn.match(ARN_REGION)?.[1],
+    'cloud-run': fields.gcpRegion || undefined,
+  };
+  return byProvider[provider];
 };
 
 /**

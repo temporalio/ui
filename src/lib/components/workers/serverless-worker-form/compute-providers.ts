@@ -106,6 +106,12 @@ export type ComputeProviderDefinition = {
     resource: ComputeSection;
     access: ComputeSection;
   };
+  /**
+   * How Temporal scales the provider's Workers, which decides the scaling
+   * fields: `invoke` starts a Worker per invocation, `replicas` sets a replica
+   * count on a pool.
+   */
+  scaling: 'invoke' | 'replicas';
 };
 
 export { TERRAFORM_MODULES } from './terraform-modules';
@@ -131,6 +137,7 @@ export const COMPUTE_PROVIDERS: Record<
     },
     terraformModuleHref: `${TERRAFORM_MODULES}/aws/lambda`,
     fields: { resource: LambdaResourceFields, access: AwsRoleAccessFields },
+    scaling: 'invoke',
   },
   agentcore: {
     value: 'agentcore',
@@ -149,6 +156,7 @@ export const COMPUTE_PROVIDERS: Record<
     },
     terraformModuleHref: `${TERRAFORM_MODULES}/aws/agentcore`,
     fields: { resource: AgentCoreResourceFields, access: AwsRoleAccessFields },
+    scaling: 'invoke',
   },
   'cloud-run': {
     value: 'cloud-run',
@@ -163,6 +171,7 @@ export const COMPUTE_PROVIDERS: Record<
       terraform: defaultCloudRunTerraform,
     },
     fields: { resource: CloudRunResourceFields, access: CloudRunAccessFields },
+    scaling: 'replicas',
   },
 };
 

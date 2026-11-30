@@ -1,6 +1,9 @@
 import type { Component } from 'svelte';
 
-import type { ComputeProviderTemplates } from '../compute-providers';
+import type {
+  ComputeProviderTemplates,
+  ComputeProviderValue,
+} from '../compute-providers';
 import type { ComputeFieldErrors, ComputeFieldValues } from '../shared';
 
 /**
@@ -28,7 +31,7 @@ export interface ComputeSectionProps {
    */
   deployRegions?: string[];
   /** The selected provider, for a section shared by more than one. */
-  provider?: string;
+  provider: ComputeProviderValue;
   /** This provider's own templates, already picked out of the map. */
   templates?: ComputeProviderTemplates;
   /** The provider's published Terraform module, when it has one. */

@@ -8,7 +8,6 @@
 
   import {
     COMPUTE_PROVIDERS,
-    computeProviderFromType,
     type ComputeProviderTemplates,
     type ComputeProviderValue,
     defaultComputeProviderTemplates,
@@ -21,7 +20,7 @@
   } from './shared';
 
   interface Props {
-    provider?: string;
+    provider: ComputeProviderValue;
     /** Every provider field, as one object. See ComputeFieldValues. */
     values: ComputeFieldValues;
     gcpRegions?: string[];
@@ -63,7 +62,7 @@
   }
 
   let {
-    provider = 'lambda',
+    provider,
     values = $bindable(),
     gcpRegions = [...GCP_REGIONS],
     templates = defaultComputeProviderTemplates,
@@ -77,29 +76,13 @@
   const fieldId = (base: string): string =>
     idPrefix ? `${idPrefix}-${base}` : base;
 
-  // `provider` arrives as a form field, so it is a string until proven one of
-  // ours. Narrowing here rather than asserting keeps an unrecognised value from
-  // reading as a provider that happens to have no entry.
-  const providerValue = $derived(computeProviderFromType(provider));
-  // The provider's own fields, from the registry. Adding a provider needs no
-  // branch here.
-  const ResourceFields = $derived(
-    providerValue
-      ? COMPUTE_PROVIDERS[providerValue].fields.resource
-      : undefined,
-  );
-  // Absent for a provider that collects no credentials: the whole Access
-  // section, heading and dividers included, then goes with it.
-  const AccessFields = $derived(
-    providerValue ? COMPUTE_PROVIDERS[providerValue].fields.access : undefined,
-  );
+  const definition = $derived(COMPUTE_PROVIDERS[provider]);
+  const ResourceFields = $derived(definition.fields.resource);
+  const AccessFields = $derived(definition.fields.access);
 
-  const providerTemplates = $derived(
-    providerValue ? templates[providerValue] : undefined,
-  );
+  const providerTemplates = $derived(templates[provider]);
   const terraformModuleHref = $derived(
-    (providerValue && COMPUTE_PROVIDERS[providerValue].terraformModuleHref) ||
-      TERRAFORM_MODULES,
+    definition.terraformModuleHref || TERRAFORM_MODULES,
   );
 
   let showScaling = $state(false);
@@ -117,15 +100,14 @@
     {translate('workers.resource-section-description')}
   </p>
 
-  {#if ResourceFields}
-    <ResourceFields
-      bind:values
-      {errors}
-      {fieldId}
-      resourcePlaceholder={lambdaArnPlaceholder}
-      deployRegions={gcpRegions}
-    />
-  {/if}
+  <ResourceFields
+    bind:values
+    {errors}
+    {fieldId}
+    {provider}
+    resourcePlaceholder={lambdaArnPlaceholder}
+    deployRegions={gcpRegions}
+  />
 {/if}
 
 {#if sections.includes('resource') && sections.includes('access')}
@@ -140,16 +122,14 @@
     {translate('workers.access-section-description')}
   </p>
 
-  {#if AccessFields}
-    <AccessFields
-      bind:values
-      {errors}
-      {fieldId}
-      {provider}
-      templates={providerTemplates}
-      {terraformModuleHref}
-    />
-  {/if}
+  <AccessFields
+    bind:values
+    {errors}
+    {fieldId}
+    {provider}
+    templates={providerTemplates}
+    {terraformModuleHref}
+  />
 {/if}
 
 {#if (sections.includes('resource') || sections.includes('access')) && sections.includes('scaling')}
@@ -177,7 +157,7 @@
         : translate('workers.show-defaults')}
     </Button>
   </div>
-  {#if showScaling && (provider === 'lambda' || provider === 'agentcore')}
+  {#if showScaling && definition.scaling === 'invoke'}
     <div class="mt-4 flex flex-col gap-4">
       <Input
         value={values.scaleUpCooloffMs !== undefined
@@ -244,7 +224,7 @@
         placeholder="60000"
       />
     </div>
-  {:else if showScaling && provider === 'cloud-run'}
+  {:else if showScaling && definition.scaling === 'replicas'}
     <div class="mt-4 flex flex-col gap-4">
       <Input
         value={String(values.minReplicas)}

@@ -15,6 +15,7 @@
   import { translate } from '$lib/i18n/translate';
   import { IconExternalLinkOptical } from '$lib/io/icon';
 
+  import type { ComputeProviderValue } from '../compute-providers';
   import type { ComputeSectionProps } from './types';
   import { TERRAFORM_MODULES } from '../terraform-modules';
   import { interpolateTerraformTemplate } from '../terraform-template';
@@ -35,7 +36,16 @@
   // bedrock-agentcore:InvokeAgentRuntime. Handing out the Lambda role for
   // AgentCore would produce a role that cannot invoke a runtime, so the
   // templates follow the selected provider rather than being shared.
-  const isAgentCore = $derived(provider === 'agentcore');
+  const STACK_RESOURCE: Record<
+    ComputeProviderValue,
+    | { parameter: string; field: 'lambdaArn' | 'agentCoreEndpointArn' }
+    | undefined
+  > = {
+    lambda: { parameter: 'LambdaFunctionARNs', field: 'lambdaArn' },
+    agentcore: { parameter: 'AgentRuntimeArns', field: 'agentCoreEndpointArn' },
+    'cloud-run': undefined,
+  };
+  const stackResource = $derived(STACK_RESOURCE[provider]);
   const cloudFormation = $derived(templates?.cloudFormation);
   const resolvedCfnTemplate = $derived(cloudFormation?.template ?? '');
 
@@ -61,12 +71,10 @@
         `param_AssumeRoleExternalId=${encodeURIComponent(values.roleExternalId)}`,
       );
     }
-    const resource = isAgentCore
-      ? values.agentCoreEndpointArn
-      : values.lambdaArn;
-    if (resource) {
+    const resource = stackResource && values[stackResource.field];
+    if (stackResource && resource) {
       params.push(
-        `param_${isAgentCore ? 'AgentRuntimeArns' : 'LambdaFunctionARNs'}=${encodeURIComponent(resource)}`,
+        `param_${stackResource.parameter}=${encodeURIComponent(resource)}`,
       );
     }
     return `https://console.aws.amazon.com/cloudformation/home#/stacks/create/review?${params.join('&')}`;
@@ -111,64 +119,62 @@
     placeholder={translate('workers.external-id-placeholder')}
     required
   />
-  {#if provider === 'lambda' || provider === 'agentcore'}
-    <SetupHelpAccordion
-      title={translate('workers.no-role-prompt')}
-      bind:open={showRoleHelp}
-    >
-      <ToggleButtons>
-        <ToggleButton
+  <SetupHelpAccordion
+    title={translate('workers.no-role-prompt')}
+    bind:open={showRoleHelp}
+  >
+    <ToggleButtons>
+      <ToggleButton
+        variant="tertiary"
+        size="sm"
+        active={activeRoleHelpTab === 'cloudformation'}
+        onclick={() => (activeRoleHelpTab = 'cloudformation')}
+      >
+        {translate('workers.cfn-tab')}
+      </ToggleButton>
+      <ToggleButton
+        variant="tertiary"
+        size="sm"
+        active={activeRoleHelpTab === 'terraform'}
+        onclick={() => (activeRoleHelpTab = 'terraform')}
+      >
+        {translate('workers.terraform-tab')}
+      </ToggleButton>
+    </ToggleButtons>
+    {#if activeRoleHelpTab === 'cloudformation'}
+      <p class="text-sm text-secondary">
+        {translate('workers.launch-stack-description')}
+      </p>
+      <div class="flex flex-wrap items-center gap-4">
+        <Button
           variant="tertiary"
           size="sm"
-          active={activeRoleHelpTab === 'cloudformation'}
-          onclick={() => (activeRoleHelpTab = 'cloudformation')}
+          href={launchStackHref}
+          target="_blank"
+          TrailingIcon={IconExternalLinkOptical}
         >
-          {translate('workers.cfn-tab')}
-        </ToggleButton>
-        <ToggleButton
-          variant="tertiary"
-          size="sm"
-          active={activeRoleHelpTab === 'terraform'}
-          onclick={() => (activeRoleHelpTab = 'terraform')}
-        >
-          {translate('workers.terraform-tab')}
-        </ToggleButton>
-      </ToggleButtons>
-      {#if activeRoleHelpTab === 'cloudformation'}
-        <p class="text-sm text-secondary">
-          {translate('workers.launch-stack-description')}
-        </p>
-        <div class="flex flex-wrap items-center gap-4">
-          <Button
-            variant="tertiary"
-            size="sm"
-            href={launchStackHref}
-            target="_blank"
-            TrailingIcon={IconExternalLinkOptical}
-          >
-            {translate('workers.launch-stack')}
-          </Button>
-          <Button variant="tertiary" size="sm" onclick={downloadCfnTemplate}>
-            {translate('workers.download-template')}
-          </Button>
-        </div>
-      {:else}
-        <p class="text-sm text-secondary">
-          {translate('workers.terraform-description-before')}<Link
-            href={terraformModuleHref}
-            newTab>{translate('workers.terraform-iam-module-link')}</Link
-          >{translate('workers.terraform-description-after')}
-        </p>
-        <CodeBlock
-          content={resolvedTerraformTemplate}
-          language="text"
-          maxHeight={300}
-          copyable
-          label={translate('workers.terraform-iam-module-link')}
-          copyIconTitle={translate('workers.copy-snippet')}
-          copySuccessIconTitle={translate('workers.copied')}
-        />
-      {/if}
-    </SetupHelpAccordion>
-  {/if}
+          {translate('workers.launch-stack')}
+        </Button>
+        <Button variant="tertiary" size="sm" onclick={downloadCfnTemplate}>
+          {translate('workers.download-template')}
+        </Button>
+      </div>
+    {:else}
+      <p class="text-sm text-secondary">
+        {translate('workers.terraform-description-before')}<Link
+          href={terraformModuleHref}
+          newTab>{translate('workers.terraform-iam-module-link')}</Link
+        >{translate('workers.terraform-description-after')}
+      </p>
+      <CodeBlock
+        content={resolvedTerraformTemplate}
+        language="text"
+        maxHeight={300}
+        copyable
+        label={translate('workers.terraform-iam-module-link')}
+        copyIconTitle={translate('workers.copy-snippet')}
+        copySuccessIconTitle={translate('workers.copied')}
+      />
+    {/if}
+  </SetupHelpAccordion>
 </div>
