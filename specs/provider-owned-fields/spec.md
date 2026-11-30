@@ -2,7 +2,7 @@
 
 Imported after the fact from temporalio/ui#4083.
 
-The serverless worker form decides which fields to show by checking the compute provider in ten places in `compute-fields.svelte`. To add a provider, a developer must find and change each check. After this change, each provider's entry in the compute provider registry names its own resource and access fields. The form shows the fields of the selected provider, and the form looks and works the same as before for each provider.
+The serverless worker form decides which fields to show by checking the compute provider in ten places in `compute-fields.svelte`, and other modules fall back to Lambda when they meet a provider that they do not handle. To add a provider, a developer must find each check, and a missed one shows Lambda's fields or saves a Lambda config with no error. After this change, each provider's entry in the compute provider registry names its own resource and access fields, and every other place that differs by provider is exhaustive over the providers. A new provider that is not fully implemented fails `pnpm check`. The form looks and works the same as before for Lambda, AgentCore and Cloud Run.
 
 ## Scope
 
@@ -12,19 +12,22 @@ The serverless worker form decides which fields to show by checking the compute 
 - The four places that show these fields: the create form, the create version form, the edit version form and the per-region (high availability) form.
 - One access component for Lambda and AgentCore, which both use an assumed IAM role.
 - The field values go into the fields as one object, not as one binding for each field.
+- Every place that differs by provider (validation, the saved config, reading a saved config, the scaling section, the setup help, the high availability replica and preview, the defaults) is a `Record` over the providers or a switch that ends in a check for a missing case. No place falls back to Lambda.
+- The edit version page shows an error for a stored version whose provider type this UI does not know. The create pages show a message when the Namespace offers no provider.
 
 ### Out of scope
 
 - The scaling section. It keeps its two provider checks.
 - New providers. Modal (#4079) comes after this change.
 - A way for a consumer (for example Temporal Cloud) to replace a provider's fields. This change makes it possible, but does not add it.
-- Any change to labels, validation, templates or the values sent to the API.
+- Any change to labels, validation, templates or the values sent to the API for Lambda, AgentCore and Cloud Run.
+- A change to the API. The API types the provider as a string, and the UI does not own it.
 
 ## Requirements
 
 ### R1 The registry names each provider's fields
 
-Each provider entry in the compute provider registry names a resource component and an access component. The form shows the components of the selected provider, and has no provider check in the resource and access sections.
+Each provider entry in the compute provider registry names a resource component and an access component. The form shows the components of the selected provider, and has no provider check in the resource and access sections. The provider is a required value of the registry's provider type, with no default.
 
 #### R1.S1 The form shows the selected provider's fields
 
@@ -32,13 +35,6 @@ Each provider entry in the compute provider registry names a resource component 
 - When the user selects Cloud Run
 - Then the resource section shows the GCP project, region and worker pool fields
 - And the access section shows the service account field
-
-#### R1.S2 A provider that the registry does not know shows no provider fields
-
-- Given a stored version whose provider type the registry does not know
-- When the edit version form opens
-- Then the resource and access sections show their headings and no provider fields
-- And the form does not show an error
 
 ### R2 The forms look and work as before
 
@@ -94,3 +90,33 @@ To add a provider, a developer adds a registry entry and its field components. T
 - Given a new value in the list of provider values
 - When the developer runs `pnpm check` without a registry entry for it
 - Then the type check fails and names the missing entry
+
+#### R5.S2 A new provider with no validation or saved config fails the type check
+
+- Given a new value in the list of provider values, and a registry entry with its fields
+- When the developer runs `pnpm check` without adding the provider to validation, to the saved config, to reading a saved config, to the scaling section and to the high availability preview
+- Then the type check fails and names each place that has no case for the new provider
+
+### R6 No provider falls back to another provider
+
+A value that is not a known provider is never read as Lambda. Where the UI meets a provider type at run time that it does not know, it says so and saves nothing.
+
+#### R6.S1 A stored version with an unknown provider type shows an error
+
+- Given a stored version whose provider type this UI does not know
+- When the user opens the edit version page
+- Then the page shows the error "This Version uses a compute provider that this page cannot show."
+- And the page shows no form, so the user cannot save over the stored provider type
+
+#### R6.S2 A Namespace with no provider says so on the create pages
+
+- Given a Namespace that offers no compute provider
+- When the user opens the create page or the create version page
+- Then the page shows the error "No compute provider is available for this Namespace." in place of the form
+- And the page does not pick Lambda
+
+#### R6.S3 Every provider renders its fields in every form
+
+- Given each value in the list of provider values
+- When a test renders the create, create version, edit version and per-region forms with that provider
+- Then each form shows that provider's resource and access fields, and no other provider's fields

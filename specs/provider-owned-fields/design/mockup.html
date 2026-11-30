@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unknown provider mockup</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --surface-2: #f3f3f1; --border: #e2e2de;
+    --text: #141414; --muted: #5f5f5b; --input: #ffffff;
+    --error-bg: #fdecec; --error-border: #e7a3a3; --error-text: #8a1c1c;
+    --blue: #3b5bdb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141414; --surface: #1c1c1c; --surface-2: #232323; --border: #333;
+      --text: #f2f2f2; --muted: #a3a3a3; --input: #181818;
+      --error-bg: #3a1717; --error-border: #7a2e2e; --error-text: #f5b5b5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 24px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 8px; }
+  .screen { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+  .back { color: var(--text); text-decoration: underline; font-size: 13px; }
+  .page-title { font-size: 22px; font-weight: 500; margin: 10px 0 16px; }
+  .card { border: 1px solid var(--border); border-radius: 8px; padding: 16px; background: var(--surface-2); margin-bottom: 12px; }
+  .card h2 { font-size: 15px; font-weight: 500; margin: 0; }
+  .card p { margin: 2px 0 12px; color: var(--muted); font-size: 13px; }
+  .field { margin-bottom: 10px; }
+  .field span { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .field span b { color: #d33; font-weight: 400; }
+  .input { height: 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--input);
+    padding: 8px 10px; color: var(--muted); font-size: 13px; overflow: hidden; white-space: nowrap; }
+  .provider { display: flex; gap: 10px; align-items: center; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px; background: var(--input); }
+  .logo { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border);
+    display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+  .btn { display: inline-block; padding: 7px 14px; border-radius: 6px; font-size: 13px; margin-top: 6px; }
+  .btn.primary { background: var(--blue); color: #fff; }
+  .alert { border: 1px solid var(--error-border); background: var(--error-bg); color: var(--error-text);
+    border-radius: 8px; padding: 12px 14px; display: flex; gap: 10px; }
+  .alert strong { display: block; margin-bottom: 2px; }
+  .note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .note.bad { color: var(--error-text); }
+  section + section { margin-top: 32px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Edit Version: a stored provider type that this UI does not know</h1>
+  <p class="lede">The stored version's scaling group has <code>providerType: "acme-compute"</code>. Lambda, AgentCore and Cloud Run look the same as before.</p>
+
+  <section>
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <div class="screen">
+          <a class="back">Back to Version</a>
+          <div class="page-title">Edit Version</div>
+          <div class="card">
+            <h2>Compute Provider</h2>
+            <p>Choose where your Workers run.</p>
+            <div class="provider"><div class="logo">aws</div><div><b>AWS Lambda</b><br><span style="color:var(--muted);font-size:12px">Run Workers as Lambda functions in your AWS account.</span></div></div>
+          </div>
+          <div class="card">
+            <h2>Resource</h2>
+            <p>Point Temporal Cloud at the resource to invoke.</p>
+            <div class="field"><span>Lambda Function ARN <b>*</b></span><div class="input">arn:aws:lambda:us-west-2:123456789012:function:…</div></div>
+            <h2 style="margin-top:14px">Access</h2>
+            <p>Enable Temporal Cloud to invoke your Worker.</p>
+            <div class="field"><span>IAM Role ARN <b>*</b></span><div class="input">arn:aws:iam::123456789012:role/…</div></div>
+          </div>
+          <span class="btn primary">Save</span>
+          <p class="note bad">Save sends <code>aws-lambda</code> and overwrites the stored <code>acme-compute</code>.</p>
+        </div>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <div class="screen">
+          <a class="back">Back to Version</a>
+          <div class="page-title">Edit Version</div>
+          <div class="alert" role="alert">
+            <span aria-hidden="true">⚠</span>
+            <div><strong>An error occurred</strong>This Version uses a compute provider that this page cannot show.</div>
+          </div>
+          <p class="note">No form and no Save button, so nothing overwrites the stored provider type.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h1>Create Worker Deployment: a Namespace that offers no provider</h1>
+    <div class="pair" style="margin-top:16px">
+      <div>
+        <p class="label">Before</p>
+        <div class="screen">
+          <div class="card">
+            <h2>Compute Provider</h2>
+            <p>Choose where your Workers run.</p>
+            <div class="provider"><div class="logo">aws</div><div><b>AWS Lambda</b></div></div>
+          </div>
+          <p class="note bad">The picker chooses Lambda, although the Namespace does not offer it.</p>
+        </div>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <div class="screen">
+          <div class="alert" role="alert">
+            <span aria-hidden="true">⚠</span>
+            <div><strong>An error occurred</strong>No compute provider is available for this Namespace.</div>
+          </div>
+          <p class="note">The form does not render, so nothing can be created with a provider the Namespace does not offer.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

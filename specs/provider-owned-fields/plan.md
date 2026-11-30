@@ -12,11 +12,15 @@ A field cannot move into its own component while each value is a separate `bind:
 
 The registry now imports the field components, and the components import from the folder. This made an import cycle. To break it, three values moved into their own modules: `terraform-modules.ts` (`TERRAFORM_MODULES`), `terraform-template.ts` (the Terraform interpolation) and `fields/setup-help-accordion.svelte` (the accordion styling).
 
+### Exhaustive provider checks (added in Check)
+
+The registry alone does not stop a half-implemented provider: eight places outside it fall back to Lambda or render nothing. This part ports commit `2ae6667b4` ("Fail the type check when a provider has no fields", on `origin/provider-render-matrix`) onto the registry. That commit was written against the old `compute-fields.svelte`, so its approach is ported, not cherry-picked. Each place that differs by provider becomes a `Record<ComputeProviderValue, …>` or a switch that ends in `unhandledProvider(provider: never)`. The provider is a required `ComputeProviderValue` with no `'lambda'` default. At the API boundary, `computeProviderFromType` is the only parser: an unknown `providerType` gives no provider, and the page shows an error alert in place of the form. The API types the provider as a string and the UI does not own it, so this boundary cannot be a type error.
+
 ## Repos
 
-| Repo | Why it changes | Merge order |
-|---|---|---|
-| ui (temporalio/ui) | The serverless worker form and the compute provider registry | 1 |
+| Repo               | Why it changes                                               | Merge order |
+| ------------------ | ------------------------------------------------------------ | ----------- |
+| ui (temporalio/ui) | The serverless worker form and the compute provider registry | 1           |
 
 ## Steps
 
@@ -27,10 +31,14 @@ The registry now imports the field components, and the components import from th
 5. ui: Change the callers to pass one `values` object: `serverless-worker-create-form.svelte`, `create-version-form.svelte`, `edit-version-form.svelte` and `compute-provider-per-region.svelte`. In the per-region form, use `fieldValuesWith` for the replica's function ARN, endpoint ARN and GCP project. Covers R2, R4.
 6. ui: Update `compute-fields.test.ts` to mount `ComputeFields` with the new props. Covers R2, R3.
 
+7. ui: Add `unhandledProvider` to `compute-providers.ts`. Make `validateProviderFields`, `buildComputeConfigFromForm` and `formValuesFromGroup` in `shared.ts`, `resourceRegion` and `accessValue` in `multi-region.ts`, and the access label in `failover-preview.svelte` exhaustive. `formValuesFromGroup` reads the provider from the group's `providerType`, then `provider.type`, with `computeProviderFromType`, and gives no provider for an unknown type. Covers R5, R6.
+8. ui: Make `provider` a required `ComputeProviderValue` in `compute-fields.svelte`, `compute-provider-per-region.svelte` and the field components. Make the scaling section, the setup help in `fields/aws-role-access.svelte` and `fields/cloud-run-access.svelte`, and the replica's derived fields exhaustive. Remove the `'lambda'` defaults in `compute-fields.svelte`, `compute-provider-per-region.svelte`, `edit-version-form.svelte` and `worker-deployment-version-edit.svelte`. Covers R1, R5, R6.
+9. ui: Show `workers.provider-unknown` in an error `Alert` on `worker-deployment-version-edit.svelte` for a version with no known provider, and `workers.provider-none-available` on `serverless-worker-create.svelte` and `worker-deployment-version-create.svelte` when the Namespace offers no provider. Add both strings to `src/lib/i18n/locales/en/workers.ts`. Covers R6.
+10. ui: Add `compute-provider-pages.svelte.test.ts`, which renders every value of `COMPUTE_PROVIDER_VALUES` in the create, create version, edit version and per-region forms, and a `formValuesFromGroup` test for an unknown and a missing provider type. Covers R6.
+
 ## Tests
 
 - R1.S1: `compute-fields.test.ts`, "isolates Cloud Run guidance and templates from Lambda", renders Cloud Run's fields. Check: in the browser, select Cloud Run in the create form and see the project, region, worker pool and service account fields.
-- R1.S2: No test in the PR. Check: a component test that mounts `ComputeFields` with an unknown `provider` and finds the section headings and no provider inputs.
 - R2.S1: The serverless worker form tests in `serverless-worker-form/` pass. Check: in the browser, submit the Lambda create form and compare the request with `main`.
 - R2.S2: Check: in the browser, submit the AgentCore form with an empty endpoint ARN, and compare the message with `main`.
 - R3.S1: `compute-fields.test.ts`, "offers the IAM setup helper, as Lambda does" and "ships Terraform that points at the AgentCore module", and "reuses the Lambda Access fields, since both assume an IAM role".
@@ -38,9 +46,15 @@ The registry now imports the field components, and the components import from th
 - R4.S2: Check: in the browser, change the primary's function ARN with an unedited replica, and see the regional ARN in the replica.
 - R5.S1: Check: add a value to `COMPUTE_PROVIDER_VALUES` with no entry, run `pnpm check`, and see the error on `COMPUTE_PROVIDERS`.
 
+- R5.S2: Check: add `'modal'` and a registry entry with fields, run `pnpm check`, and see an error for each place with no Modal case.
+- R6.S1: `shared.test.ts`, `formValuesFromGroup` gives no provider for an unknown type; and in the browser, the edit page of a mocked `acme-compute` version shows the alert and no form.
+- R6.S2: Check: in the browser, a Namespace with no provider shows the alert on the create page and the create version page.
+- R6.S3: `compute-provider-pages.svelte.test.ts`.
+
 ## Risks
 
 - The import cycle can come back if a field component imports from `compute-providers.ts`. It shows as `Cannot read properties of undefined (reading 'lambda')`. The Check stage looks for such an import.
 - `fieldValuesWith` must keep reactivity in Svelte 5: a getter that reads `$derived` state, and writes that land on the replica's `$state`. The Check stage tests a replica edit in the browser.
 - The 130 `bind:` lines became 37. A caller that lost a binding would drop a value from the request. The Check stage compares the submitted values with `main` for each provider.
 - `fieldValuesWith` and the unknown-provider path have no unit test. The Check stage adds them or records them as findings.
+- A saved group with no `providerType` used to read as Lambda. `formValuesFromGroup` now reads `group.providerType`, then `group.provider.type`, as `2ae6667b4` does, and gives no provider when both are missing or unknown. The edit page then shows the alert. The UAT check confirms that a Lambda, AgentCore and Cloud Run version saved by this UI still opens.

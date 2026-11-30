@@ -1,6 +1,8 @@
 # The result
 
-This change does not change what the form's users see. The developer who adds or changes a compute provider sees the change. Before and after:
+[Open the mockup](design/mockup.html)
+
+For Lambda, AgentCore and Cloud Run, the form's users see no change. Two rare states change: a stored version of an unknown provider type, and a Namespace with no provider. The developer who adds or changes a compute provider sees the main change. Before and after:
 
 ## 1. A provider's entry names its fields
 
@@ -76,6 +78,26 @@ The user edits the replica's function ARN. The replica's override changes, and t
 
 To add Modal (#4079), a developer adds a value to `COMPUTE_PROVIDER_VALUES`, an entry to `COMPUTE_PROVIDERS` and its field components. If the entry is missing, `pnpm check` fails and names it. The resource and access sections need no change.
 
+## 6. A provider that is not fully implemented fails the type check
+
+Before: a new value in `COMPUTE_PROVIDER_VALUES` with a registry entry type-checked, and then the form quietly treated it as Lambda in eight places: it built a Lambda config to save, validated nothing, showed no scaling fields, and read a saved group back as Lambda.
+
+After: each of those places is a `Record` over the providers, or a switch that ends in `unhandledProvider`:
+
+```ts
+export const unhandledProvider = (provider: never): never => {
+  throw new Error(`No case for compute provider: ${String(provider)}`);
+};
+```
+
+You add `'modal'` and its registry entry, and run `pnpm check`. It names each place with no case for Modal: `buildComputeConfigFromForm`, `validateProviderFields`, `formValuesFromGroup`, the scaling section, the access label in the preview, and the replica's derived fields. A render test goes through every provider in every form, so a provider that type-checks but renders nothing fails too.
+
+## 7. The UI says when it cannot show a provider
+
+You open the edit page of a version whose provider type this UI does not know. Before: you saw empty Lambda fields, and Save sent `aws-lambda` over the stored type. After: the page shows an error alert, "This Version uses a compute provider that this page cannot show.", and no form.
+
+You open the create page in a Namespace that offers no compute provider. Before: the picker chose Lambda. After: the page shows an error alert, "No compute provider is available for this Namespace.", and no form.
+
 ## What does not change
 
 - The fields, labels, help text and validation messages of Lambda, AgentCore and Cloud Run, in all four forms.
@@ -83,7 +105,12 @@ To add Modal (#4079), a developer adds a value to `COMPUTE_PROVIDER_VALUES`, an 
 - The scaling section, with its two provider checks.
 - The templates that each provider offers, and the template map that a consumer can pass.
 - There is still no way for a consumer to replace a provider's fields. This change makes that possible later.
+- The API: it still types the provider as a string.
 
 ## Decisions
 
-No decision. The change was built and opened as temporalio/ui#4083 before this spec, and the forms look and work the same as before.
+### What should the edit version form do with a stored version whose provider type the registry does not know?
+
+- Options: Keep the Lambda fallback, and test the unknown provider on ComputeFields; Make the edit form keep the unknown type and show only the section headings.
+- Recommended: Keep the Lambda fallback, and test the unknown provider on ComputeFields, because the fallback in `formValuesFromGroup` (`shared.ts`) and on the edit page is older than this PR, and this PR changes no behavior.
+- Answer: No fallback. An unknown provider is never read as Lambda: inside the UI it is a type error, and at the API boundary the page says it cannot show the provider (from the user, in Check).
