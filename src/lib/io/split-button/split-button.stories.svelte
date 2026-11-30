@@ -104,7 +104,7 @@
   {/snippet}
 </Story>
 
-<Story name="Split button" args={{ colorScheme: 'primary' }}>
+<Story name="Action with menu trigger" args={{ colorScheme: 'primary' }}>
   {#snippet template(args)}
     <div class="bg-background-primary p-6 text-primary">
       <SplitButton {...args}>
