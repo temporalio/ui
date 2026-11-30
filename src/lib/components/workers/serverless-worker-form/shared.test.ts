@@ -64,7 +64,7 @@ describe('getInitialComputeProvider', () => {
     ).toBe('cloud-run');
   });
 
-  it('falls back to Lambda when no configured provider is selectable', () => {
+  it('has no provider when no configured provider is selectable', () => {
     expect(
       getInitialComputeProvider({
         providers: [
@@ -72,7 +72,7 @@ describe('getInitialComputeProvider', () => {
           { value: 'cloud-run', hidden: true },
         ],
       }),
-    ).toBe('lambda');
+    ).toBeUndefined();
   });
 
   it('preserves an existing visible provider when it is disabled', () => {
@@ -561,12 +561,33 @@ describe('formValuesFromGroup', () => {
     });
   });
 
-  it('reads no group as empty Lambda values', () => {
+  it('reads no group as no provider, not as Lambda', () => {
     expect(formValuesFromGroup(undefined)).toMatchObject({
-      provider: 'lambda',
+      provider: undefined,
       lambdaArn: '',
       iamRoleArn: '',
     });
+  });
+
+  it('reads a provider type this UI does not know as no provider', () => {
+    expect(
+      formValuesFromGroup({ providerType: 'acme-compute' }).provider,
+    ).toBeUndefined();
+    expect(
+      formValuesFromGroup({ provider: { type: 'acme-compute' } }).provider,
+    ).toBeUndefined();
+  });
+
+  it('reads the provider from the group, in either spelling', () => {
+    expect(
+      formValuesFromGroup({ providerType: 'gcp-cloud-run' }).provider,
+    ).toBe('cloud-run');
+    expect(
+      formValuesFromGroup({ provider: { type: 'aws-agentcore' } }).provider,
+    ).toBe('agentcore');
+    expect(formValuesFromGroup({ providerType: 'lambda' }).provider).toBe(
+      'lambda',
+    );
   });
 
   it('keeps a saved group name, so an edit updates it in place', () => {
