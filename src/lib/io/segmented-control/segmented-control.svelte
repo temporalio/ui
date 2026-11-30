@@ -1,8 +1,10 @@
 <script lang="ts" module>
   import { twJoin, twMerge } from 'tailwind-merge';
 
+  // w-fit keeps the control at its natural width, even as a flex or grid
+  // child that would otherwise stretch to fill the row.
   const segmentedControlClasses = twJoin(
-    'inline-flex flex-wrap items-center gap-2',
+    'inline-flex w-fit flex-wrap items-center gap-2',
     'rounded border border-primary bg-surface-primary p-px',
   );
 
