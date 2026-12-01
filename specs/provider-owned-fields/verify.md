@@ -1,11 +1,11 @@
 # Check: Let each compute provider draw its own fields
 
-Checked at 3fae0a3fe (temporalio/ui#4083, `rossnelson/provider-owned-fields`) on 2026-12-01. The scenarios were proven at 1c1d22194; 80d7e7f6c and 3fae0a3fe change comments only.
+Checked at cf234dd2f (temporalio/ui#4083, `rossnelson/provider-owned-fields`) on 2026-12-01. The scenarios were proven at 1c1d22194; 80d7e7f6c and 3fae0a3fe change comments only, and cf234dd2f merges origin/main (with #4155).
 
 ## Checks
 
-- ui: build (`pnpm check`) PASS (0 errors), tests PASS (332 files, 4,510 tests, no unhandled errors), lint PASS (0 errors)
-- Self review: round 1 (standard, with UAT) at 28341172f, round 2 (standard, with UAT) at a3ebae30f, round 3 (backoff, correctness) at 1c1d22194. Round 2's three findings are fixed in 1c1d22194; round 3 found no issues. Round 4 (backoff, correctness and intent) at 80d7e7f6c confirmed that the comment cleanup changed no code, and found one rewritten comment that named an override and a Modal provider that do not exist; 3fae0a3fe fixes it. The backoff review then stopped at its round limit.
+- ui: build (`pnpm check`) PASS (0 errors), tests PASS (333 files, 4,520 tests at cf234dd2f, no unhandled errors), lint PASS (0 errors)
+- Self review: round 1 (standard, with UAT) at 28341172f, round 2 (standard, with UAT) at a3ebae30f, round 3 (backoff, correctness) at 1c1d22194. Round 2's three findings are fixed in 1c1d22194; round 3 found no issues. Round 4 (backoff, correctness and intent) at 80d7e7f6c confirmed that the comment cleanup changed no code, and found one rewritten comment that named an override and a Modal provider that do not exist; 3fae0a3fe fixes it. Round 5 (backoff, correctness and intent) at cf234dd2f found no issues: the merge keeps #4155's replica behavior for all three providers, and every provider lookup stays exhaustive.
 
 ## Scenarios
 
