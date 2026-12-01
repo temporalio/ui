@@ -463,14 +463,10 @@ export const getInitialComputeProvider = ({
 
 export { interpolateTerraformTemplate } from './terraform-template';
 
-/** A form's starting values, as read from a saved scaling group. */
 /**
- * The provider fields a compute form edits, as one object.
- *
- * ComputeFields binds this rather than twenty-odd separate props. Every
- * consumer already holds an object with these keys -- a superforms store, or a
- * per-region entry -- so one `bind:values` replaces the whole list, and a
- * provider added later needs no new binding at any call site.
+ * The provider fields a compute form edits, as one object. Each consumer holds
+ * an object with these keys (a superforms store, or a per-region entry), and
+ * ComputeFields binds it with one `bind:values`.
  */
 export type ComputeFieldValues = {
   lambdaArn: string;
@@ -497,13 +493,9 @@ export type FieldAccessor<T> = { get(): T; set(value: T): void };
 
 /**
  * A values object that reads and writes `base`, except for the fields
- * `overrides` names.
- *
- * The high availability form needs this: a replica inherits the primary's
- * resource until someone edits it, so its ARN is derived rather than stored
- * and a write has to land on the override instead. Expressing that as
- * accessors keeps ComputeFields bound to a single object, rather than
- * reopening a prop per overridden field.
+ * `overrides` names. The high availability form uses it: a replica's ARN is
+ * derived from the primary's until someone edits it, so a write must land on
+ * the override, not on the derived value.
  */
 export const fieldValuesWith = (
   base: ComputeFieldValues,

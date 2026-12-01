@@ -1,11 +1,8 @@
 <!--
-  The setup help a provider's Access section offers: how to create the role or
-  service account it is asking for.
-
-  It reads as content rather than as a button, so it drops the button chrome
-  and keeps only the chevron's hover affordance. Every provider presents this
-  the same way, and one whose help looked different would be a surprise rather
-  than a feature -- so the styling lives here instead of at each call site.
+  The setup help of a provider's Access section. It reads as content, not as a
+  button: the class drops the button chrome and keeps only the chevron's hover.
+  The selectors reach into Holocene Accordion's markup, so a change there can
+  break this styling.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';

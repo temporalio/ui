@@ -1,4 +1,3 @@
-<!-- The service account Cloud Run runs the Worker as. -->
 <script lang="ts">
   import CodeBlock from '$lib/holocene/code-block.svelte';
   import Input from '$lib/holocene/input/input.svelte';

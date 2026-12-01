@@ -1,4 +1,3 @@
-<!-- Where the Lambda function to invoke lives. -->
 <script lang="ts">
   import Button from '$lib/holocene/button.svelte';
   import Input from '$lib/holocene/input/input.svelte';

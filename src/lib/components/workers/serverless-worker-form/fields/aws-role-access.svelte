@@ -31,11 +31,6 @@
     terraformModuleHref = TERRAFORM_MODULES,
   }: ComputeSectionProps = $props();
 
-  // Both AWS providers assume a role, and the role each needs is different:
-  // one grants lambda:InvokeFunction, the other
-  // bedrock-agentcore:InvokeAgentRuntime. Handing out the Lambda role for
-  // AgentCore would produce a role that cannot invoke a runtime, so the
-  // templates follow the selected provider rather than being shared.
   const STACK_RESOURCE: Record<
     ComputeProviderValue,
     | { parameter: string; field: 'lambdaArn' | 'agentCoreEndpointArn' }

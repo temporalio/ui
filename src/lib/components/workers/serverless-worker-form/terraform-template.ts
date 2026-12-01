@@ -1,8 +1,6 @@
 /**
- * Filling a provider's Terraform snippet with what the form knows.
- *
  * Its own module so a provider's field components can use it without importing
- * shared.ts, which reads the compute provider registry at module load -- and
+ * shared.ts, which reads the compute provider registry at module load, while
  * the registry imports those components.
  */
 interface TerraformTemplateValues {
@@ -12,7 +10,6 @@ interface TerraformTemplateValues {
   agentCoreEndpointArn?: string;
 }
 
-/** Rewrites a `key = [...]` list in an HCL snippet with the ARNs given. */
 const replaceArnList = (template: string, key: string, value?: string) => {
   const arns = (value ?? '')
     .split(',')
@@ -42,9 +39,6 @@ export const interpolateTerraformTemplate = (
     );
   }
 
-  // Only one of these keys exists in a given snippet, so both run and the
-  // absent one is a no-op rather than the caller having to say which provider
-  // this template belongs to.
   result = replaceArnList(result, 'lambda_function_arns', lambdaArn);
   result = replaceArnList(result, 'agent_runtime_arns', agentCoreEndpointArn);
 

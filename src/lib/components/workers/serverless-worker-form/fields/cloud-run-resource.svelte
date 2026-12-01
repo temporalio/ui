@@ -1,4 +1,3 @@
-<!-- Which Cloud Run worker pool runs the Worker. -->
 <script lang="ts">
   import Button from '$lib/holocene/button.svelte';
   import Combobox from '$lib/holocene/combobox/combobox.svelte';

@@ -82,7 +82,6 @@ const providerConfig = (provider: Provider, topology: Topology) => {
   };
 };
 
-/** The resource a group saves in a provider region. */
 const resource = (provider: Provider, region: string): string => {
   const byProvider: Record<Provider, string> = {
     lambda: `arn:aws:lambda:${region}:123456789012:function:worker`,

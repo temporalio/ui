@@ -7,14 +7,10 @@ import type {
 import type { ComputeFieldErrors, ComputeFieldValues } from '../shared';
 
 /**
- * What every provider field section is given.
- *
- * One shape for all of them, so the registry can hold them in a single slot
- * and ComputeFields can render whichever a provider declares without knowing
- * which provider it has.
+ * The props of every provider field section. One shape for all, so the
+ * registry holds any provider's sections in one slot.
  */
 export interface ComputeSectionProps {
-  /** Every provider field, read and written in place. */
   values: ComputeFieldValues;
   errors: ComputeFieldErrors;
   /** Prefixes field ids so the fields can render more than once on a page. */
@@ -34,7 +30,6 @@ export interface ComputeSectionProps {
   provider: ComputeProviderValue;
   /** This provider's own templates, already picked out of the map. */
   templates?: ComputeProviderTemplates;
-  /** The provider's published Terraform module, when it has one. */
   terraformModuleHref?: string;
 }
 

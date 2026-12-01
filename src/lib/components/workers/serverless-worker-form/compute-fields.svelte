@@ -21,7 +21,6 @@
 
   interface Props {
     provider: ComputeProviderValue;
-    /** Every provider field, as one object. See ComputeFieldValues. */
     values: ComputeFieldValues;
     gcpRegions?: string[];
     /**

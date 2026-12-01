@@ -94,13 +94,10 @@ export type ComputeProviderDefinition = {
   /** The published Terraform module, when one exists for the provider. */
   terraformModuleHref?: string;
   /**
-   * The provider's own fields, by section.
-   *
-   * Holding them here rather than branching inside ComputeFields is what makes
-   * the registry's promise true: adding a provider is adding an entry. It is
-   * also the seam a consumer overrides -- Temporal Cloud replaces Modal's
-   * credential UI with an OAuth connection picker, which it must own because
-   * the connection is a Cloud resource this repo cannot see.
+   * The provider's own fields, by section. ComputeFields renders them without
+   * checking the provider. A consumer can replace a section: Temporal Cloud
+   * supplies Modal's credential picker, because the connection is a Cloud
+   * resource that this repo cannot see.
    */
   fields: {
     resource: ComputeSection;
