@@ -392,7 +392,7 @@
     >
       <IconButton
         label={previousButtonLabel}
-        disabled={!$store.hasPrevious}
+        disabled={!$store.hasPrevious || $store.updating}
         onclick={handlePreviousPage}
         Icon={IconArrowLeft}
       />
