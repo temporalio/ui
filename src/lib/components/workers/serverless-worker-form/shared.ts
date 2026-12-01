@@ -552,29 +552,94 @@ export type ComputeInitialValues = {
   metricsPollIntervalMs?: number;
 };
 
+type SavedProviderFields = Pick<
+  ComputeInitialValues,
+  | 'lambdaArn'
+  | 'agentCoreEndpointArn'
+  | 'iamRoleArn'
+  | 'roleExternalId'
+  | 'gcpProject'
+  | 'gcpRegion'
+  | 'gcpWorkerPool'
+  | 'gcpServiceAccount'
+>;
+
+const NO_PROVIDER_FIELDS: SavedProviderFields = {
+  lambdaArn: '',
+  agentCoreEndpointArn: '',
+  iamRoleArn: '',
+  roleExternalId: '',
+};
+
+/**
+ * The provider fields a saved group holds. The decoders read the API's
+ * provider type, so the group is given that type first: a group saved with
+ * the short name reads the same as one saved with the API name.
+ */
+const savedProviderFields = (
+  provider: ComputeProviderValue | undefined,
+  group: ComputeConfigScalingGroup | undefined,
+): SavedProviderFields => {
+  if (!provider || !group) return NO_PROVIDER_FIELDS;
+  const providerType = COMPUTE_PROVIDERS[provider].providerType;
+  const config: ComputeConfig = {
+    scalingGroups: {
+      group: {
+        ...group,
+        providerType,
+        provider: group.provider && { ...group.provider, type: providerType },
+      },
+    },
+  };
+  switch (provider) {
+    case 'lambda': {
+      const lambda = decodeLambdaProviderDetails(config);
+      return {
+        ...NO_PROVIDER_FIELDS,
+        lambdaArn: lambda.lambdaArn ?? '',
+        iamRoleArn: lambda.iamRoleArn ?? '',
+        roleExternalId: lambda.roleExternalId ?? '',
+      };
+    }
+    case 'agentcore': {
+      const agentCore = decodeAgentCoreProviderDetails(config);
+      return {
+        ...NO_PROVIDER_FIELDS,
+        agentCoreEndpointArn: agentCore.agentCoreEndpointArn ?? '',
+        iamRoleArn: agentCore.iamRoleArn ?? '',
+        roleExternalId: agentCore.roleExternalId ?? '',
+      };
+    }
+    case 'cloud-run': {
+      const gcp = decodeGcpCloudRunProviderDetails(config);
+      return {
+        ...NO_PROVIDER_FIELDS,
+        gcpProject: gcp.gcpProject,
+        gcpRegion: gcp.gcpRegion,
+        gcpWorkerPool: gcp.gcpWorkerPool,
+        gcpServiceAccount: gcp.gcpServiceAccount,
+      };
+    }
+    default:
+      return unhandledProvider(provider);
+  }
+};
+
 /** Reads one saved scaling group back into a form's values. */
 export const formValuesFromGroup = (
   group: ComputeConfigScalingGroup | undefined,
 ): ComputeInitialValues => {
-  const config: ComputeConfig = { scalingGroups: group ? { group } : {} };
-  const lambda = decodeLambdaProviderDetails(config);
-  const agentCore = decodeAgentCoreProviderDetails(config);
-  const gcp = decodeGcpCloudRunProviderDetails(config);
-  const scaler = decodeScalerDetails(config);
+  // The group names its provider. With no group, or a provider this UI does
+  // not know, there is none: a page must not show another provider's fields.
+  const provider = computeProviderFromType(
+    group?.providerType ?? group?.provider?.type,
+  );
+  const scaler = decodeScalerDetails({
+    scalingGroups: group ? { group } : {},
+  });
   return {
-    // The group names its provider. With no group, or a provider this UI does
-    // not know, there is none: a page must not show another provider's fields.
-    provider: computeProviderFromType(
-      group?.providerType ?? group?.provider?.type,
-    ),
-    lambdaArn: lambda.lambdaArn ?? '',
-    agentCoreEndpointArn: agentCore.agentCoreEndpointArn ?? '',
-    iamRoleArn: lambda.iamRoleArn ?? agentCore.iamRoleArn ?? '',
-    roleExternalId: lambda.roleExternalId ?? agentCore.roleExternalId ?? '',
-    gcpProject: gcp.gcpProject,
-    gcpRegion: gcp.gcpRegion,
-    gcpWorkerPool: gcp.gcpWorkerPool,
-    gcpServiceAccount: gcp.gcpServiceAccount,
+    provider,
+    ...savedProviderFields(provider, group),
     scaleUpCooloffMs: scaler.scaleUpCooloffMs,
     scaleUpBacklogThreshold: scaler.scaleUpBacklogThreshold,
     maxWorkerLifetimeMs: scaler.maxWorkerLifetimeMs,
@@ -588,4 +653,22 @@ export const formValuesFromGroup = (
         ? undefined
         : msToScaleDownStabilization(scaler.scaleDownStabilizationMs),
   };
+};
+
+/**
+ * The one provider every saved group of a Version uses. Undefined when there
+ * is no group, when a group's provider is one this UI does not know, or when
+ * the groups use different providers: a page cannot edit such a Version
+ * without saving one provider over another.
+ */
+export const savedComputeProvider = (
+  config: ComputeConfig | undefined,
+): ComputeProviderValue | undefined => {
+  const providers = Object.values(config?.scalingGroups ?? {}).map((group) =>
+    computeProviderFromType(group.providerType ?? group.provider?.type),
+  );
+  const [first] = providers;
+  return first && providers.every((provider) => provider === first)
+    ? first
+    : undefined;
 };

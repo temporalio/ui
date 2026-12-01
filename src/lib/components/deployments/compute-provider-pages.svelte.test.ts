@@ -285,6 +285,37 @@ describe('compute provider pages', () => {
     }
   });
 
+  test('edit Version says so when the saved provider of one region is unknown', async () => {
+    const lambda = group('lambda', 'us-east-1');
+    const unknown = {
+      ...group('lambda', 'us-west-2', [regionId('lambda', 'replica')]),
+      provider: { type: 'other-cloud' },
+    };
+    for (const scalingGroups of [
+      { default: lambda, [regionId('lambda', 'replica')]: unknown },
+      {
+        default: { provider: { type: 'other-cloud' } },
+        [regionId('lambda', 'replica')]: group('lambda', 'us-west-2', [
+          regionId('lambda', 'replica'),
+        ]),
+      },
+    ]) {
+      const target = await client.renderComputePage({
+        page: 'edit-version',
+        providerConfig: providerConfig('lambda', 'ha'),
+        fetchDeploymentVersion: {
+          workerDeploymentVersionInfo: { computeConfig: { scalingGroups } },
+        },
+      });
+
+      expect(target.textContent).toContain(
+        'This Version uses a compute provider that this page cannot show.',
+      );
+      expect(resourceInputs(target, 'lambda')).toEqual([]);
+      await client.cleanup();
+    }
+  });
+
   test('edit Version says so when the saved provider is unknown', async () => {
     const target = await client.renderComputePage({
       page: 'edit-version',

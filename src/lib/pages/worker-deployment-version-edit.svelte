@@ -17,6 +17,7 @@
     buildComputeConfigForRegions,
     buildComputeConfigFromForm,
     formValuesFromGroup,
+    savedComputeProvider,
   } from '$lib/components/workers/serverless-worker-form/shared';
   import Alert from '$lib/holocene/alert.svelte';
   import Link from '$lib/holocene/link.svelte';
@@ -91,10 +92,10 @@
     ? formValuesFromGroup(groups.replica.group)
     : undefined}
   <!-- A Version's provider cannot be changed, so the picker shows only the one
-       in use rather than offering alternatives that cannot be applied. A
-       Version with compute only in the replica takes the replica's. -->
-  {@const configuredProvider =
-    primaryValues.provider ?? replicaValues?.provider}
+       in use rather than offering alternatives that cannot be applied. Every
+       saved group must use it: a group of another provider, or of one this UI
+       does not know, would be saved over. -->
+  {@const configuredProvider = savedComputeProvider(info.computeConfig)}
   <div class="flex max-w-[45rem] flex-col gap-4">
     <Link href={backHref} LeadingIcon={IconChevronLeft}>
       {translate('workers.back-to-deployment', { deployment })}

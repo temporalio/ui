@@ -9,6 +9,7 @@ import {
   getInitialComputeProvider,
   interpolateTerraformTemplate,
   msToScaleDownStabilization,
+  savedComputeProvider,
   savesRegionGroups,
   scaleDownStabilizationToMs,
   validateRegionValues,
@@ -578,6 +579,29 @@ describe('formValuesFromGroup', () => {
     ).toBeUndefined();
   });
 
+  it('reads the fields of a group saved with the short provider name', () => {
+    const data = btoa(
+      JSON.stringify({
+        arn: 'arn:aws:lambda:us-east-1:123456789012:function:worker',
+        role: 'arn:aws:iam::123456789012:role/invoke',
+        role_external_id: 'external',
+      }),
+    );
+    expect(
+      formValuesFromGroup({
+        provider: {
+          type: 'lambda',
+          details: { metadata: { encoding: btoa('json/plain') }, data },
+        },
+      }),
+    ).toMatchObject({
+      provider: 'lambda',
+      lambdaArn: 'arn:aws:lambda:us-east-1:123456789012:function:worker',
+      iamRoleArn: 'arn:aws:iam::123456789012:role/invoke',
+      roleExternalId: 'external',
+    });
+  });
+
   it('reads the provider from the group, in either spelling', () => {
     expect(
       formValuesFromGroup({ providerType: 'gcp-cloud-run' }).provider,
@@ -615,5 +639,55 @@ describe('formValuesFromGroup', () => {
         ]).scalingGroups ?? {},
       ),
     ).toEqual(['primary-workers', 'secondary']);
+  });
+});
+
+describe('savedComputeProvider', () => {
+  const group = (type: string) => ({ provider: { type } });
+
+  it('gives the provider that every group uses', () => {
+    expect(
+      savedComputeProvider({
+        scalingGroups: {
+          default: group('aws-lambda'),
+          'aws-us-west-2': group('lambda'),
+        },
+      }),
+    ).toBe('lambda');
+  });
+
+  it('has no provider when there is no group', () => {
+    expect(savedComputeProvider(undefined)).toBeUndefined();
+    expect(savedComputeProvider({ scalingGroups: {} })).toBeUndefined();
+  });
+
+  it('has no provider when one group has a provider this UI does not know', () => {
+    expect(
+      savedComputeProvider({
+        scalingGroups: {
+          default: group('aws-lambda'),
+          'aws-us-west-2': group('acme-compute'),
+        },
+      }),
+    ).toBeUndefined();
+    expect(
+      savedComputeProvider({
+        scalingGroups: {
+          default: group('acme-compute'),
+          'aws-us-west-2': group('aws-lambda'),
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('has no provider when the groups use different providers', () => {
+    expect(
+      savedComputeProvider({
+        scalingGroups: {
+          default: group('aws-lambda'),
+          'aws-us-west-2': group('aws-agentcore'),
+        },
+      }),
+    ).toBeUndefined();
   });
 });
