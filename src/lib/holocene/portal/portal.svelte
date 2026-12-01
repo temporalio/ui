@@ -144,13 +144,20 @@
     const rect = anchorEl.getBoundingClientRect();
     if (!rect.width || !rect.height) return false;
 
-    const hit = document.elementFromPoint(
-      rect.left + rect.width / 2,
+    // Covered means fully covered (for example by a sticky table header):
+    // a button that is only partly under it can still be seen and used.
+    const x = rect.left + rect.width / 2;
+    const inset = Math.min(2, rect.height / 4);
+    const samples = [
+      rect.top + inset,
       rect.top + rect.height / 2,
-    );
-    if (!hit) return false;
+      rect.bottom - inset,
+    ];
 
-    return !anchorEl.contains(hit) && !portalElement?.contains(hit);
+    return samples.every((y) => {
+      const hit = document.elementFromPoint(x, y);
+      return !!hit && !anchorEl.contains(hit) && !portalElement?.contains(hit);
+    });
   }
 
   function setupPositioning(element: HTMLElement) {
