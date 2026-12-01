@@ -42,6 +42,13 @@ const runRepositoryCatalogCommand = (
   execFileAsync('pnpm', ['catalog', ...args], {
     env,
     timeout: catalogProcessBudgetMs,
+  }).catch((error: { killed?: boolean }) => {
+    if (error.killed) {
+      throw new Error(
+        `pnpm catalog ${args.join(' ')} did not exit within ${catalogProcessBudgetMs} ms`,
+      );
+    }
+    throw error;
   });
 const packageConsumerTest =
   process.env.CATALOG_PACKAGE_TEST === '1' ? it : it.skip;
