@@ -69,6 +69,7 @@
     maxHeight?: string;
     class?: ClassNameValue;
     usePortal?: boolean;
+    closeOnAnchorHidden?: boolean;
     scrollContainer?: string;
   }
 
@@ -80,6 +81,7 @@
     menuElement = $bindable(null),
     maxHeight = 'max-h-[20rem]',
     usePortal = false,
+    closeOnAnchorHidden = false,
     scrollContainer,
     children,
     ...rest
@@ -163,6 +165,7 @@
     position={portalPosition}
     offset={{ y: 4 }}
     {scrollContainer}
+    onAnchorHidden={closeOnAnchorHidden ? () => ($open = false) : undefined}
   >
     {@render menu({
       _class: merge(sharedMenuStyles, textSize, maxHeight, className),
