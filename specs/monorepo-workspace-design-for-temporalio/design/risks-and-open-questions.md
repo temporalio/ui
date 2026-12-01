@@ -85,8 +85,8 @@ This document lists what the design could not settle. Each item has an owner (a 
 ### S1. `svelte-check --tsgo` does not type Io files that the app imports (closed)
 
 - **Owner:** the Frontend Engineering team.
-- **Fact:** in the spike, `pnpm check` (`svelte-check --tsgo`) in `apps/ui` gave 27 errors, all for `.svelte` exports read from `packages/io/src`. `--tsgo` turns only the `.svelte` files of its own workspace into TypeScript (spike-results.md, "S1. The cause and the fix").
-- **The fix:** `svelte-check` 4.7.8 with `--tsgo-experimental-api`, and `@typescript/native-preview` 7.0.0-dev.20260614.1 or later. Both packages pass with 0 errors, and a type error in an Io file still fails the app check. The spike commit is `a44b8523a`.
+- **Fact:** in the spike, `pnpm check` (`svelte-check --tsgo`) in `apps/ui` gave 27 errors: 26 for named exports of `.svelte` files in `packages/io/src`, and one implicit `any` that follows from them. `--tsgo` turns only the `.svelte` files of its own workspace into TypeScript (spike-results.md, "S1. The cause and the fix").
+- **The fix:** `svelte-check` 4.7.8 with `--tsgo-experimental-api`, and `@typescript/native-preview` 7.0.0-dev.20260707.2. `svelte-check` 4.7.8 accepts a 7.0 dev build from dev.20260614.1, and a 7.1 dev build only from dev.20261021.1, so a bump of the preview must stay in one of these ranges. Both packages pass with 0 errors, and a type error in an Io file still fails the app check. The spike commit is `a44b8523a`.
 - **What it costs:**
   1. **Time.** The mode has no incremental cache. A local check with a warm cache goes from about 2 s to about 12 s. A CI check goes from about 8 s to about 12 s.
   2. **An experimental flag.** `--tsgo-experimental-api` uses the API of the TypeScript native preview, and a new preview can break it. The catalog pins both versions, and a bump of either one runs `pnpm check` in CI before it merges.

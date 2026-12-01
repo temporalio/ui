@@ -9,7 +9,7 @@ This folder holds the design for the change of `temporalio/ui` from one package 
 | Document                                                   | What it settles                                                                                 |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | [meeting-summary.md](meeting-summary.md)                   | One page for the go/no-go meeting: the layout, the decided items, the five votes and the effort |
-| [decisions.md](decisions.md)                               | Decision records 3 to 7 (the five open votes) and 8 to 10 (the departures from the brief and the spec) |
+| [decisions.md](decisions.md)                               | Decision records 3 to 7 (the five open votes) and 8 to 11 (the departures from the brief and the spec) |
 | [target-layout.md](target-layout.md)                       | The directory tree, the packages, `pnpm-workspace.yaml` and the tool owners                     |
 | [config-strategy.md](config-strategy.md)                   | How each single-package config site changes                                                     |
 | [boundaries.md](boundaries.md)                             | The dependency rules between packages and how CI enforces them                                  |

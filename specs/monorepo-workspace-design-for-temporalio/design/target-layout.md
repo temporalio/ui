@@ -71,6 +71,8 @@ catalog:
   tailwindcss: ^3.4.1
   storybook: ^10.6.1
   '@storybook/sveltekit': ^10.6.1
+  svelte-check: 4.7.8
+  '@typescript/native-preview': 7.0.0-dev.20260707.2
 
 minimumReleaseAge: 20160
 engineStrict: true
@@ -93,7 +95,7 @@ overrides:
 - `engineStrict: true` replaces `engine-strict=true` in `.npmrc:1`. pnpm 12 reads only auth and registry settings from `.npmrc`.
 - `allowBuilds` is a map in pnpm 12. It replaces `onlyBuiltDependencies` (`package.json:296-303`), which pnpm 12 ignores with no warning. The six packages are today's list. `unrs-resolver: false` comes from the spike install (spike-results.md, B).
 - `overrides` moves from the `pnpm` field of `package.json`, which pnpm 12 does not read. A copy that drops this block drops all 44 security overrides.
-- The versions are today's versions from `package.json`. The catalog entries change one time, in one place, for each later upgrade.
+- The versions are today's versions from `package.json`, except `svelte-check` and `@typescript/native-preview`. These two take the versions of the S1 fix, because the check mode of the workspace needs them (spike-results.md, S1). The catalog entries change one time, in one place, for each later upgrade.
 
 ## Package shapes
 
@@ -137,7 +139,7 @@ The 2.x paths that `cloud-ui` imports are listed in ci-and-release.md, "`cloud-u
 | `exports`          | One entry per file, as `generate-exports.mjs` makes them today: `./<component>` for each Io component folder, `./<component>/<file>.svelte`, `./theme/preset`, `./theme/plugin`, `./theme/io/*`                                    |
 | `peerDependencies` | `svelte`, `tailwindcss` (Io uses the Tailwind preset and plugin)                                                                                                                                                                   |
 | `dependencies`     | Only what Io components use at runtime: today `tailwind-merge` (11 imports in `src/lib/io`)                                                                                                                                        |
-| `devDependencies`  | `@sveltejs/package`, `@sveltejs/kit`, `storybook`, `@storybook/sveltekit`, `@temporalio/ui-config`                                                                                                                                 |
+| `devDependencies`  | `@sveltejs/package`, `@sveltejs/kit`, `storybook`, `@storybook/sveltekit`, `@temporalio/ui-config`, and for `check` and `test`: `svelte-check`, `@typescript/native-preview`, `vitest` (spike-results.md, S1)                      |
 | `files`            | `dist/**/*`, without `*.test.*`, `*.spec.*`, `*.stories.*` and `*.md` (`svelte-package` copies stories and Markdown into `dist`, spike check 1)                                                                                    |
 | `scripts`          | `package` (`svelte-package`), `prepack` (`generate-exports.mjs <package root> --publish-config`, which skips stories and writes `publishConfig.exports`), `test`, `check`, `stories:dev`, `stories:build`, `stories:generate-docs` |
 
