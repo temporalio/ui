@@ -25,13 +25,13 @@ import {
 } from './catalog-artifacts';
 import { catalogWorkerEntry } from './catalog-cli';
 import { createInRepoTemporaryDirectory } from './test-temp-root';
+import { catalogProcessTimeoutMs } from './test-timeouts';
 import { catalogRegistrationSource as localRegistrationFallback } from '../../src/lib/catalog/worker/local-registration-fallback';
 import { createCatalogRegistry } from '../../src/lib/catalog/worker/registry';
 import { requireCatalogRoutingFromEnvironment } from '../../src/lib/catalog/worker/routing-config';
 
 const temporaryDirectories: string[] = [];
 const execFileAsync = promisify(execFile);
-const catalogCommandTestTimeoutMs = 30_000;
 const packageConsumerTest =
   process.env.CATALOG_PACKAGE_TEST === '1' ? it : it.skip;
 
@@ -1731,6 +1731,10 @@ registry.registerExample({
         'src/lib/catalog/browser/catalog.generated.json';
 
       await execFileAsync('pnpm', ['catalog', 'generate']);
+      const generatedArtifactContent = await readFile(
+        sharedArtifactPath,
+        'utf8',
+      );
 
       try {
         await expect(
@@ -1758,10 +1762,10 @@ registry.registerExample({
           }`,
         ).toContain('has generated output drift');
       } finally {
-        await execFileAsync('pnpm', ['catalog', 'generate']);
+        await writeFile(sharedArtifactPath, generatedArtifactContent);
       }
     },
-    catalogCommandTestTimeoutMs,
+    catalogProcessTimeoutMs(3),
   );
 
   it(
@@ -1788,7 +1792,7 @@ registry.registerExample({
         }`,
       ).toContain('TEMPORAL_NAMESPACE is required');
     },
-    catalogCommandTestTimeoutMs,
+    catalogProcessTimeoutMs(1),
   );
 
   it(
@@ -1816,7 +1820,7 @@ registry.registerExample({
         }`,
       ).toContain('Catalog workspace "missing-target" was not found');
     },
-    catalogCommandTestTimeoutMs,
+    catalogProcessTimeoutMs(1),
   );
 
   it(
@@ -1857,9 +1861,9 @@ registry.registerExample({
         );
       } finally {
         await writeFile(sharedSourcePath, originalSource);
-        await execFileAsync('pnpm', ['catalog', 'generate']);
+        await writeFile(sharedArtifactPath, generatedArtifactContent);
       }
     },
-    catalogCommandTestTimeoutMs,
+    catalogProcessTimeoutMs(2),
   );
 });
