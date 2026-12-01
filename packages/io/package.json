@@ -15,7 +15,7 @@
     "package": "svelte-package --input src --output dist",
     "generate-exports": "node ../../apps/ui/scripts/generate-exports.mjs . --publish-config",
     "stories:build": "storybook build",
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-check --tsconfig ./tsconfig.json --tsgo-experimental-api"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -48,12 +48,14 @@
     "@sveltejs/kit": "catalog:",
     "@sveltejs/package": "^2.3.10",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@typescript/native-preview": "catalog:",
     "autoprefixer": "catalog:",
     "storybook": "catalog:",
     "svelte": "catalog:",
-    "svelte-check": "^4.1.5",
+    "svelte-check": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "6.0.3",
-    "vite": "8.3.4"
+    "vite": "8.3.4",
+    "vitest": "catalog:"
   }
 }

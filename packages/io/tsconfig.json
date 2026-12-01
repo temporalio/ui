@@ -10,7 +10,7 @@
     "isolatedModules": false,
     "allowJs": true,
     "checkJs": true,
-    "types": ["svelte"]
+    "types": ["svelte", "vite/client"]
   },
   "include": ["src/**/*.ts", "src/**/*.svelte"]
 }

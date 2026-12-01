@@ -15,6 +15,9 @@ catalog:
   storybook: ^10.6.1
   autoprefixer: ^10.5.2
   tailwindcss: ^3.4.19
+  '@typescript/native-preview': 7.0.0-dev.20260707.2
+  svelte-check: 4.7.8
+  vitest: 4.1.11
 
 allowBuilds:
   '@swc/core': true
