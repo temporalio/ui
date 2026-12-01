@@ -8,7 +8,7 @@ For Lambda, AgentCore and Cloud Run, the form's users see no change. Two rare st
 
 Before: `compute-fields.svelte` (662 lines) checked the provider in ten places, for example `{#if provider === 'cloud-run'}` around the GCP project field.
 
-After: the registry entry in `compute-providers.ts` names the fields, and `compute-fields.svelte` (346 lines) shows whichever the selected provider names:
+After: the registry entry in `compute-providers.ts` names the fields, and `compute-fields.svelte` (319 lines) shows whichever the selected provider names:
 
 ```ts
 lambda: {
@@ -16,6 +16,7 @@ lambda: {
   providerType: 'aws-lambda',
   …
   fields: { resource: LambdaResourceFields, access: AwsRoleAccessFields },
+  scaling: 'invoke',
 },
 agentcore: {
   …
@@ -51,7 +52,7 @@ Before, `ComputeFields` had 17 bindable props, and each call site repeated them:
 />
 ```
 
-After, each call site passes one object. The form folder has 37 `bind:` lines, not 130.
+After, each call site passes one object. The form folder has 38 `bind:` lines, not 130.
 
 ```svelte
 <ComputeFields bind:values={$form} … />
@@ -90,7 +91,7 @@ export const unhandledProvider = (provider: never): never => {
 };
 ```
 
-You add `'modal'` and its registry entry, and run `pnpm check`. It names each place with no case for Modal: `buildComputeConfigFromForm`, `validateProviderFields`, `formValuesFromGroup`, the scaling section, the access label in the preview, and the replica's derived fields. A render test goes through every provider in every form, so a provider that type-checks but renders nothing fails too.
+You add `'modal'` and its registry entry, and run `pnpm check`. The entry itself must name Modal's fields and its scaling kind (`invoke` or `replicas`). Then the check names each place with no case for Modal: `validateProviderFields`, `buildComputeConfigFromForm` and reading a saved group (each ends in `unhandledProvider`), the release stage, the default templates, the preview's resource and access labels, the resource region and access value, the replica's override and suggestion, and the CloudFormation stack parameter. A render test goes through every provider in every form, so a provider that type-checks but renders nothing fails too.
 
 ## 7. The UI says when it cannot show a provider
 
@@ -108,6 +109,12 @@ You open the create page in a Namespace that offers no compute provider. Before:
 - The API: it still types the provider as a string.
 
 ## Decisions
+
+### Keep the build where it differs from this result in small details?
+
+- Options: Keep the build and update the result; Change the build to match the result.
+- Recommended: Keep the build and update the result, because the differences are line counts and the list of places that `pnpm check` names, which no form user sees.
+- Answer: Keep the build and update the result (from the user, in Check).
 
 ### What should the edit version form do with a stored version whose provider type the registry does not know?
 
