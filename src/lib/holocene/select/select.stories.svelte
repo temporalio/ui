@@ -46,6 +46,7 @@
         control: 'inline-radio',
         options: ['left', 'right'],
       },
+      usePortal: { name: 'Use Portal', control: 'boolean' },
     },
   });
 </script>
@@ -86,3 +87,18 @@
 />
 
 <Story name="Right" args={{ position: 'right' }} />
+
+<Story name="In a Scroll Box with Portal" args={{ usePortal: true }}>
+  {#snippet template(
+    args: ComponentProps<typeof Select>,
+    context: StoryContext<ComponentProps<typeof Select>>,
+  )}
+    <div class="h-16 overflow-auto rounded border border-primary p-2">
+      <Select {...args} id={context.id}>
+        <Option value="pizza">Pizza</Option>
+        <Option value="hamburgers">Hamburgers</Option>
+        <Option value="hot_dogs">Hot Dogs</Option>
+      </Select>
+    </div>
+  {/snippet}
+</Story>
