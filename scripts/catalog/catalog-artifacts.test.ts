@@ -25,13 +25,24 @@ import {
 } from './catalog-artifacts';
 import { catalogWorkerEntry } from './catalog-cli';
 import { createInRepoTemporaryDirectory } from './test-temp-root';
-import { catalogProcessTimeoutMs } from './test-timeouts';
+import {
+  catalogProcessBudgetMs,
+  catalogProcessTimeoutMs,
+} from './test-timeouts';
 import { catalogRegistrationSource as localRegistrationFallback } from '../../src/lib/catalog/worker/local-registration-fallback';
 import { createCatalogRegistry } from '../../src/lib/catalog/worker/registry';
 import { requireCatalogRoutingFromEnvironment } from '../../src/lib/catalog/worker/routing-config';
 
 const temporaryDirectories: string[] = [];
 const execFileAsync = promisify(execFile);
+const runRepositoryCatalogCommand = (
+  args: string[],
+  env: NodeJS.ProcessEnv = process.env,
+) =>
+  execFileAsync('pnpm', ['catalog', ...args], {
+    env,
+    timeout: catalogProcessBudgetMs,
+  });
 const packageConsumerTest =
   process.env.CATALOG_PACKAGE_TEST === '1' ? it : it.skip;
 
@@ -1730,7 +1741,7 @@ registry.registerExample({
       const sharedArtifactPath =
         'src/lib/catalog/browser/catalog.generated.json';
 
-      await execFileAsync('pnpm', ['catalog', 'generate']);
+      await runRepositoryCatalogCommand(['generate']);
       const generatedArtifactContent = await readFile(
         sharedArtifactPath,
         'utf8',
@@ -1738,7 +1749,7 @@ registry.registerExample({
 
       try {
         await expect(
-          execFileAsync('pnpm', ['catalog', 'verify']),
+          runRepositoryCatalogCommand(['verify']),
         ).resolves.toMatchObject({ stderr: '' });
 
         const artifact = JSON.parse(await readFile(sharedArtifactPath, 'utf8'));
@@ -1750,7 +1761,7 @@ registry.registerExample({
 
         let verifyFailure: unknown;
         try {
-          await execFileAsync('pnpm', ['catalog', 'verify']);
+          await runRepositoryCatalogCommand(['verify']);
         } catch (error) {
           verifyFailure = error;
         }
@@ -1832,7 +1843,7 @@ registry.registerExample({
         'src/lib/catalog/browser/catalog.generated.json';
       const originalSource = await readFile(sharedSourcePath, 'utf8');
 
-      await execFileAsync('pnpm', ['catalog', 'generate']);
+      await runRepositoryCatalogCommand(['generate']);
       const generatedArtifactContent = await readFile(
         sharedArtifactPath,
         'utf8',
@@ -1843,8 +1854,9 @@ registry.registerExample({
         let commandFailure: unknown;
 
         try {
-          await execFileAsync('pnpm', ['catalog', 'worker'], {
-            env: { ...process.env, TEMPORAL_ADDRESS: '' },
+          await runRepositoryCatalogCommand(['worker'], {
+            ...process.env,
+            TEMPORAL_ADDRESS: '',
           });
         } catch (error) {
           commandFailure = error;
