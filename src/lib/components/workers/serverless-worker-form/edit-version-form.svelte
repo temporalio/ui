@@ -25,7 +25,6 @@
     defaultScaleDownStabilization,
     type EditVersionFormData,
     editVersionSchema,
-    getInitialComputeProvider,
     multiRegionEditVersionSchema,
     type RegionComputeValues,
     validateRegionValues,
@@ -39,7 +38,7 @@
   import RegionsHeading from './regions-heading.svelte';
 
   interface Props {
-    initialData: ComputeInitialValues;
+    initialData: ComputeInitialValues & { provider: ComputeProviderValue };
     /** The replica's saved values, when the Version has a replica group. */
     initialReplicaData?: ComputeInitialValues;
     /** Replica regions that already have a group, so high availability starts on. */
@@ -121,10 +120,7 @@
 
   const superform = superForm(
     {
-      provider: getInitialComputeProvider({
-        provider: initialData.provider ?? 'lambda',
-        providers: untrack(() => computeProviders),
-      }),
+      provider: initialData.provider,
       lambdaArn: initialData.lambdaArn,
       agentCoreEndpointArn: initialData.agentCoreEndpointArn ?? '',
       iamRoleArn: initialData.iamRoleArn,
@@ -224,29 +220,13 @@
         {/if}
         <RegionBlock region={regions?.[0]}>
           <ComputeFields
+            bind:values={$form}
             provider={$form.provider}
             leadingDivider={false}
             lambdaArnPlaceholder={lambdaArnPlaceholderFor(
               regions?.[0]?.providerRegion,
             )}
-            bind:lambdaArn={$form.lambdaArn}
-            bind:agentCoreEndpointArn={$form.agentCoreEndpointArn}
-            bind:iamRoleArn={$form.iamRoleArn}
-            bind:roleExternalId={$form.roleExternalId}
-            bind:gcpProject={$form.gcpProject}
-            bind:gcpRegion={$form.gcpRegion}
             {gcpRegions}
-            bind:gcpWorkerPool={$form.gcpWorkerPool}
-            bind:gcpServiceAccount={$form.gcpServiceAccount}
-            bind:minReplicas={$form.minReplicas}
-            bind:maxReplicas={$form.maxReplicas}
-            bind:initialReplicas={$form.initialReplicas}
-            bind:utilizationTarget={$form.utilizationTarget}
-            bind:scaleDownStabilization={$form.scaleDownStabilization}
-            bind:scaleUpCooloffMs={$form.scaleUpCooloffMs}
-            bind:scaleUpBacklogThreshold={$form.scaleUpBacklogThreshold}
-            bind:maxWorkerLifetimeMs={$form.maxWorkerLifetimeMs}
-            bind:metricsPollIntervalMs={$form.metricsPollIntervalMs}
             {templates}
             errors={$errors}
           />

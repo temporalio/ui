@@ -26,7 +26,6 @@
     type CreateDeploymentFormData,
     createDeploymentSchema,
     defaultScaleDownStabilization,
-    getInitialComputeProvider,
     multiRegionCreateDeploymentSchema,
     type RegionComputeValues,
     savesRegionGroups,
@@ -56,6 +55,8 @@
     cancelHref: string;
     templates?: Record<ComputeProviderValue, ComputeProviderTemplates>;
     computeProviders?: readonly ComputeProviderOption[];
+    /** The provider the form starts on. The page decides it, once. */
+    initialProvider: ComputeProviderValue;
     gcpRegions?: string[];
     /**
      * Regions this namespace runs in. When more than one is provided (a highly
@@ -72,6 +73,7 @@
     cancelHref,
     templates,
     computeProviders,
+    initialProvider,
     gcpRegions,
     regions,
     namespace = '',
@@ -102,9 +104,7 @@
     {
       name: '',
       buildId: crypto.randomUUID() as string,
-      provider: getInitialComputeProvider({
-        providers: untrack(() => computeProviders),
-      }),
+      provider: untrack(() => initialProvider),
       lambdaArn: '',
       agentCoreEndpointArn: '',
       iamRoleArn: '',
@@ -249,29 +249,13 @@
         <CloudRunLatencyNotice provider={$form.provider} class="mb-4" />
         <RegionBlock region={regions?.[0]}>
           <ComputeFields
+            bind:values={$form}
             provider={$form.provider}
             leadingDivider={false}
             lambdaArnPlaceholder={lambdaArnPlaceholderFor(
               regions?.[0]?.providerRegion,
             )}
-            bind:lambdaArn={$form.lambdaArn}
-            bind:agentCoreEndpointArn={$form.agentCoreEndpointArn}
-            bind:iamRoleArn={$form.iamRoleArn}
-            bind:roleExternalId={$form.roleExternalId}
-            bind:gcpProject={$form.gcpProject}
-            bind:gcpRegion={$form.gcpRegion}
             {gcpRegions}
-            bind:gcpWorkerPool={$form.gcpWorkerPool}
-            bind:gcpServiceAccount={$form.gcpServiceAccount}
-            bind:minReplicas={$form.minReplicas}
-            bind:maxReplicas={$form.maxReplicas}
-            bind:initialReplicas={$form.initialReplicas}
-            bind:utilizationTarget={$form.utilizationTarget}
-            bind:scaleDownStabilization={$form.scaleDownStabilization}
-            bind:scaleUpCooloffMs={$form.scaleUpCooloffMs}
-            bind:scaleUpBacklogThreshold={$form.scaleUpBacklogThreshold}
-            bind:maxWorkerLifetimeMs={$form.maxWorkerLifetimeMs}
-            bind:metricsPollIntervalMs={$form.metricsPollIntervalMs}
             {templates}
             errors={$errors}
           />
