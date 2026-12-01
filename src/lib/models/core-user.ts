@@ -3,7 +3,7 @@
 export interface CoreUser {
   namespaceWriteDisabled: (namespace: string) => boolean;
   isActivityCommandsDisabled: boolean;
-  isExecutionChainPageDisabled: boolean;
+  isExecutionChainPageEnabled: boolean;
 }
 
 // Set context with this key

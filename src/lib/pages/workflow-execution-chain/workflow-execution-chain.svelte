@@ -18,7 +18,7 @@
   );
 
   $effect(function redirectWhenChainPageDisabled() {
-    if (!$coreUser.isExecutionChainPageDisabled) {
+    if ($coreUser.isExecutionChainPageEnabled) {
       return;
     }
 
@@ -29,7 +29,7 @@
   });
 </script>
 
-{#if !$coreUser.isExecutionChainPageDisabled}
+{#if $coreUser.isExecutionChainPageEnabled}
   {#key identityKey}
     <WorkflowExecutionChainContent {namespace} {workflowId} {firstRunId} />
   {/key}

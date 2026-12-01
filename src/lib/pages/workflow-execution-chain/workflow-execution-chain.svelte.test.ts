@@ -23,14 +23,14 @@ vi.mock('./workflow-execution-chain-content.svelte', async () => ({
 let component: ReturnType<typeof mount> | undefined;
 
 const mountChainPage = ({
-  isExecutionChainPageDisabled,
+  isExecutionChainPageEnabled,
 }: {
-  isExecutionChainPageDisabled: boolean;
+  isExecutionChainPageEnabled: boolean;
 }) => {
   const coreUser: CoreUser = {
     namespaceWriteDisabled: () => false,
     isActivityCommandsDisabled: false,
-    isExecutionChainPageDisabled,
+    isExecutionChainPageEnabled,
   };
   const target = document.createElement('div');
   document.body.appendChild(target);
@@ -58,7 +58,7 @@ afterEach(() => {
 
 describe('WorkflowExecutionChain page guard', () => {
   it('renders the chain when the chain page is enabled', () => {
-    const target = mountChainPage({ isExecutionChainPageDisabled: false });
+    const target = mountChainPage({ isExecutionChainPageEnabled: true });
 
     expect(
       target.querySelector('[data-testid="chain-content-test-double"]'),
@@ -67,7 +67,7 @@ describe('WorkflowExecutionChain page guard', () => {
   });
 
   it('redirects to the first run timeline when the chain page is disabled', () => {
-    const target = mountChainPage({ isExecutionChainPageDisabled: true });
+    const target = mountChainPage({ isExecutionChainPageEnabled: false });
 
     expect(
       target.querySelector('[data-testid="chain-content-test-double"]'),

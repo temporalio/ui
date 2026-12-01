@@ -149,7 +149,7 @@
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <RunNavigation links={navigationLinks} />
-      {#if isMultiRunChain && firstRunId && !$coreUser.isExecutionChainPageDisabled}
+      {#if isMultiRunChain && firstRunId && $coreUser.isExecutionChainPageEnabled}
         {#if chainLinkDisabled}
           <Tooltip
             text={translate('workflows.newer-chain-tooltip')}
