@@ -95,9 +95,7 @@ export type ComputeProviderDefinition = {
   terraformModuleHref?: string;
   /**
    * The provider's own fields, by section. ComputeFields renders them without
-   * checking the provider. A consumer can replace a section: Temporal Cloud
-   * supplies Modal's credential picker, because the connection is a Cloud
-   * resource that this repo cannot see.
+   * checking the provider.
    */
   fields: {
     resource: ComputeSection;
