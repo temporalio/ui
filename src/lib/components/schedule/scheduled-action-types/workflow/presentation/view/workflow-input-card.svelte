@@ -21,15 +21,12 @@
   class="flex w-full flex-col gap-4 rounded-lg border-primary p-6"
   as="section"
 >
+  <h2 class="text-2xl font-medium">
+    {translate('schedules.workflow-input')}
+  </h2>
   <InputAndResultsPayload
     title={translate('schedules.workflow-input')}
     content={input}
     payloadDownloadFilenameData={{ scheduleId, type: 'input' }}
-  >
-    {#snippet titleSnippet()}
-      <h2 class="mb-[0.75rem] text-2xl font-medium">
-        {translate('schedules.workflow-input')}
-      </h2>
-    {/snippet}
-  </InputAndResultsPayload>
+  />
 </Panel>
