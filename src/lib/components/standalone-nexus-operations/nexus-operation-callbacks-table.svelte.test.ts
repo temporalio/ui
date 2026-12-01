@@ -256,10 +256,10 @@ describe('NexusOperationCallbacksTable', () => {
 
     expect(rows(target)).toHaveLength(0);
     expect(emptyState?.textContent).toContain(
-      'No callbacks attached to this Standalone Nexus Operation.',
+      'No completion callbacks attached to this Standalone Nexus Operation.',
     );
     expect(emptyState?.textContent).toContain(
-      'Learn about attaching and using callbacks in Docs, or get started with your preferred SDK.',
+      'Learn about attaching and using completion callbacks in Docs, or get started with your preferred SDK.',
     );
     const links = Array.from(
       emptyState?.querySelectorAll<HTMLAnchorElement>('a') ?? [],

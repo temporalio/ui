@@ -58,7 +58,7 @@ export const Strings = {
   'callback-url': 'Callback URL',
   callbacks: 'Callbacks',
   'callbacks-intro':
-    'Callbacks allow you to dispatch this Standalone Nexus Operation’s result to a worker to trigger follow-on actions in this Namespace.',
+    'Completion callbacks allow you to dispatch this Standalone Nexus Operation’s result to a worker to trigger follow-on actions in this Namespace.',
   'callback-state': {
     standby: 'Standby',
     scheduled: 'Scheduled',
@@ -99,9 +99,9 @@ export const Strings = {
   'target-type-batch-job': 'Batch Job',
   'target-type-standalone-nexus-operation': 'Standalone Nexus Operation',
   'callbacks-empty-state-title':
-    'No callbacks attached to this Standalone Nexus Operation.',
+    'No completion callbacks attached to this Standalone Nexus Operation.',
   'callbacks-empty-state-preface':
-    'Learn about attaching and using callbacks in ',
+    'Learn about attaching and using completion callbacks in ',
   'callbacks-empty-state-postface': ', or get started with your preferred SDK.',
   'last-attempt-completed-time': 'Last Attempt Completed Time',
   'next-attempt-scheduled-time': 'Next Attempt Scheduled Time',
