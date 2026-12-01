@@ -42,6 +42,6 @@ Why not run generate in process in the command test: the test exists to prove th
 
 ## Risks
 
-- The real repository's generated files can stay dirty if a test dies mid-way (for example a killed worker). `finally` writes the saved bytes, which covers a failed assertion and a timeout, since vitest still runs `finally` after the test promise settles. A killed process is out of reach, as before.
+- The real repository's generated files can stay dirty if a test dies mid-way. Vitest does not stop a test body when the test times out, so a hung command would keep `finally` waiting. The two tests that write to the repository therefore run each `pnpm catalog` command with an `execFile` timeout of one process budget: a hung command is killed, its promise rejects, and `finally` writes the saved bytes back inside the test timeout. A killed vitest worker is out of reach, as before.
 - A local `catalog.local/` overlay: the first generate refreshes its artifacts too, and the test does not restore them. That matches the current behavior, where the last generate leaves them fresh.
 - 15 s for one process can still be too short on a much slower runner. The budget is one constant, so a later change is one line.
