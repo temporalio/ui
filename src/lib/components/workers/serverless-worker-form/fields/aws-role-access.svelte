@@ -39,6 +39,7 @@
     lambda: { parameter: 'LambdaFunctionARNs', field: 'lambdaArn' },
     agentcore: { parameter: 'AgentRuntimeArns', field: 'agentCoreEndpointArn' },
     'cloud-run': undefined,
+    modal: undefined,
   };
   const stackResource = $derived(STACK_RESOURCE[provider]);
   const cloudFormation = $derived(templates?.cloudFormation);

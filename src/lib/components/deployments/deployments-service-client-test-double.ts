@@ -34,5 +34,6 @@ export {
   decodeAgentCoreProviderDetails,
   decodeGcpCloudRunProviderDetails,
   decodeLambdaProviderDetails,
+  decodeModalProviderDetails,
   decodeScalerDetails,
 } from '../../services/deployments-service';

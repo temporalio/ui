@@ -33,21 +33,27 @@ const LABEL: Record<Provider, string> = {
   lambda: 'AWS Lambda',
   agentcore: 'Amazon Bedrock AgentCore',
   'cloud-run': 'Google Cloud Run',
+  modal: 'Modal',
 };
 const BADGE: Record<Provider, string> = {
   lambda: 'Lambda',
   agentcore: 'AgentCore',
   'cloud-run': 'Cloud Run',
+  modal: 'Modal',
 };
 const RESOURCE_FIELD: Record<Provider, string> = {
   lambda: 'lambdaArn',
   agentcore: 'agentCoreEndpointArn',
   'cloud-run': 'gcpWorkerPool',
+  modal: 'modalFunctionName',
 };
 const CLOUD: Record<Provider, 'aws' | 'gcp'> = {
   lambda: 'aws',
   agentcore: 'aws',
   'cloud-run': 'gcp',
+  // Modal runs in no cloud of its own. Offered beside the AWS providers here,
+  // so its Namespace shapes are the AWS ones.
+  modal: 'aws',
 };
 const REGIONS = {
   aws: { primary: 'us-east-1', replica: 'us-west-2' },
@@ -87,6 +93,7 @@ const resource = (provider: Provider, region: string): string => {
     lambda: `arn:aws:lambda:${region}:123456789012:function:worker`,
     agentcore: `arn:aws:bedrock-agentcore:${region}:123456789012:runtime/worker/runtime-endpoint/DEFAULT`,
     'cloud-run': `pool-${region}`,
+    modal: `worker_${region.replaceAll('-', '_')}`,
   };
   return byProvider[provider];
 };
@@ -112,6 +119,14 @@ const groupDetails = (provider: Provider, region: string) => {
         region,
         worker_pool: resource(provider, region),
         service_account: 'worker@project.iam.gserviceaccount.com',
+      },
+    },
+    modal: {
+      type: 'modal-function',
+      data: {
+        app_name: 'worker-app',
+        function_name: resource(provider, region),
+        environment: 'main',
       },
     },
   };

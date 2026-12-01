@@ -8,12 +8,15 @@
   import Card from '$lib/holocene/card.svelte';
   import { translate } from '$lib/i18n/translate';
 
-  import { type ComputeProviderTemplates } from './compute-providers';
+  import {
+    type ComputeProviderTemplateMap,
+    hasOwnSection,
+  } from './compute-providers';
+  import type { ComputeSection } from './fields/types';
   import { revealFirstProblem } from './motion';
   import {
     type ComputeRegion,
     lambdaArnPlaceholderFor,
-    regionPreview,
     regionServerErrors,
     type ScalingGroupSlot,
   } from './multi-region';
@@ -33,9 +36,7 @@
   import ComputeFields from './compute-fields.svelte';
   import ComputeProviderPerRegion from './compute-provider-per-region.svelte';
   import ComputeProviderPicker from './compute-provider-picker.svelte';
-  import FailoverPreview from './failover-preview.svelte';
-  import RegionBlock from './region-block.svelte';
-  import RegionsHeading from './regions-heading.svelte';
+  import SingleRegionCompute from './single-region-compute.svelte';
 
   interface Props {
     initialData: ComputeInitialValues & { provider: ComputeProviderValue };
@@ -58,6 +59,8 @@
     error?: string;
     computeProviders?: readonly ComputeProviderOption[];
     gcpRegions?: string[];
+    /** Credential components supplied by the consumer, keyed by provider. */
+    credentials?: Partial<Record<ComputeProviderValue, ComputeSection>>;
     /**
      * The templates offered per provider. Defaults to the ones bundled here,
      * which is what a self-hosted deployment wants. A consumer overrides them
@@ -65,7 +68,7 @@
      * adding a provider fails the consumer's type check until it supplies
      * templates for it.
      */
-    templates?: Record<ComputeProviderValue, ComputeProviderTemplates>;
+    templates?: ComputeProviderTemplateMap;
     /**
      * Regions this namespace runs in. When more than one is provided (a highly
      * available namespace), the form edits a compute provider per region.
@@ -92,6 +95,7 @@
     error,
     computeProviders,
     gcpRegions,
+    credentials,
     templates,
     regions,
     namespace = '',
@@ -121,14 +125,19 @@
   const superform = superForm(
     {
       provider: initialData.provider,
-      lambdaArn: initialData.lambdaArn,
+      lambdaArn: initialData.lambdaArn ?? '',
       agentCoreEndpointArn: initialData.agentCoreEndpointArn ?? '',
-      iamRoleArn: initialData.iamRoleArn,
+      iamRoleArn: initialData.iamRoleArn ?? '',
       roleExternalId: initialData.roleExternalId ?? '',
       gcpProject: initialData.gcpProject ?? '',
       gcpRegion: initialData.gcpRegion ?? '',
       gcpWorkerPool: initialData.gcpWorkerPool ?? '',
       gcpServiceAccount: initialData.gcpServiceAccount ?? '',
+      modalAppName: initialData.modalAppName ?? '',
+      modalFunctionName: initialData.modalFunctionName ?? '',
+      modalEnvironment: initialData.modalEnvironment ?? '',
+      modalWorkspaceId: initialData.modalWorkspaceId ?? '',
+      modalAppVersion: initialData.modalAppVersion ?? '',
       minReplicas: initialData.minReplicas ?? 0,
       maxReplicas: initialData.maxReplicas ?? 30,
       initialReplicas: initialData.initialReplicas ?? 0,
@@ -168,10 +177,18 @@
   );
 
   const { form, errors, enhance, submitting } = superform;
+
+  const errorInSection = $derived(
+    hasOwnSection(
+      offersHighAvailability
+        ? regionValues[0]?.values.provider
+        : $form.provider,
+    ),
+  );
 </script>
 
 <div class="relative flex max-w-[45rem] flex-col gap-6" bind:this={formRoot}>
-  {#if error && !errorInRegion}
+  {#if error && !errorInRegion && !errorInSection}
     <Alert intent="error" title={translate('common.error-occurred')}
       >{error}</Alert
     >
@@ -189,6 +206,7 @@
           {namespace}
           {regions}
           {computeProviders}
+          {credentials}
           {deploymentName}
           {buildId}
           bind:regionValues
@@ -200,6 +218,7 @@
           {replicaGroup}
           {initialRunsInPrimary}
           regionServerErrors={errorsByRegion}
+          sectionServerError={error}
         />
       {:else}
         <ComputeProviderPicker
@@ -208,29 +227,30 @@
           providers={computeProviders}
         />
         <hr class="my-5 border-primary" />
-        {#if regions?.[0]}
-          <RegionsHeading regions={regions.slice(0, 1)} />
-          <FailoverPreview
-            {namespace}
-            provider={$form.provider}
-            regions={[regionPreview(regions[0], $form.provider, $form)]}
-            {deploymentName}
-            {buildId}
-          />
-        {/if}
-        <RegionBlock region={regions?.[0]}>
-          <ComputeFields
-            bind:values={$form}
-            provider={$form.provider}
-            leadingDivider={false}
-            lambdaArnPlaceholder={lambdaArnPlaceholderFor(
-              regions?.[0]?.providerRegion,
-            )}
-            {gcpRegions}
-            {templates}
-            errors={$errors}
-          />
-        </RegionBlock>
+        <SingleRegionCompute
+          provider={$form.provider}
+          values={$form}
+          {regions}
+          {namespace}
+          {deploymentName}
+          {buildId}
+          serverError={error}
+        >
+          {#snippet fields()}
+            <ComputeFields
+              bind:values={$form}
+              provider={$form.provider}
+              leadingDivider={false}
+              lambdaArnPlaceholder={lambdaArnPlaceholderFor(
+                regions?.[0]?.providerRegion,
+              )}
+              {gcpRegions}
+              {credentials}
+              {templates}
+              errors={$errors}
+            />
+          {/snippet}
+        </SingleRegionCompute>
       {/if}
     </Card>
 
