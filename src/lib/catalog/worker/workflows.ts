@@ -8,6 +8,7 @@ export * from './examples/execution-chain/workflow.js';
 export * from './examples/hello/workflow.js';
 export * from './examples/high-event-count/workflow.js';
 export * from './examples/large-history/workflow.js';
+export * from './examples/large-payloads/workflow.js';
 export * from './examples/local-activity/workflow.js';
 export * from './examples/long-activity/workflow.js';
 export * from './examples/nexus-greeting/workflow.js';

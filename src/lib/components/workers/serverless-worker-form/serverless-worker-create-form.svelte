@@ -10,14 +10,15 @@
   import { translate } from '$lib/i18n/translate';
 
   import {
-    type ComputeProviderTemplates,
+    type ComputeProviderTemplateMap,
     type ComputeProviderValue,
+    hasOwnSection,
   } from './compute-providers';
+  import type { ComputeSection } from './fields/types';
   import { revealFirstProblem } from './motion';
   import {
     type ComputeRegion,
     lambdaArnPlaceholderFor,
-    regionPreview,
     regionServerErrors,
   } from './multi-region';
   import {
@@ -26,20 +27,16 @@
     type CreateDeploymentFormData,
     createDeploymentSchema,
     defaultScaleDownStabilization,
-    getInitialComputeProvider,
     multiRegionCreateDeploymentSchema,
     type RegionComputeValues,
     savesRegionGroups,
     validateRegionValues,
   } from './shared';
 
-  import CloudRunLatencyNotice from './cloud-run-latency-notice.svelte';
   import ComputeFields from './compute-fields.svelte';
   import ComputeProviderPerRegion from './compute-provider-per-region.svelte';
   import ComputeProviderPicker from './compute-provider-picker.svelte';
-  import FailoverPreview from './failover-preview.svelte';
-  import RegionBlock from './region-block.svelte';
-  import RegionsHeading from './regions-heading.svelte';
+  import SingleRegionCompute from './single-region-compute.svelte';
 
   interface SubmitFieldErrors {
     lambdaArn?: string[];
@@ -54,9 +51,13 @@
     ) => Promise<SubmitFieldErrors | void>;
     onSuccess: () => void;
     cancelHref: string;
-    templates?: Record<ComputeProviderValue, ComputeProviderTemplates>;
+    templates?: ComputeProviderTemplateMap;
     computeProviders?: readonly ComputeProviderOption[];
+    /** The provider the form starts on. The page decides it, once. */
+    initialProvider: ComputeProviderValue;
     gcpRegions?: string[];
+    /** Credential components supplied by the consumer, keyed by provider. */
+    credentials?: Partial<Record<ComputeProviderValue, ComputeSection>>;
     /**
      * Regions this namespace runs in. When more than one is provided (a highly
      * available namespace), the form collects a compute provider per region.
@@ -72,7 +73,9 @@
     cancelHref,
     templates,
     computeProviders,
+    initialProvider,
     gcpRegions,
+    credentials,
     regions,
     namespace = '',
   }: Props = $props();
@@ -102,9 +105,7 @@
     {
       name: '',
       buildId: crypto.randomUUID() as string,
-      provider: getInitialComputeProvider({
-        providers: untrack(() => computeProviders),
-      }),
+      provider: untrack(() => initialProvider),
       lambdaArn: '',
       agentCoreEndpointArn: '',
       iamRoleArn: '',
@@ -113,6 +114,11 @@
       gcpRegion: '',
       gcpWorkerPool: '',
       gcpServiceAccount: '',
+      modalAppName: '',
+      modalFunctionName: '',
+      modalEnvironment: '',
+      modalWorkspaceId: '',
+      modalAppVersion: '',
       minReplicas: 0,
       maxReplicas: 30,
       initialReplicas: 0,
@@ -176,6 +182,14 @@
   );
 
   const { form, errors, enhance, submitting } = superform;
+
+  const errorInSection = $derived(
+    hasOwnSection(
+      offersHighAvailability
+        ? regionValues[0]?.values.provider
+        : $form.provider,
+    ),
+  );
 </script>
 
 <div class="relative flex max-w-[45rem] flex-col gap-4" bind:this={formRoot}>
@@ -223,11 +237,13 @@
           {namespace}
           {regions}
           {computeProviders}
+          {credentials}
           deploymentName={$form.name}
           buildId={$form.buildId}
           bind:regionValues
           {regionErrors}
           regionServerErrors={errorsByRegion}
+          sectionServerError={error}
         />
       {:else}
         <ComputeProviderPicker
@@ -236,50 +252,35 @@
           providers={computeProviders}
         />
         <hr class="my-5 border-primary" />
-        {#if regions?.[0]}
-          <RegionsHeading regions={regions.slice(0, 1)} />
-          <FailoverPreview
-            {namespace}
-            provider={$form.provider}
-            regions={[regionPreview(regions[0], $form.provider, $form)]}
-            deploymentName={$form.name}
-            buildId={$form.buildId}
-          />
-        {/if}
-        <CloudRunLatencyNotice provider={$form.provider} class="mb-4" />
-        <RegionBlock region={regions?.[0]}>
-          <ComputeFields
-            provider={$form.provider}
-            leadingDivider={false}
-            lambdaArnPlaceholder={lambdaArnPlaceholderFor(
-              regions?.[0]?.providerRegion,
-            )}
-            bind:lambdaArn={$form.lambdaArn}
-            bind:agentCoreEndpointArn={$form.agentCoreEndpointArn}
-            bind:iamRoleArn={$form.iamRoleArn}
-            bind:roleExternalId={$form.roleExternalId}
-            bind:gcpProject={$form.gcpProject}
-            bind:gcpRegion={$form.gcpRegion}
-            {gcpRegions}
-            bind:gcpWorkerPool={$form.gcpWorkerPool}
-            bind:gcpServiceAccount={$form.gcpServiceAccount}
-            bind:minReplicas={$form.minReplicas}
-            bind:maxReplicas={$form.maxReplicas}
-            bind:initialReplicas={$form.initialReplicas}
-            bind:utilizationTarget={$form.utilizationTarget}
-            bind:scaleDownStabilization={$form.scaleDownStabilization}
-            bind:scaleUpCooloffMs={$form.scaleUpCooloffMs}
-            bind:scaleUpBacklogThreshold={$form.scaleUpBacklogThreshold}
-            bind:maxWorkerLifetimeMs={$form.maxWorkerLifetimeMs}
-            bind:metricsPollIntervalMs={$form.metricsPollIntervalMs}
-            {templates}
-            errors={$errors}
-          />
-        </RegionBlock>
+        <SingleRegionCompute
+          provider={$form.provider}
+          values={$form}
+          {regions}
+          {namespace}
+          deploymentName={$form.name}
+          buildId={$form.buildId}
+          serverError={error}
+          latencyNotice
+        >
+          {#snippet fields()}
+            <ComputeFields
+              bind:values={$form}
+              provider={$form.provider}
+              leadingDivider={false}
+              lambdaArnPlaceholder={lambdaArnPlaceholderFor(
+                regions?.[0]?.providerRegion,
+              )}
+              {gcpRegions}
+              {credentials}
+              {templates}
+              errors={$errors}
+            />
+          {/snippet}
+        </SingleRegionCompute>
       {/if}
     </Card>
 
-    {#if error && !errorInRegion}
+    {#if error && !errorInRegion && !errorInSection}
       <Alert intent="error" title={translate('common.error-occurred')}
         >{error}</Alert
       >

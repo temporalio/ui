@@ -1,5 +1,5 @@
 {
-  "sourceHash": "9802f9a219f7a6be793991b108165f0694ea90839b35128524cf73a053dc2004",
+  "sourceHash": "271beb97bb57e6c411713844151ebaaf2000f4c286782c1536d54cc859ad901f",
   "workspaces": [{ "id": "shared-workflows", "controls": ["crash"] }],
   "descriptors": [
     {
@@ -585,6 +585,368 @@
         "namespace": "default",
         "taskQueue": "ui-catalog",
         "workflowType": "largeHistory"
+      },
+      "source": { "id": "oss", "label": "OSS" }
+    },
+    {
+      "id": "large-payloads",
+      "title": "Large payloads",
+      "description": "Starts with a large order document as input and returns a large fulfillment report, for checking how the UI displays big workflow inputs and results.",
+      "capabilityTags": ["terminal-outcome"],
+      "expectedEvidence": [
+        "A completed workflow whose input is an order with many line items.",
+        "A result containing one fulfillment record per requested record count."
+      ],
+      "setupMarkdown": "Raise **Result record count** to grow the result. Each record is roughly 400 bytes, so 2,000 records is about 800 KB, under the default 2 MB payload limit.",
+      "input": {
+        "defaultValue": [
+          {
+            "orderId": "order-large-payload-0001",
+            "customer": {
+              "id": "customer-8675309",
+              "name": "Ada Lovelace",
+              "email": "ada@example.com",
+              "shippingAddress": {
+                "line1": "12 Analytical Engine Way",
+                "city": "London",
+                "postalCode": "NW1 6XE",
+                "country": "GB"
+              }
+            },
+            "lineItems": [
+              {
+                "sku": "SKU-00001",
+                "description": "Catalog item 1 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 999,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00002",
+                "description": "Catalog item 2 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 1124,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00003",
+                "description": "Catalog item 3 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 1249,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00004",
+                "description": "Catalog item 4 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 1374,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00005",
+                "description": "Catalog item 5 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 1499,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00006",
+                "description": "Catalog item 6 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 1624,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00007",
+                "description": "Catalog item 7 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 1749,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00008",
+                "description": "Catalog item 8 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 1874,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00009",
+                "description": "Catalog item 9 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 1999,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00010",
+                "description": "Catalog item 10 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 2124,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00011",
+                "description": "Catalog item 11 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 2249,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00012",
+                "description": "Catalog item 12 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 2374,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00013",
+                "description": "Catalog item 13 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 2499,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00014",
+                "description": "Catalog item 14 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 2624,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00015",
+                "description": "Catalog item 15 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 2749,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00016",
+                "description": "Catalog item 16 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 2874,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00017",
+                "description": "Catalog item 17 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 2999,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00018",
+                "description": "Catalog item 18 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 3124,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00019",
+                "description": "Catalog item 19 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 3249,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00020",
+                "description": "Catalog item 20 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 3374,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00021",
+                "description": "Catalog item 21 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 3499,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00022",
+                "description": "Catalog item 22 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 3624,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00023",
+                "description": "Catalog item 23 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 3749,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00024",
+                "description": "Catalog item 24 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 3874,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00025",
+                "description": "Catalog item 25 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 3999,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00026",
+                "description": "Catalog item 26 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 4124,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00027",
+                "description": "Catalog item 27 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 4249,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00028",
+                "description": "Catalog item 28 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 4374,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00029",
+                "description": "Catalog item 29 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 4499,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00030",
+                "description": "Catalog item 30 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 4624,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00031",
+                "description": "Catalog item 31 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 4749,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00032",
+                "description": "Catalog item 32 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 4874,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00033",
+                "description": "Catalog item 33 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 4999,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00034",
+                "description": "Catalog item 34 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 5124,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00035",
+                "description": "Catalog item 35 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 5249,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00036",
+                "description": "Catalog item 36 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 5374,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00037",
+                "description": "Catalog item 37 with a deliberately long description so the payload preview truncates",
+                "quantity": 1,
+                "unitPriceCents": 5499,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              },
+              {
+                "sku": "SKU-00038",
+                "description": "Catalog item 38 with a deliberately long description so the payload preview truncates",
+                "quantity": 2,
+                "unitPriceCents": 5624,
+                "tags": ["fragile", "gift-wrap", "batch-1"]
+              },
+              {
+                "sku": "SKU-00039",
+                "description": "Catalog item 39 with a deliberately long description so the payload preview truncates",
+                "quantity": 3,
+                "unitPriceCents": 5749,
+                "tags": ["fragile", "gift-wrap", "batch-2"]
+              },
+              {
+                "sku": "SKU-00040",
+                "description": "Catalog item 40 with a deliberately long description so the payload preview truncates",
+                "quantity": 4,
+                "unitPriceCents": 5874,
+                "tags": ["fragile", "gift-wrap", "batch-0"]
+              }
+            ],
+            "notes": "Leave at the front desk.\nCall before delivery.\nThis note spans several lines to exercise multiline strings."
+          },
+          200
+        ],
+        "schema": {
+          "type": "array",
+          "prefixItems": [
+            { "title": "Order", "type": "object" },
+            {
+              "title": "Result record count",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000
+            }
+          ],
+          "items": false,
+          "maxItems": 2
+        }
+      },
+      "startOptions": {
+        "defaultValue": {},
+        "schema": {
+          "type": "object",
+          "properties": {
+            "details": { "type": "string" },
+            "retryPolicy": {
+              "type": "object",
+              "properties": {
+                "initialInterval": { "type": "string" },
+                "backoffCoefficient": { "type": "number", "minimum": 1 },
+                "maximumInterval": { "type": "string" },
+                "maximumAttempts": { "type": "integer", "minimum": 0 },
+                "nonRetryableErrorTypes": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              },
+              "additionalProperties": false
+            },
+            "searchAttributes": { "type": "object" },
+            "summary": { "type": "string" },
+            "workflowStartDelay": { "type": "string" },
+            "workflowId": { "type": "string", "minLength": 1 }
+          }
+        }
+      },
+      "execution": {
+        "kind": "workflow",
+        "workspaceId": "shared-workflows",
+        "namespace": "default",
+        "taskQueue": "ui-catalog",
+        "workflowType": "largePayloads"
       },
       "source": { "id": "oss", "label": "OSS" }
     },
