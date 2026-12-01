@@ -16,6 +16,7 @@
   import { isWorkflowOpen } from '$lib/models/workflow-status';
   import { createWallClock } from '$lib/runes/wall-clock.svelte';
   import { getWorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte.js';
+  import { coreUserStore } from '$lib/stores/core-user';
   import { workflowRun } from '$lib/stores/workflow-run';
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getSharedFilterParams } from '$lib/utilities/event-filter-params';
@@ -44,6 +45,7 @@
 
   const historyController = getWorkflowHistoryController();
   const clock = createWallClock();
+  const coreUser = coreUserStore();
 
   const isOpen = $derived(isWorkflowOpen(workflow));
   const startedAttributes = $derived(
@@ -147,7 +149,7 @@
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <RunNavigation links={navigationLinks} />
-      {#if isMultiRunChain && firstRunId}
+      {#if isMultiRunChain && firstRunId && !$coreUser.isExecutionChainPageDisabled}
         {#if chainLinkDisabled}
           <Tooltip
             text={translate('workflows.newer-chain-tooltip')}
