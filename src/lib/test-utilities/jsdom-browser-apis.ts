@@ -32,12 +32,10 @@ Object.defineProperty(Element.prototype, 'scrollIntoView', {
   value: () => {},
 });
 
-if (typeof SVGElement !== 'undefined') {
-  Object.defineProperty(SVGElement.prototype, 'beginElement', {
-    configurable: true,
-    value: () => {},
-  });
-}
+Object.defineProperty(SVGElement.prototype, 'beginElement', {
+  configurable: true,
+  value: () => {},
+});
 
 Object.defineProperties(HTMLDialogElement.prototype, {
   showModal: {

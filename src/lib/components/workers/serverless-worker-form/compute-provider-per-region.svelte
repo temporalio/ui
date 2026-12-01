@@ -58,9 +58,10 @@
     /** A server error that names one region, keyed by region id. */
     regionServerErrors?: Record<string, string>;
     /**
-     * A replica region that starts with high availability on, for example
-     * because the Version being edited already has a group there. Without
-     * one, high availability starts off.
+     * The saved state of the replica toggle, when editing: a non-empty list
+     * starts it on, an empty list starts it off. Left out, as on a new
+     * Version, the replica starts on when the form can fill it in from the
+     * primary, because a failover to a region without compute is an outage.
      */
     enabledRegionIds?: readonly string[];
     /** The primary's saved values, when editing. */
@@ -87,7 +88,7 @@
     regionValues = $bindable([]),
     regionErrors = {},
     regionServerErrors = {},
-    enabledRegionIds = [],
+    enabledRegionIds,
     initialPrimary,
     initialReplica,
     primaryGroup,
@@ -173,7 +174,6 @@
     }),
   );
 
-  let highAvailability = $state(untrack(() => enabledRegionIds.length > 0));
   let runsInPrimary = $state(untrack(() => initialRunsInPrimary));
 
   /**
@@ -188,6 +188,36 @@
     replicaRegion ? (replicaRegion.label ?? replicaRegion.id) : '',
   );
   const replicaKey = $derived(replicaRegion?.id ?? 'replica');
+  /** The user's or the saved choice. Undefined until one is made. */
+  let replicaChoice = $state<boolean | undefined>(
+    untrack(() => (enabledRegionIds ? enabledRegionIds.length > 0 : undefined)),
+  );
+  /**
+   * Where the user's own replica resource goes, per provider, when the form
+   * suggests one. A regional ARN can be suggested for another region; a Cloud
+   * Run worker pool cannot, so it has none.
+   */
+  const REPLICA_RESOURCE_OVERRIDE: Record<
+    ComputeProviderValue,
+    'lambdaArnOverride' | 'agentCoreEndpointArnOverride' | undefined
+  > = {
+    lambda: 'lambdaArnOverride',
+    agentcore: 'agentCoreEndpointArnOverride',
+    'cloud-run': undefined,
+  };
+  const replicaOverride = $derived(REPLICA_RESOURCE_OVERRIDE[provider]);
+
+  /**
+   * A replica is filled in only from a suggested resource, which needs the
+   * provider's name for the replica region.
+   */
+  const canFillReplica = $derived(
+    !!replicaOverride && !!replicaRegion?.providerRegion,
+  );
+  const highAvailability = $derived(replicaChoice ?? canFillReplica);
+  const setHighAvailability = (value: boolean) => {
+    replicaChoice = value;
+  };
   const replicated = $derived(highAvailability && !!replicaRegion);
   const primaryLabel = $derived(primaryRegion.label ?? primaryRegion.id);
   /**
@@ -261,21 +291,6 @@
     return () => clearTimeout(timer);
   });
 
-  /**
-   * Where the user's own replica resource goes, per provider, when the form
-   * suggests one. A regional ARN can be suggested for another region; a Cloud
-   * Run worker pool cannot, so it has none.
-   */
-  const REPLICA_RESOURCE_OVERRIDE: Record<
-    ComputeProviderValue,
-    'lambdaArnOverride' | 'agentCoreEndpointArnOverride' | undefined
-  > = {
-    lambda: 'lambdaArnOverride',
-    agentcore: 'agentCoreEndpointArnOverride',
-    'cloud-run': undefined,
-  };
-  const replicaOverride = $derived(REPLICA_RESOURCE_OVERRIDE[provider]);
-
   const suggestedReplicaResource: Record<ComputeProviderValue, string> =
     $derived({
       lambda: replicaLambdaArn,
@@ -306,10 +321,14 @@
 
   /**
    * With no primary there is nothing to inherit, so the replica keeps the
-   * primary's values as its own first.
+   * primary's values as its own first. The replica then stays on, so a
+   * provider change cannot leave neither region running.
    */
   const setRunsInPrimary = (value: boolean) => {
-    if (!value) customize();
+    if (!value) {
+      customize();
+      replicaChoice = true;
+    }
     runsInPrimary = value;
   };
 
@@ -580,7 +599,7 @@
               label={translate('workers.region-compute')}
               labelPosition="left"
               disabled={replicaIsLast}
-              bind:checked={highAvailability}
+              bind:checked={() => highAvailability, setHighAvailability}
             />
           </Tooltip>
         {/snippet}
