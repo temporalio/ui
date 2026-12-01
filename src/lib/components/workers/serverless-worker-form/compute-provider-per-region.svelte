@@ -176,6 +176,18 @@
       !!COMPUTE_PROVIDERS[provider].section,
   );
 
+  /**
+   * A saved replica group beside the primary. A provider with its own section
+   * shows only one group, so the save keeps this one as it was saved rather
+   * than deleting a group the person never saw.
+   */
+  const keepsSavedReplica = untrack(
+    () =>
+      initialRunsInPrimary &&
+      !!initialReplica &&
+      !!COMPUTE_PROVIDERS[provider].section,
+  );
+
   let primary = $state(
     untrack(() =>
       withInitial(sectionInReplica ? initialReplica : initialPrimary),
@@ -515,6 +527,16 @@
                   name: primaryGroup?.name,
                 }),
             values: formValues(primary, primary),
+          },
+        ]
+      : []),
+    ...(ProviderSection && keepsSavedReplica
+      ? [
+          {
+            regionId: replicaKey,
+            values: formValues(replica, replica),
+            scoped: replicaGroup?.scoped ?? true,
+            name: replicaGroup?.name,
           },
         ]
       : []),

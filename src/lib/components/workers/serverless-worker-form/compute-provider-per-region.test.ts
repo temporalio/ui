@@ -74,6 +74,31 @@ describe('ComputeProviderPerRegion with Modal', () => {
     });
   });
 
+  it('keeps a saved replica group that the Modal section does not show', () => {
+    render(PerRegion, {
+      namespace: 'default',
+      regions,
+      enabledRegionIds: ['aws-us-west-2'],
+      initialPrimary: modal,
+      initialReplica: { ...modal, modalFunctionName: 'replica_worker' },
+      primaryGroup: { name: 'default', scoped: false },
+      replicaGroup: { name: 'aws-us-west-2', scoped: true },
+    });
+
+    const saved = savedRegions();
+    expect(saved).toHaveLength(2);
+    expect(saved[0]).toMatchObject({
+      regionId: 'aws-us-east-1',
+      values: { modalFunctionName: 'temporal_worker' },
+    });
+    expect(saved[1]).toMatchObject({
+      regionId: 'aws-us-west-2',
+      scoped: true,
+      name: 'aws-us-west-2',
+      values: { provider: 'modal', modalFunctionName: 'replica_worker' },
+    });
+  });
+
   it('shows a server error with no region prefix in the Modal section', () => {
     const { container } = render(PerRegion, {
       namespace: 'default',
