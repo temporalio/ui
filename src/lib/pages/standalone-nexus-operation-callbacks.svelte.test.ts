@@ -78,7 +78,7 @@ describe('StandaloneNexusOperationCallbacks', () => {
 
     expect(target.querySelector('h2')?.textContent?.trim()).toBe('Callbacks');
     expect(target.textContent).toContain(
-      'Callbacks allow you to dispatch this Standalone Nexus Operation’s result to a worker to trigger follow-on actions in this Namespace.',
+      'Completion callbacks allow you to dispatch this Standalone Nexus Operation’s result to a worker to trigger follow-on actions in this Namespace.',
     );
     expect(target.textContent).not.toContain('Learn more');
   });
