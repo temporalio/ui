@@ -19,6 +19,12 @@ export const collapseIdleTime = persistStore<'on' | 'off'>(
   'on',
 );
 
+export const expandWorkflowDetailsInputAndResultPayloads =
+  createUserPreference<boolean>(
+    'expandWorkflowDetailsInputAndResultPayloads',
+    false,
+  );
+
 export const showTimelineEventGroups = createUserPreference<boolean | null>(
   'showTimelineEventGroups',
   null,
