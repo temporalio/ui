@@ -1,11 +1,11 @@
 # Check: Let each compute provider draw its own fields
 
-Checked at 80d7e7f6c (temporalio/ui#4083, `rossnelson/provider-owned-fields`) on 2026-12-01. The scenarios were proven at 1c1d22194; 80d7e7f6c changes comments only, and the checks below ran on it.
+Checked at 3fae0a3fe (temporalio/ui#4083, `rossnelson/provider-owned-fields`) on 2026-12-01. The scenarios were proven at 1c1d22194; 80d7e7f6c and 3fae0a3fe change comments only.
 
 ## Checks
 
 - ui: build (`pnpm check`) PASS (0 errors), tests PASS (332 files, 4,510 tests, no unhandled errors), lint PASS (0 errors)
-- Self review: round 1 (standard, with UAT) at 28341172f, round 2 (standard, with UAT) at a3ebae30f, round 3 (backoff, correctness) at 1c1d22194. Round 2's three findings are fixed in 1c1d22194; round 3 found no issues. 80d7e7f6c removes and trims comments only, so the backoff review did not run another round.
+- Self review: round 1 (standard, with UAT) at 28341172f, round 2 (standard, with UAT) at a3ebae30f, round 3 (backoff, correctness) at 1c1d22194. Round 2's three findings are fixed in 1c1d22194; round 3 found no issues. Round 4 (backoff, correctness and intent) at 80d7e7f6c confirmed that the comment cleanup changed no code, and found one rewritten comment that named an override and a Modal provider that do not exist; 3fae0a3fe fixes it. The backoff review then stopped at its round limit.
 
 ## Scenarios
 
