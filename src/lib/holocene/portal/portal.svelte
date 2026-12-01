@@ -22,6 +22,7 @@
     hideWhenAnchorHidden = true,
     scrollContainer = window,
     flipOnCollision = true,
+    onAnchorHidden,
     class: className = '',
     children,
   }: PortalProps = $props();
@@ -67,7 +68,9 @@
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
+        const wasVisible = isVisible;
         isVisible = entry.isIntersecting;
+        if (wasVisible && !isVisible) onAnchorHidden?.();
       },
       {
         threshold: 0,
