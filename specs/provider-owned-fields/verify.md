@@ -1,11 +1,11 @@
 # Check: Let each compute provider draw its own fields
 
-Checked at 1c1d22194 (temporalio/ui#4083, `rossnelson/provider-owned-fields`) on 2026-12-01.
+Checked at 80d7e7f6c (temporalio/ui#4083, `rossnelson/provider-owned-fields`) on 2026-12-01. The scenarios were proven at 1c1d22194; 80d7e7f6c changes comments only, and the checks below ran on it.
 
 ## Checks
 
 - ui: build (`pnpm check`) PASS (0 errors), tests PASS (332 files, 4,510 tests, no unhandled errors), lint PASS (0 errors)
-- Self review: round 1 (standard, with UAT) at 28341172f, round 2 (standard, with UAT) at a3ebae30f, round 3 (backoff, correctness) at 1c1d22194. Round 2's three findings are fixed in 1c1d22194; round 3 found no issues.
+- Self review: round 1 (standard, with UAT) at 28341172f, round 2 (standard, with UAT) at a3ebae30f, round 3 (backoff, correctness) at 1c1d22194. Round 2's three findings are fixed in 1c1d22194; round 3 found no issues. 80d7e7f6c removes and trims comments only, so the backoff review did not run another round.
 
 ## Scenarios
 
