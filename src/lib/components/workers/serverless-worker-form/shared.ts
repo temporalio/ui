@@ -11,9 +11,11 @@ import {
   buildAgentCoreComputeConfig,
   buildGcpCloudRunComputeConfig,
   buildLambdaComputeConfig,
+  buildModalComputeConfig,
   decodeAgentCoreProviderDetails,
   decodeGcpCloudRunProviderDetails,
   decodeLambdaProviderDetails,
+  decodeModalProviderDetails,
   decodeScalerDetails,
 } from '$lib/services/deployments-service';
 import type {
@@ -88,6 +90,11 @@ const providerFields = {
   gcpRegion: z.string().default(''),
   gcpWorkerPool: z.string().default(''),
   gcpServiceAccount: z.string().default(''),
+  modalAppName: z.string().default(''),
+  modalFunctionName: z.string().default(''),
+  modalEnvironment: z.string().default(''),
+  modalWorkspaceId: z.string().default(''),
+  modalAppVersion: z.string().default(''),
   minReplicas: z.number().int().min(0).max(2_147_483_647).default(0),
   maxReplicas: z.number().int().min(1).max(2_147_483_647).default(30),
   initialReplicas: z.number().int().min(0).max(2_147_483_647).default(0),
@@ -137,6 +144,9 @@ const validateProviderFields = (
     case 'cloud-run':
       validateCloudRunFields(data, ctx);
       return;
+    case 'modal':
+      validateModalFields(data, ctx);
+      return;
     default:
       unhandledProvider(data.provider);
   }
@@ -184,6 +194,36 @@ const validateLambdaFields = (
     });
   }
   validateAwsAccessFields(data, ctx);
+};
+
+const validateModalFields = (
+  data: ProviderFieldValues,
+  ctx: z.RefinementCtx,
+) => {
+  if (!data.modalAppName)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['modalAppName'],
+      message: 'App Name is required',
+    });
+  if (!data.modalFunctionName)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['modalFunctionName'],
+      message: 'Function Name is required',
+    });
+  if (!data.modalEnvironment)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['modalEnvironment'],
+      message: 'Environment is required',
+    });
+  if (data.modalAppVersion && !/^\d+$/.test(data.modalAppVersion))
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['modalAppVersion'],
+      message: 'Version must be a non-negative whole number',
+    });
 };
 
 const validateCloudRunFields = (
@@ -374,6 +414,15 @@ export const buildComputeConfigFromForm = (
           ),
         },
       );
+    case 'modal':
+      return buildModalComputeConfig(
+        data.modalAppName,
+        data.modalFunctionName,
+        data.modalEnvironment,
+        data.modalWorkspaceId,
+        data.modalAppVersion,
+        invokeScaling,
+      );
     default:
       return unhandledProvider(data.provider);
   }
@@ -437,6 +486,7 @@ export const defaultReleaseStage: Record<
   lambda: COMPUTE_PROVIDERS.lambda.releaseStage,
   agentcore: COMPUTE_PROVIDERS.agentcore.releaseStage,
   'cloud-run': COMPUTE_PROVIDERS['cloud-run'].releaseStage,
+  modal: COMPUTE_PROVIDERS.modal.releaseStage,
 };
 
 interface InitialComputeProviderOptions {
@@ -477,6 +527,11 @@ export type ComputeFieldValues = {
   gcpRegion: string;
   gcpWorkerPool: string;
   gcpServiceAccount: string;
+  modalAppName: string;
+  modalFunctionName: string;
+  modalEnvironment: string;
+  modalWorkspaceId: string;
+  modalAppVersion: string;
   minReplicas: number;
   maxReplicas: number;
   initialReplicas: number;
@@ -525,14 +580,21 @@ export const fieldValuesWith = (
 
 export type ComputeInitialValues = {
   provider?: ComputeProviderValue;
-  lambdaArn: string;
+  // Every field is optional: a provider supplies only its own, so a saved
+  // Modal group carries no Lambda ARN and no role.
+  lambdaArn?: string;
   agentCoreEndpointArn?: string;
-  iamRoleArn: string;
-  roleExternalId: string;
+  iamRoleArn?: string;
+  roleExternalId?: string;
   gcpProject?: string;
   gcpRegion?: string;
   gcpWorkerPool?: string;
   gcpServiceAccount?: string;
+  modalAppName?: string;
+  modalFunctionName?: string;
+  modalEnvironment?: string;
+  modalWorkspaceId?: string;
+  modalAppVersion?: string;
   minReplicas?: number;
   maxReplicas?: number;
   initialReplicas?: number;
@@ -554,6 +616,11 @@ type SavedProviderFields = Pick<
   | 'gcpRegion'
   | 'gcpWorkerPool'
   | 'gcpServiceAccount'
+  | 'modalAppName'
+  | 'modalFunctionName'
+  | 'modalEnvironment'
+  | 'modalWorkspaceId'
+  | 'modalAppVersion'
 >;
 
 const NO_PROVIDER_FIELDS: SavedProviderFields = {
@@ -610,6 +677,17 @@ const savedProviderFields = (
         gcpRegion: gcp.gcpRegion,
         gcpWorkerPool: gcp.gcpWorkerPool,
         gcpServiceAccount: gcp.gcpServiceAccount,
+      };
+    }
+    case 'modal': {
+      const modal = decodeModalProviderDetails(config);
+      return {
+        ...NO_PROVIDER_FIELDS,
+        modalAppName: modal.modalAppName ?? '',
+        modalFunctionName: modal.modalFunctionName ?? '',
+        modalEnvironment: modal.modalEnvironment ?? '',
+        modalWorkspaceId: modal.modalWorkspaceId ?? '',
+        modalAppVersion: modal.modalAppVersion ?? '',
       };
     }
     default:

@@ -13,6 +13,7 @@
     defaultComputeProviderTemplates,
     TERRAFORM_MODULES,
   } from './compute-providers';
+  import type { ComputeSection } from './fields/types';
   import { GCP_REGIONS } from './gcp-regions';
   import {
     type ComputeFieldValues,
@@ -23,6 +24,11 @@
     provider: ComputeProviderValue;
     values: ComputeFieldValues;
     gcpRegions?: string[];
+    /**
+     * Credential components supplied by the consumer, keyed by provider. One
+     * here takes the place of that provider's own Access section.
+     */
+    credentials?: Partial<Record<ComputeProviderValue, ComputeSection>>;
     /**
      * The templates offered per provider. Defaults to the ones bundled here,
      * which is what a self-hosted deployment wants. A consumer overrides them
@@ -48,6 +54,11 @@
       gcpRegion?: string[];
       gcpWorkerPool?: string[];
       gcpServiceAccount?: string[];
+      modalAppName?: string[];
+      modalFunctionName?: string[];
+      modalEnvironment?: string[];
+      modalWorkspaceId?: string[];
+      modalAppVersion?: string[];
       minReplicas?: string[];
       maxReplicas?: string[];
       initialReplicas?: string[];
@@ -64,6 +75,7 @@
     provider,
     values = $bindable(),
     gcpRegions = [...GCP_REGIONS],
+    credentials,
     templates = defaultComputeProviderTemplates,
     lambdaArnPlaceholder = translate('workers.lambda-arn-placeholder'),
     leadingDivider = true,
@@ -77,7 +89,14 @@
 
   const definition = $derived(COMPUTE_PROVIDERS[provider]);
   const ResourceFields = $derived(definition.fields.resource);
-  const AccessFields = $derived(definition.fields.access);
+  // A consumer's component wins over the provider's own. Temporal Cloud swaps
+  // Modal's credential fields for its own; a self-hosted install passes none
+  // and gets what the provider declares. Absent for a provider that collects
+  // no credentials, and the Access heading and dividers go with it.
+  const AccessFields = $derived(
+    credentials?.[provider] ?? definition.fields.access,
+  );
+  const hasAccessFields = $derived(!!AccessFields);
 
   const providerTemplates = $derived(templates[provider]);
   const terraformModuleHref = $derived(
@@ -109,11 +128,11 @@
   />
 {/if}
 
-{#if sections.includes('resource') && sections.includes('access')}
+{#if sections.includes('resource') && sections.includes('access') && hasAccessFields}
   <hr class="my-5 border-primary" />
 {/if}
 
-{#if sections.includes('access')}
+{#if sections.includes('access') && hasAccessFields}
   <h2 class="text-base font-medium">
     {translate('workers.access-section')}
   </h2>
@@ -131,7 +150,7 @@
   />
 {/if}
 
-{#if (sections.includes('resource') || sections.includes('access')) && sections.includes('scaling')}
+{#if (sections.includes('resource') || (sections.includes('access') && hasAccessFields)) && sections.includes('scaling')}
   <hr class="my-5 border-primary" />
 {/if}
 
