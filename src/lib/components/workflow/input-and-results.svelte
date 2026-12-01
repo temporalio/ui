@@ -4,6 +4,7 @@
     createDecodedPayload,
     type DecodedPayloadState,
   } from '$lib/runes/decoded-payload.svelte';
+  import { expandWorkflowDetailsInputAndResultPayloads } from '$lib/stores/event-view';
   import { fullEventHistory } from '$lib/stores/events';
   import { workflowRun } from '$lib/stores/workflow-run';
   import { isParsedPayload } from '$lib/utilities/decode-payload';
@@ -30,6 +31,12 @@
     workflowId: $workflowRun.workflow?.id ?? '',
     runId: $workflowRun.workflow?.runId ?? '',
   });
+
+  function toggleExpanded() {
+    void expandWorkflowDetailsInputAndResultPayloads.save(
+      !$expandWorkflowDetailsInputAndResultPayloads,
+    );
+  }
 </script>
 
 {#snippet previewContent(
@@ -60,7 +67,11 @@
   class="grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 lg:grid-cols-2"
   data-testid="input-and-result"
 >
-  <PayloadPreview title={translate('workflows.input')}>
+  <PayloadPreview
+    title={translate('workflows.input')}
+    expanded={$expandWorkflowDetailsInputAndResultPayloads}
+    onToggleExpanded={toggleExpanded}
+  >
     {#snippet preview()}{@render previewContent(
         workflowEvents.input,
         decodedInput.current,
@@ -79,7 +90,11 @@
       />
     {/snippet}
   </PayloadPreview>
-  <PayloadPreview title={translate('workflows.result')}>
+  <PayloadPreview
+    title={translate('workflows.result')}
+    expanded={$expandWorkflowDetailsInputAndResultPayloads}
+    onToggleExpanded={toggleExpanded}
+  >
     {#snippet preview()}{@render previewContent(
         workflowEvents.results,
         decodedResults.current,
