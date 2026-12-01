@@ -169,11 +169,15 @@
 
       const anchorRect = getElementRect(anchorEl);
 
-      if (needsUpdate || hasMoved(anchorRect, lastAnchorRect)) {
+      const anchorMoved = hasMoved(anchorRect, lastAnchorRect);
+
+      if (needsUpdate || anchorMoved) {
         needsUpdate = false;
         lastAnchorRect = anchorRect;
         updatePosition();
-        if (onAnchorHidden && isAnchorCovered(anchorEl)) onAnchorHidden();
+        if (anchorMoved && onAnchorHidden && isAnchorCovered(anchorEl)) {
+          onAnchorHidden();
+        }
       }
     };
 
