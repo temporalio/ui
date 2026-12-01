@@ -2,7 +2,7 @@
 
 ## Approach
 
-The cause is in `svelte-check` 4.7.1. With `--tsgo`, it writes the TypeScript form of each `.svelte` file to disk, but only for the files of its workspace. `getExternalImportRewrite` in `node_modules/svelte-check/dist/src/index.js` returns early for an import whose target is not in the workspace. So `apps/ui` sees each `packages/io/src/**/*.svelte` import only through the ambient `*.svelte` module, which has no named exports. The `exports` map of `packages/io/package.json` points `types` at `./src/*.svelte` and `./src/*/index.ts`, so the app reads Io source, not declarations.
+The cause is in `svelte-check` 4.7.1. With `--tsgo`, it writes the TypeScript form of each `.svelte` file to disk, but only for the files of its workspace. `emitSvelteFiles` in `node_modules/svelte-check/dist/src/index.js` scans only the workspace for `.svelte` files, so it writes no TypeScript copy of an Io `.svelte` file. So `apps/ui` sees each `packages/io/src/**/*.svelte` import only through the ambient `*.svelte` module, which has no named exports. The `exports` map of `packages/io/package.json` points `types` at `./src/*.svelte` and `./src/*/index.ts`, so the app reads Io source, not declarations.
 
 The work is an investigation, so the plan tries the fixes in order of how little they change, and stops at the first one that passes both R1.S1 (0 errors) and R1.S2 (a type error in Io still fails the app check):
 
