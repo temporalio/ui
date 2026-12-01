@@ -23,6 +23,7 @@
     scrollContainer = window,
     flipOnCollision = true,
     onAnchorHidden,
+    keepMounted = false,
     class: className = '',
     children,
   }: PortalProps = $props();
@@ -137,6 +138,21 @@
     return ancestors;
   }
 
+  function isAnchorCovered(anchorEl: HTMLElement): boolean {
+    if (typeof document.elementFromPoint !== 'function') return false;
+
+    const rect = anchorEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+
+    const hit = document.elementFromPoint(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+    );
+    if (!hit) return false;
+
+    return !anchorEl.contains(hit) && !portalElement?.contains(hit);
+  }
+
   function setupPositioning(element: HTMLElement) {
     if (!anchorElement) return;
 
@@ -157,6 +173,7 @@
         needsUpdate = false;
         lastAnchorRect = anchorRect;
         updatePosition();
+        if (onAnchorHidden && isAnchorCovered(anchorEl)) onAnchorHidden();
       }
     };
 
@@ -199,7 +216,21 @@
   }
 </script>
 
-{#if shouldShowPortal}
+{#if keepMounted}
+  <div
+    bind:this={portalElement}
+    use:portal={target}
+    {@attach shouldShowPortal ? setupPositioning : undefined}
+    class="pointer-events-auto fixed left-0 top-0 z-100"
+    style:display={shouldShowPortal ? null : 'none'}
+    style:transform="translate({positionX}px, {positionY}px)"
+    style:will-change="transform"
+  >
+    <div class={merge(className)}>
+      {@render children()}
+    </div>
+  </div>
+{:else if shouldShowPortal}
   <div
     bind:this={portalElement}
     use:portal={target}

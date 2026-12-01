@@ -1,19 +1,27 @@
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Harness from './select-portal-harness.svelte';
 
 type ObserverCallback = (entries: { isIntersecting: boolean }[]) => void;
 
-let observerCallbacks: ObserverCallback[] = [];
+let observers: FakeIntersectionObserver[] = [];
 
 class FakeIntersectionObserver {
-  constructor(callback: ObserverCallback) {
-    observerCallbacks.push(callback);
+  targets: Element[] = [];
+  constructor(public callback: ObserverCallback) {
+    observers.push(this);
   }
-  observe() {}
+  observe(target: Element) {
+    this.targets.push(target);
+    queueMicrotask(() =>
+      this.callback([{ isIntersecting: target.isConnected }]),
+    );
+  }
   unobserve() {}
-  disconnect() {}
+  disconnect() {
+    observers = observers.filter((observer) => observer !== this);
+  }
 }
 
 class NoopObserver {
@@ -22,31 +30,45 @@ class NoopObserver {
   disconnect() {}
 }
 
-const setAnchorVisible = (isIntersecting: boolean) => {
-  observerCallbacks.forEach((callback) => callback([{ isIntersecting }]));
+const settle = async () => {
+  for (let i = 0; i < 5; i++) {
+    await tick();
+    await Promise.resolve();
+  }
   flushSync();
+};
+
+const setAnchorVisible = async (isIntersecting: boolean) => {
+  observers.forEach((observer) => observer.callback([{ isIntersecting }]));
+  await settle();
 };
 
 describe('Select usePortal', () => {
   let target: HTMLDivElement;
   let component: ReturnType<typeof mount> | undefined;
 
-  const render = (usePortal: boolean) => {
-    component = mount(Harness, { target, props: { usePortal } });
-    flushSync();
+  const render = async (usePortal: boolean, id = 'role') => {
+    component = mount(Harness, { target, props: { usePortal, id } });
+    await settle();
   };
 
-  const openMenu = () => {
-    target.querySelector<HTMLButtonElement>('button')?.click();
-    flushSync();
-  };
+  const button = () => target.querySelector<HTMLButtonElement>('button');
+  const input = () => target.querySelector<HTMLInputElement>('input');
+  const expanded = () => button()?.getAttribute('aria-expanded');
+  const listbox = (id = 'role') =>
+    document.querySelector<HTMLElement>(
+      `[role="listbox"][id="${id.replace(/"/g, '\\"')}-select"]`,
+    );
+  const isShown = (element: HTMLElement | null) =>
+    !!element && !element.closest<HTMLElement>('[style*="display: none"]');
 
-  const listbox = () => document.getElementById('role-select');
-  const expanded = () =>
-    target.querySelector('button')?.getAttribute('aria-expanded');
+  const openMenu = async () => {
+    button()?.click();
+    await settle();
+  };
 
   beforeEach(() => {
-    observerCallbacks = [];
+    observers = [];
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
     vi.stubGlobal('ResizeObserver', NoopObserver);
     Object.defineProperty(Element.prototype, 'animate', {
@@ -64,41 +86,70 @@ describe('Select usePortal', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders the menu inside the scroll box by default', () => {
-    render(false);
-    openMenu();
+  it('renders the menu inside the scroll box by default', async () => {
+    await render(false);
+    await openMenu();
 
     const scrollBox = target.querySelector('[data-testid="scroll-box"]');
-    expect(listbox()).not.toBeNull();
     expect(scrollBox?.contains(listbox())).toBe(true);
   });
 
-  it('renders the menu outside the scroll box with usePortal', () => {
-    render(true);
-    openMenu();
+  it('shows the selected label with usePortal', async () => {
+    await render(true);
+
+    expect(input()?.value).toBe('Read');
+  });
+
+  it('opens the menu outside the scroll box with usePortal', async () => {
+    await render(true);
+    await openMenu();
 
     const scrollBox = target.querySelector('[data-testid="scroll-box"]');
-    expect(listbox()).not.toBeNull();
+    expect(isShown(listbox())).toBe(true);
     expect(scrollBox?.contains(listbox())).toBe(false);
   });
 
-  it('closes the menu when its anchor scrolls out of view with usePortal', () => {
-    render(true);
-    openMenu();
-    expect(expanded()).toBe('true');
+  it('reopens the menu after a pick with usePortal', async () => {
+    await render(true);
+    await openMenu();
 
-    setAnchorVisible(false);
+    listbox()?.querySelectorAll<HTMLElement>('[role="option"]')[1]?.click();
+    await settle();
+    expect(input()?.value).toBe('Write');
     expect(expanded()).toBe('false');
 
-    setAnchorVisible(true);
+    await openMenu();
+    expect(expanded()).toBe('true');
+    expect(isShown(listbox())).toBe(true);
+  });
+
+  it('opens the menu when the id has a quote with usePortal', async () => {
+    const id = 'Eng "Core"-permission';
+    await render(true, id);
+    await openMenu();
+
+    const scrollBox = target.querySelector('[data-testid="scroll-box"]');
+    expect(isShown(listbox(id))).toBe(true);
+    expect(scrollBox?.contains(listbox(id))).toBe(false);
+  });
+
+  it('closes the menu when its anchor scrolls out of view with usePortal', async () => {
+    await render(true);
+    await openMenu();
+    expect(expanded()).toBe('true');
+
+    await setAnchorVisible(false);
+    expect(expanded()).toBe('false');
+
+    await setAnchorVisible(true);
     expect(expanded()).toBe('false');
   });
 
-  it('keeps the menu open when its anchor scrolls out of view without usePortal', () => {
-    render(false);
-    openMenu();
+  it('keeps the menu open when its anchor scrolls out of view without usePortal', async () => {
+    await render(false);
+    await openMenu();
 
-    setAnchorVisible(false);
+    await setAnchorVisible(false);
     expect(expanded()).toBe('true');
   });
 });

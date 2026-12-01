@@ -194,6 +194,7 @@
       {position}
       {usePortal}
       closeOnAnchorHidden={usePortal}
+      keepMounted={usePortal}
     >
       {@render children()}
     </Menu>
