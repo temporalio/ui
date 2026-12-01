@@ -38,9 +38,9 @@ temporalio/ui/
 Stage 0 is a clear gain: each item helps without the split.
 
 - **Pros:** the package manager stops Io from importing the app or using undeclared dependencies. Io grows as it replaces Holocene, so the boundary matters more over time. A move now costs the least (13 Io components, 44 import lines).
-- **Cons:** 17 to 21 engineer-days. One large rename PR. `cloud-ui` must change in the same window. Open items S1 (`--tsgo` type check), S2 (Io Chromatic project) and the untested catalog copy step.
+- **Cons:** 17 to 20 engineer-days. One large rename PR. `cloud-ui` must change in the same window. A slower type check (about 12 s, from 2 s with a warm cache). Open items S2 (Io Chromatic project) and the untested catalog copy step.
 
-**Opinion of the author:** the pros are larger than the cons. The largest risk is S1, so step 1.3 must solve it first.
+**Opinion of the author:** the pros are larger than the cons. The largest risk was S1 (the `--tsgo` type check). The spike fixed it with `svelte-check --tsgo-experimental-api`.
 
 ## Already decided, and changes from the brief or the spec
 
@@ -52,15 +52,16 @@ Stage 0 is a clear gain: each item helps without the split.
 A disposable branch moved the app and Io into packages ([spike-results.md](spike-results.md)).
 
 - **Pass:** pnpm 12 with the catalog, the Io Tailwind classes, `pnpm build:server`.
-- **Partial:** `svelte-check --tsgo` gives 27 errors across packages (S1). The Io Storybook builds, but Chromatic needs a token. `pnpm peers check` fails on an unrelated eslint peer.
+- **Fixed:** `svelte-check --tsgo` gave 27 errors across packages (S1). `--tsgo-experimental-api` with `svelte-check` 4.7.8 gives 0, and still catches errors in Io.
+- **Partial:** the Io Storybook builds, but Chromatic needs a token. `pnpm peers check` fails on an unrelated eslint peer.
 
 ## Effort
 
-| Stage | Scope                                                                             | Estimate                                  |
-| ----- | --------------------------------------------------------------------------------- | ----------------------------------------- |
-| 0     | Path-gated CI, pnpm 12, Dependabot for Go, Io without i18n imports, one alias map | 7 to 10 engineer-days (1.4 to 2 weeks)    |
-| 1     | 7 PRs: skeleton, app move, Io, catalog, dev tools, boundaries, first release      | 17 to 21 engineer-days (3.4 to 4.2 weeks) |
-| 2     | Go module from `ui`, `apps/server`, retire the `ui-server` mirror                 | Separate decision                         |
-| 3     | `cloud-ui` extension seams, npm publishing, snapshot publishing                   | Separate decision                         |
+| Stage | Scope                                                                             | Estimate                                |
+| ----- | --------------------------------------------------------------------------------- | --------------------------------------- |
+| 0     | Path-gated CI, pnpm 12, Dependabot for Go, Io without i18n imports, one alias map | 7 to 10 engineer-days (1.4 to 2 weeks)  |
+| 1     | 7 PRs: skeleton, app move, Io, catalog, dev tools, boundaries, first release      | 17 to 20 engineer-days (3.4 to 4 weeks) |
+| 2     | Go module from `ui`, `apps/server`, retire the `ui-server` mirror                 | Separate decision                       |
+| 3     | `cloud-ui` extension seams, npm publishing, snapshot publishing                   | Separate decision                       |
 
 **Open questions** ([risks-and-open-questions.md](risks-and-open-questions.md)): the status name of the Io Chromatic project, and whether the `ui-server` sync installs pnpm 12.

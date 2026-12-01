@@ -16,7 +16,7 @@ This folder holds the design for the change of `temporalio/ui` from one package 
 | [ci-and-release.md](ci-and-release.md)                     | The path-gated workflow graph, the gate job and the release flow                                |
 | [migration-plan.md](migration-plan.md)                     | Stage 0, the Stage 1 PR sequence, and what Stage 2 and Stage 3 defer                            |
 | [risks-and-open-questions.md](risks-and-open-questions.md) | What the design could not settle, with an owner for each item                                   |
-| [spike-results.md](spike-results.md)                       | The five spike checks on `spike/workspace-design`                                               |
+| [spike-results.md](spike-results.md)                       | The five spike checks on `spike/workspace-design`, and the fix for S1                           |
 
 ## Citations
 

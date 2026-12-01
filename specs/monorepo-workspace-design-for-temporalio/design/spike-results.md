@@ -1,30 +1,30 @@
 # Spike results
 
-Verified at commit: `ccd8f4f69`
+Verified at commit: `a44b8523a`
 
 The spike ran on the branch `spike/workspace-design`, from `051de464a` on `main`. The branch is pushed to origin with no PR. Its README starts with a banner that says "DISPOSABLE SPIKE BRANCH. NEVER MERGE." The team deletes the branch after the meeting. Nothing from the spike reaches `main` (R8.S3).
 
-The citations in this document point at the spike branch, at the commit above.
+The citations in this document point at the spike branch, at the commit above. The checks ran at `ccd8f4f69`. The commit `a44b8523a` adds only the fix for S1 (section "S1. The cause and the fix").
 
 ## Result for each check
 
-| #   | Check                                                    | Result                                                       | Commit      | Effect on the design                                                                              |
-| --- | -------------------------------------------------------- | ------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------- |
-| A   | The banner                                               | Pass                                                         | `be544facc` | None                                                                                              |
-| B   | pnpm 12.23.0, the workspace and the catalog              | Pass, after four changes                                     | `07b2721e6` | Stage 0.2 gets the four changes (below)                                                           |
-| C   | The move to `apps/ui` and `packages/io`                  | Pass, after three changes                                    | `519087433` | Steps 1.1 and 1.2 get the three changes (below)                                                   |
-| 1   | Io extraction                                            | **Partial.** It works, but `svelte-check --tsgo` fails       | `184e63fdf` | A new open item (risks-and-open-questions.md, S1). Step 1.3 gets more work                        |
-| 2   | Io Storybook and Chromatic                               | **Partial.** The build passes. Chromatic needs a token       | `4c8c32872` | Confirms that Io takes the theme. Chromatic stays open (risks-and-open-questions.md, S2)          |
-| 3   | Tailwind 3 sees the Io classes                           | Pass                                                         | `5ae44fd9a` | None                                                                                              |
-| 4   | One Svelte runtime across packages                       | **Partial.** One runtime is proved. `pnpm peers check` fails | `ccd8f4f69` | `pnpm peers check` needs one unrelated fix before CI can use it (risks-and-open-questions.md, S3) |
-| 5   | `pnpm build:server` from the root writes the server tree | Pass                                                         | `519087433` | None                                                                                              |
+| #   | Check                                                    | Result                                                               | Commit                   | Effect on the design                                                                              |
+| --- | -------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| A   | The banner                                               | Pass                                                                 | `be544facc`              | None                                                                                              |
+| B   | pnpm 12.23.0, the workspace and the catalog              | Pass, after four changes                                             | `07b2721e6`              | Stage 0.2 gets the four changes (below)                                                           |
+| C   | The move to `apps/ui` and `packages/io`                  | Pass, after three changes                                            | `519087433`              | Steps 1.1 and 1.2 get the three changes (below)                                                   |
+| 1   | Io extraction                                            | **Pass** with the S1 fix. `pnpm check` has 0 errors in both packages | `184e63fdf`, `a44b8523a` | S1 is closed (below). Step 1.3 changes the check mode of `svelte-check`                           |
+| 2   | Io Storybook and Chromatic                               | **Partial.** The build passes. Chromatic needs a token               | `4c8c32872`              | Confirms that Io takes the theme. Chromatic stays open (risks-and-open-questions.md, S2)          |
+| 3   | Tailwind 3 sees the Io classes                           | Pass                                                                 | `5ae44fd9a`              | None                                                                                              |
+| 4   | One Svelte runtime across packages                       | **Partial.** One runtime is proved. `pnpm peers check` fails         | `ccd8f4f69`              | `pnpm peers check` needs one unrelated fix before CI can use it (risks-and-open-questions.md, S3) |
+| 5   | `pnpm build:server` from the root writes the server tree | Pass                                                                 | `519087433`              | None                                                                                              |
 
 ## B. pnpm 12.23.0
 
 - **Command:** `npx -y pnpm@12.23.0 install`.
 - **Result:** pass, after these four changes:
-  1. **pnpm 12 does not read the `pnpm` field in `package.json`.** It printed: `The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides", "pnpm.onlyBuiltDependencies".` The overrides moved into `pnpm-workspace.yaml:28`.
-  2. **pnpm 12 ignores `onlyBuiltDependencies` with no warning.** The install then failed with `ERR_PNPM_IGNORED_BUILDS … Ignored build scripts: @swc/core, esbuild, protobufjs, svelte-preprocess, unrs-resolver`. An `allowBuilds` map replaced it (`pnpm-workspace.yaml:19-26`).
+  1. **pnpm 12 does not read the `pnpm` field in `package.json`.** It printed: `The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.overrides", "pnpm.onlyBuiltDependencies".` The overrides moved into `pnpm-workspace.yaml:31`.
+  2. **pnpm 12 ignores `onlyBuiltDependencies` with no warning.** The install then failed with `ERR_PNPM_IGNORED_BUILDS … Ignored build scripts: @swc/core, esbuild, protobufjs, svelte-preprocess, unrs-resolver`. An `allowBuilds` map replaced it (`pnpm-workspace.yaml:22-29`).
   3. **An unknown key is an error.** A test key gave `ERR_PNPM_UNRECOGNIZED_WORKSPACE_SETTINGS`. A typo in `pnpm-workspace.yaml` stops every install.
   4. **The old lockfile failed the integrity check.** pnpm printed `ERR_PNPM_MISSING_TARBALL_INTEGRITY … 3 lockfile entries failed verification`, for the three `@buf/*` packages. The spike deleted the 6 `@buf` blocks and ran `pnpm install --lockfile-only --fix-lockfile`. The entries came back with integrity hashes.
 - **Lockfile diff:** +649 and −497 lines. The new lockfile pins pnpm 12.23.0 in a header document. About 15 duplicate entries went away.
@@ -46,7 +46,7 @@ The citations in this document point at the spike branch, at the commit above.
   - 14 re-export files keep `$lib/io/<name>` working in the app, for example `apps/ui/src/lib/io/badge-status/index.ts:1`.
   - 8 app files imported `$lib/io/….svelte` directly. They now import `@temporalio/io/….svelte`.
 
-## Check 1. Io extraction: partial
+## Check 1. Io extraction: pass after the S1 fix
 
 ### What passed
 
@@ -61,14 +61,60 @@ The citations in this document point at the spike branch, at the commit above.
 
 ### What failed
 
-- **`pnpm check` (`svelte-check --tsgo`) failed with 27 errors.** An example: `"../../packages/io/src/badge-status/index.ts" … Module '"*.svelte"' has no exported member 'BadgeStatusValue'`.
+- **`pnpm check` (`svelte-check --tsgo`) failed with 27 errors.** The fix came later, in `a44b8523a` (section "S1. The cause and the fix"). An example: `"../../packages/io/src/badge-status/index.ts" … Module '"*.svelte"' has no exported member 'BadgeStatusValue'`.
   - When the app tsconfig `include` also had `packages/io`, the result was 32 errors.
   - The same `svelte-check` without `--tsgo` gave `0 ERRORS 65 WARNINGS`.
-  - The `--tsgo` mode does not type `.svelte` files outside the folder of its tsconfig. The spike did not find a fix. This is open item S1.
+  - The `--tsgo` mode does not type `.svelte` files outside the folder of its tsconfig. This was open item S1.
 - **The full app test suite:** `Test Files 5 failed | 325 passed`, `Tests 19 failed | 4424 passed`.
   - 3 files failed because of paths that the move changed: `catalog-artifacts.test.ts`, `local-migration.test.ts` (`ENOENT … apps/ui/.gitignore`) and `generate-markdown-css.test.ts` (`ENOENT … apps/ui/server/server/route/markdown.gen.css`). Step 1.2 fixes these paths.
   - 2 files (`catalog-list.test.ts`, `multi-region-wiring.svelte.test.ts`) failed in the full run and passed alone. The spike did not find the cause. This is open item S4 (risks-and-open-questions.md).
   - The 3 Io `*.test.ts` files no longer ran, because the app Vitest `include` looks only in `apps/ui`. Io needs its own Vitest config.
+
+## S1. The cause and the fix
+
+Fix commit: `a44b8523a`. The machine for all times below: Apple M4 Max, 36 GB, Node 22.23.4.
+
+### The cause
+
+`svelte-check --tsgo` turns each `.svelte` file into a `.svelte.ts` file on disk, and gives these files to `tsgo`. It scans only its workspace for `.svelte` files: the folder of the tsconfig (`emitSvelteFiles` in `svelte-check` 4.7.1). It also leaves alone each relative import that points out of the workspace (`getExternalImportRewrite`). So `tsgo` saw each `packages/io/src/**/*.svelte` file only through the ambient `*.svelte` module of the Svelte shims, which has a default export and no named exports. Each of the 27 errors is a named export of an Io `.svelte` file, for example `BadgeStatusValue`. Plain `svelte-check` uses the language service, which reads each `.svelte` file that an import reaches, so it gave 0 errors.
+
+### The fixes that the spike tried
+
+| #   | Fix                                                                                                                                   | Result                                                                                                                                                                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The repo root as the workspace (`--workspace`) and a `rootDirs` entry for it in the app tsconfig, with `--tsgo`                       | **Fail.** 89 errors. The Io files are now typed, but `svelte-check` writes the `.svelte.ts` copies under the repo root. From there, `svelte`, `svelte/elements` and `tailwind-merge` do not resolve, because pnpm does not hoist them to the root `node_modules`                                                                       |
+| 2   | `svelte-check` 4.7.8, with `--tsgo`                                                                                                   | **Fail.** The same 27 errors. 4.7.9 came out on 2026-11-30, and `minimumReleaseAge` blocks it. Its release notes name no fix for imports from another package                                                                                                                                                                          |
+| 3   | `svelte-check` 4.7.8 with `--tsgo-experimental-api`, and `@typescript/native-preview` 7.0.0-dev.20260707.2                            | **Pass.** `COMPLETED 1156 FILES 0 ERRORS 67 WARNINGS`. This mode gives the Svelte files to `tsgo` through its API and follows each import into `packages/io`. The native-preview version on `main` (7.0.0-dev.20260506.1) fails with `Unsupported @typescript/native-preview version. Please upgrade to at least 7.0.0-dev.20260614.1` |
+| 4   | One check for each package, and the app reads the Io declarations from `svelte-package` (the fallback in risks-and-open-questions.md) | Not tried, because fix 3 passed                                                                                                                                                                                                                                                                                                        |
+
+### What the fix commit changes
+
+- The catalog has `svelte-check` 4.7.8, `@typescript/native-preview` 7.0.0-dev.20260707.2 and `vitest` 4.1.11 (`pnpm-workspace.yaml:18-20`). Both packages use them with `catalog:`.
+- The app `check` and `check:watch` use `--tsgo-experimental-api` (`apps/ui/package.json:63-64`). The mode cannot run with `--incremental`. It works with `--watch`.
+- Io gets its own `check` with the same mode (`packages/io/package.json:18`). Two changes were necessary before it passed:
+  - 16 errors for the `?raw` imports of the `.usage.md` files in the stories. The Io tsconfig now loads `vite/client` (`packages/io/tsconfig.json:13`).
+  - 3 errors for `vitest` in the Io test files. Io now has `vitest` as a dev dependency. Io needs its own Vitest config in step 1.3 anyway (check 1, above).
+
+### The proof
+
+- **Root `pnpm check`:** `packages/io` gives `COMPLETED 258 FILES 0 ERRORS 0 WARNINGS`, and `apps/ui` gives `COMPLETED 1156 FILES 0 ERRORS 67 WARNINGS`. The app count includes the Io files that the app imports.
+- **An error in Io still fails the app check.** A test edit (not committed) gave the `status` prop of `badge-status.svelte` the type `number`, and added a line that assigns a string to a `number`. The app check gave 14 errors: the assignment in the Io file, and each app file that passes a status string to `BadgeStatus`, for example `catalog-latest-run.svelte`. The Io file shows as `node_modules/@temporalio/io/src/badge-status/badge-status.svelte`, through the workspace link. The path is longer, but it names the correct file.
+- **No `has no exported member` error** is left. `BadgeStatusValue` resolves in the app.
+
+### The time of the check
+
+One warm-up run, then three runs. The table gives the median of the three runs.
+
+| Check                                                                                    | Median |
+| ---------------------------------------------------------------------------------------- | ------ |
+| `main` at `051de464a`: `pnpm check` (`--tsgo --incremental`, the cache from the warm-up) | 2.0 s  |
+| `main` at `051de464a`: `pnpm check` with the cache removed before each run               | 7.6 s  |
+| `main` at `051de464a` with `svelte-check` 4.7.8: `--tsgo-experimental-api`               | 8.7 s  |
+| Spike at `a44b8523a`: root `pnpm check` (Io and the app run in parallel)                 | 12.1 s |
+| Spike at `a44b8523a`: `apps/ui` only                                                     | 11.0 s |
+| Spike at `a44b8523a`: `packages/io` only                                                 | 3.1 s  |
+
+The fix costs time. On a warm cache, the check goes from about 2 s to about 12 s. Most of the cost comes from the mode: the same mode on `main` takes 8.7 s, because it has no incremental cache. The rest comes from the files of Io, which the app check now also types (1,156 files, against 931 on `main` in the same mode). In CI, which has no cache, the check goes from about 8 s to about 12 s.
 
 ## Check 2. Io Storybook: build pass, Chromatic partial
 

@@ -82,15 +82,16 @@ This document lists what the design could not settle. Each item has an owner (a 
 
 [spike-results.md](spike-results.md) gives the full results. This section lists each failed or partial check that changes the plan or stays open.
 
-### S1. `svelte-check --tsgo` does not type Io files that the app imports
+### S1. `svelte-check --tsgo` does not type Io files that the app imports (closed)
 
 - **Owner:** the Frontend Engineering team.
-- **Fact:** in the spike, `pnpm check` (`svelte-check --tsgo`) in `apps/ui` gave 27 errors, all for `.svelte` exports read from `packages/io/src`. Plain `svelte-check` gave 0 errors (spike-results.md, check 1).
-- **Answers and their effect:**
-  1. **The app reads Io types from the `svelte-package` output** (a `types` condition that points at `dist`). Then `--tsgo` reads `.d.ts` files only. The cost: `packages/io` must build before `apps/ui` runs `check`.
-  2. **The app runs `svelte-check` without `--tsgo`** until the tsgo support improves. The cost: a slower type check.
-  3. **A fix in `svelte-check`** for `--tsgo` outside the tsconfig folder. The team files an issue and waits.
-- **Effect on the design:** step 1.3 cannot merge until one answer passes `pnpm check`. Answer 1 is the most likely. The layout does not change.
+- **Fact:** in the spike, `pnpm check` (`svelte-check --tsgo`) in `apps/ui` gave 27 errors, all for `.svelte` exports read from `packages/io/src`. `--tsgo` turns only the `.svelte` files of its own workspace into TypeScript (spike-results.md, "S1. The cause and the fix").
+- **The fix:** `svelte-check` 4.7.8 with `--tsgo-experimental-api`, and `@typescript/native-preview` 7.0.0-dev.20260614.1 or later. Both packages pass with 0 errors, and a type error in an Io file still fails the app check. The spike commit is `a44b8523a`.
+- **What it costs:**
+  1. **Time.** The mode has no incremental cache. A local check with a warm cache goes from about 2 s to about 12 s. A CI check goes from about 8 s to about 12 s.
+  2. **An experimental flag.** `--tsgo-experimental-api` uses the API of the TypeScript native preview, and a new preview can break it. The catalog pins both versions, and a bump of either one runs `pnpm check` in CI before it merges.
+- **If the mode breaks later:** the fallback is one check for each package, and the app reads the Io declarations from the `svelte-package` output (a `types` condition that points at `dist`). Its cost: `packages/io` must build before `apps/ui` runs `check`. The spike did not need it, so it is not tested.
+- **Effect on the design:** step 1.3 switches both packages to the new mode. The layout does not change. The mode also works on `main` today (0 errors, spike-results.md), so Stage 0.2 can take the version bumps early if the team wants them.
 
 ### S2. The Io Chromatic project is not tested
 
