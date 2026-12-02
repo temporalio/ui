@@ -145,19 +145,28 @@
     if (!rect.width || !rect.height) return false;
 
     // Covered means fully covered (for example by a sticky table header):
-    // a button that is only partly under it can still be seen and used.
-    const x = rect.left + rect.width / 2;
-    const inset = Math.min(2, rect.height / 4);
-    const samples = [
-      rect.top + inset,
+    // a button that is only partly hidden, on any side, can still be used.
+    const insetX = Math.min(2, rect.width / 4);
+    const insetY = Math.min(2, rect.height / 4);
+    const xs = [
+      rect.left + insetX,
+      rect.left + rect.width / 2,
+      rect.right - insetX,
+    ];
+    const ys = [
+      rect.top + insetY,
       rect.top + rect.height / 2,
-      rect.bottom - inset,
+      rect.bottom - insetY,
     ];
 
-    return samples.every((y) => {
-      const hit = document.elementFromPoint(x, y);
-      return !!hit && !anchorEl.contains(hit) && !portalElement?.contains(hit);
-    });
+    return xs.every((x) =>
+      ys.every((y) => {
+        const hit = document.elementFromPoint(x, y);
+        return (
+          !!hit && !anchorEl.contains(hit) && !portalElement?.contains(hit)
+        );
+      }),
+    );
   }
 
   function setupPositioning(element: HTMLElement) {
