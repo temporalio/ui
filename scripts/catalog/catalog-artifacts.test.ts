@@ -35,21 +35,30 @@ import { requireCatalogRoutingFromEnvironment } from '../../src/lib/catalog/work
 
 const temporaryDirectories: string[] = [];
 const execFileAsync = promisify(execFile);
-const runRepositoryCatalogCommand = (
+const runRepositoryCatalogCommand = async (
   args: string[],
   env: NodeJS.ProcessEnv = process.env,
-) =>
-  execFileAsync('pnpm', ['catalog', ...args], {
-    env,
-    timeout: catalogProcessBudgetMs,
-  }).catch((error: { killed?: boolean }) => {
-    if (error.killed) {
-      throw new Error(
-        `pnpm catalog ${args.join(' ')} did not exit within ${catalogProcessBudgetMs} ms`,
-      );
-    }
+) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), catalogProcessBudgetMs);
+  const timedOut = () =>
+    new Error(
+      `pnpm catalog ${args.join(' ')} did not exit within ${catalogProcessBudgetMs} ms`,
+    );
+  try {
+    const result = await execFileAsync('pnpm', ['catalog', ...args], {
+      env,
+      signal: controller.signal,
+    });
+    if (controller.signal.aborted) throw timedOut();
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted) throw timedOut();
     throw error;
-  });
+  } finally {
+    clearTimeout(timer);
+  }
+};
 const packageConsumerTest =
   process.env.CATALOG_PACKAGE_TEST === '1' ? it : it.skip;
 
