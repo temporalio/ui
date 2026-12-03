@@ -26,7 +26,7 @@ Editing an open PR's description or pushing a new commit triggers the metadata w
 
 Fork PRs push to the fork, so they don't trigger it and have no access to `CHROMATIC_PROJECT_TOKEN`. After reviewing a fork PR's code, a maintainer with write access comments `/chromatic` on the PR. The workflow then runs Chromatic on the PR's head commit with the project token and posts `UI Tests` on that commit. Comment again after each new push, because the status belongs to a single commit. The comment trigger runs from the workflow on `main`.
 
-Dependabot pushes only receive Dependabot secrets, so `CHROMATIC_PROJECT_TOKEN` must also exist as a Dependabot secret for its PRs to get a `UI Tests` status.
+Dependabot's pushes can't read `CHROMATIC_PROJECT_TOKEN`, so the push job skips them. Use `/chromatic` on Dependabot PRs too.
 
 ## 🧩 Custom Actions
 

@@ -14,7 +14,7 @@ permissions:
 jobs:
   chromatic:
     name: Run Chromatic
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -31,11 +31,11 @@ jobs:
           exitZeroOnChanges: true
           exitOnceUploaded: true
           onlyChanged: true
-          skip: 'dependabot/**'
 
-  # Fork PRs never trigger the push job in this repo. A maintainer who has
-  # reviewed the PR's code comments `/chromatic` to run it with the project
-  # token, on the head commit as it is when the job starts.
+  # Fork PRs never trigger the push job in this repo, and Dependabot's pushes
+  # can't read the project token. A maintainer who has reviewed the PR's code
+  # comments `/chromatic` to run it with the token, on the head commit as it is
+  # when the job starts.
   chromatic-on-comment:
     name: Run Chromatic on a PR
     if: >-
