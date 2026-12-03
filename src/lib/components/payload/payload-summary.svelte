@@ -4,16 +4,11 @@
   import type { Payload } from '$lib/types';
   import { decodePayloadAndParseDataToJSON } from '$lib/utilities/decode-payload';
   import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
-  import {
-    markdownVisibleLength,
-    truncateMarkdown,
-  } from '$lib/utilities/truncate-markdown';
 
   interface Props {
     value: Payload | null | undefined;
     fallback?: string;
     prefix?: string;
-    maxSummaryLength?: number;
     class?: string;
     children?: Snippet<[decodedValue: string]>;
   }
@@ -22,7 +17,6 @@
     value,
     fallback = '',
     prefix = '',
-    maxSummaryLength = 120,
     class: className = '',
     children,
   }: Props = $props();
@@ -35,10 +29,7 @@
     return decodePayloadAndParseDataToJSON(_value).then((result) => {
       if (typeof result !== 'string' || !result) return fallback;
       if (!prefix) return result;
-      const prefixed = `${prefix} • ${result}`;
-      return markdownVisibleLength(prefixed) <= maxSummaryLength
-        ? prefixed
-        : truncateMarkdown(prefixed, maxSummaryLength);
+      return `${prefix} • ${result}`;
     });
   };
 
@@ -47,7 +38,6 @@
     void valueJson;
     void prefix;
     void fallback;
-    void maxSummaryLength;
     return decodeValue(untrack(() => value));
   });
 

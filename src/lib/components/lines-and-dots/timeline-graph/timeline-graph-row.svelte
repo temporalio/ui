@@ -72,9 +72,16 @@
     eventCount = 0,
   }: Props = $props();
 
+  const MAX_ACTIVITY_SUMMARY_LENGTH = 120;
+
   const timelineWidth = $derived(canvasWidth - 2 * GUTTER);
   const eventGroup = $derived(isTimelineEventGroup(group) ? group : undefined);
   const pendingActivity = $derived(group?.pendingActivity);
+  const summaryPrefix = $derived(
+    !eventGroup && isActivityTaskScheduledEvent(group.initialEvent)
+      ? group?.displayName
+      : '',
+  );
 
   // Reactive (not untrack) so a re-pointed pooled row relabels for its new group.
   const accessibleName = $derived(
@@ -236,6 +243,7 @@
       fill={false}
       fitContent
       inline
+      maxLength={summaryPrefix ? MAX_ACTIVITY_SUMMARY_LENGTH : undefined}
       minHeight={0}
       overrideTheme="primary"
       title={translate('workflows.summary')}
@@ -387,9 +395,7 @@
       value={eventGroup
         ? eventGroup.eventGroupLabel.label
         : group?.userMetadata?.summary}
-      prefix={!eventGroup && isActivityTaskScheduledEvent(group.initialEvent)
-        ? group?.displayName
-        : ''}
+      prefix={summaryPrefix}
       fallback={decodedLocalActivity
         ? translate('events.category.local-activity')
         : group?.displayName}
