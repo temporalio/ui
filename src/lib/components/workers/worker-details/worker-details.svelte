@@ -268,21 +268,28 @@
         heartbeat?.workflowTaskSlotsInfo,
         heartbeat?.workflowPollerInfo,
         heartbeat?.workflowStickyPollerInfo,
+        4,
       )}
       {@render taskSlotCard(
         translate('workers.nexus-tasks'),
         heartbeat?.nexusTaskSlotsInfo,
         heartbeat?.nexusPollerInfo,
+        null,
+        4,
       )}
       {@render taskSlotCard(
         translate('common.activities-plural', { count: 1 }),
         heartbeat?.activityTaskSlotsInfo,
         heartbeat?.activityPollerInfo,
+        null,
+        3,
       )}
       {@render taskSlotCard(
         translate('workers.local-activities'),
         heartbeat?.localActivitySlotsInfo,
         null,
+        null,
+        3,
       )}
     </section>
 
@@ -303,13 +310,17 @@
   slots: WorkerSlotsInfo | null | undefined,
   poller: WorkerPollerInfo | null | undefined,
   stickyPoller: WorkerPollerInfo | null | undefined,
+  sideBySideColumns: 3 | 4,
 )}
   {@const noSlotsConfigured =
     !slots?.currentUsedSlots && !slots?.currentAvailableSlots}
   <Card class="flex flex-col gap-2">
     <h5 class="mb-2">{title}</h5>
     <dl
-      class="grid grid-cols-1 gap-4 lg:grid-cols-4 lg:grid-rows-[auto_1fr] lg:gap-y-0"
+      class={merge(
+        'grid grid-cols-1 gap-4 lg:grid-cols-4 lg:grid-rows-[auto_1fr] lg:gap-y-0',
+        sideBySideColumns === 3 && '2xl:grid-cols-3',
+      )}
     >
       <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
         <dt id="slots-{title}" class="mb-1 text-sm text-secondary">
