@@ -269,15 +269,6 @@ export const migrateColumnLabels =
     return didChange ? migrated : state;
   };
 
-// TODO: Remove after a few releases once we are confident that all users have migrated to the new column labels.
-persistedActivitiesTableColumns.update(
-  migrateColumnLabels({
-    'Start Time': 'Start',
-    'Close Time': 'End',
-    'Activity Type': 'Type',
-  }),
-);
-
 export const persistedDeploymentsTableColumns = persistStore<State>(
   'namespace-deployment-table-columns',
   {},
