@@ -73,6 +73,7 @@
   });
 
   let workflowError: NetworkError | null = $state(null);
+  let refreshFailed = $state(false);
   let workflowRunController: AbortController;
   let workflowFetchAbortController: AbortController | null = null;
   let workflowRefreshAbortController: AbortController | null = null;
@@ -322,11 +323,13 @@
     if (error) {
       if ($workflowRun.workflow && isRetryableError(error)) {
         console.error('Failed to refresh workflow', error);
+        refreshFailed = true;
         return;
       }
       workflowError = error;
       return;
     }
+    refreshFailed = false;
     $workflowRun.workflow = workflow ?? null;
   };
 
@@ -367,6 +370,7 @@
     _lastPollToken = '';
     _pollPaused = false;
     _refetchSeq++;
+    refreshFailed = false;
     abortAll();
     resetLastDataEncoderSuccess();
     if (refreshInterval) clearInterval(refreshInterval);
@@ -442,6 +446,6 @@
 {:else if !$workflowRun.workflow}
   <SkeletonWorkflow />
 {:else}
-  <WorkflowHeader {headerSnippet} />
+  <WorkflowHeader {headerSnippet} {refreshFailed} />
   {@render children()}
 {/if}
