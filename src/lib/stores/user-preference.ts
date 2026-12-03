@@ -6,6 +6,7 @@ import { persistStore } from './persist-store';
 
 export const USER_PREFERENCE_KEYS = [
   'showTimelineEventGroups',
+  'expandWorkflowDetailsInputAndResultPayloads',
 ] as const satisfies readonly string[];
 
 export type UserPreferenceKey = (typeof USER_PREFERENCE_KEYS)[number];
