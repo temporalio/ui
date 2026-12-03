@@ -59,8 +59,9 @@ const textStyles = plugin(({ addBase, theme }) => {
 });
 
 const temporal = plugin(
-  ({ addBase }) => {
+  ({ addBase, addVariant }) => {
     addBase(themesBaseStyles);
+    addVariant('starting', '@starting-style');
   },
   {
     future: {
