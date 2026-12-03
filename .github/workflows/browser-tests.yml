@@ -1,4 +1,4 @@
-name: Playwright
+name: Browser Tests
 run-name: ${{github.event.pull_request.title}} (${{ github.event.pull_request.number }}) by @${{ github.triggering_actor }} (Attempt ${{ github.run_attempt }})
 
 on:
@@ -34,6 +34,17 @@ jobs:
             ./playwright-report/
             ./test-results/
           retention-days: 30
+  story-tests:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout and Setup Node
+        uses: ./.github/actions/setup-node
+      - name: Install Chromium
+        run: pnpm exec playwright install chromium --with-deps
+      - name: Run Story Tests
+        run: pnpm test:stories
   e2e-tests:
     timeout-minutes: 60
     runs-on: ubuntu-latest

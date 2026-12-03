@@ -439,7 +439,7 @@ fail-safe: it uses `dry-run` mode and `ONCALL_FRONTEND_SLACK_CHANNEL`.
 A separate `weekly-oncall-review-pr-test.yml` workflow validates internal pull
 requests that change the on-call workflows or the scripts and tests they use. It
 does not run for a change to `package.json` or `pnpm-lock.yaml`, because
-`lint-and-test.yml` and `playwright.yml` already validate a dependency change on
+`lint-and-test.yml` and `browser-tests.yml` already validate a dependency change on
 every pull request. It checks out the PR head SHA and runs the dependency module
 in `dry-run` mode plus the VLN and external-review audits. Fork and Dependabot
 pull requests are skipped. The PR workflow passes no stored repository secrets

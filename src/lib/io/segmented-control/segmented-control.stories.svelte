@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { expect } from 'storybook/test';
   import type { ComponentProps } from 'svelte';
 
   import { IconAdd } from '$lib/io/icon';
@@ -144,7 +145,26 @@
   {/snippet}
 </Story>
 
-<Story name="Navigation">
+<Story
+  name="Navigation"
+  play={async ({ canvas, userEvent }) => {
+    const history = canvas.getByRole('link', { name: /history/ });
+    const workers = canvas.getByRole('link', { name: /workers/ });
+    const relationships = canvas.getByRole('link', { name: /relationships/ });
+
+    await expect(history).toHaveAttribute('aria-current', 'page');
+
+    await userEvent.click(workers);
+    await expect(workers).toHaveAttribute('aria-current', 'page');
+    await expect(history).not.toHaveAttribute('aria-current');
+
+    await userEvent.tab();
+    await expect(relationships).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(relationships).toHaveAttribute('aria-current', 'page');
+    await expect(workers).not.toHaveAttribute('aria-current');
+  }}
+>
   {#snippet template()}
     <div class="text-primary">
       <SegmentedControl element="nav" aria-label="Workflow pages">
