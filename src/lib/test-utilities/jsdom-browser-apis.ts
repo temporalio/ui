@@ -32,6 +32,11 @@ Object.defineProperty(Element.prototype, 'scrollIntoView', {
   value: () => {},
 });
 
+Object.defineProperty(SVGElement.prototype, 'beginElement', {
+  configurable: true,
+  value: () => {},
+});
+
 Object.defineProperties(HTMLDialogElement.prototype, {
   showModal: {
     configurable: true,
@@ -46,3 +51,15 @@ Object.defineProperties(HTMLDialogElement.prototype, {
     },
   },
 });
+
+class NoopObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+}
+
+vi.stubGlobal('ResizeObserver', NoopObserver);
+vi.stubGlobal('IntersectionObserver', NoopObserver);

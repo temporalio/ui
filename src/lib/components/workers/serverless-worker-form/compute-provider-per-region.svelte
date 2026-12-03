@@ -9,6 +9,8 @@
   import Tooltip from '$lib/holocene/tooltip.svelte';
   import { translate } from '$lib/i18n/translate';
 
+  import { COMPUTE_PROVIDERS } from './compute-providers';
+  import type { ComputeSection } from './fields/types';
   import { motion } from './motion';
   import {
     type ComputeRegion,
@@ -28,6 +30,7 @@
     type ComputeProviderOption,
     type ComputeProviderValue,
     defaultScaleDownStabilization,
+    fieldValuesWith,
     type RegionComputeValues,
   } from './shared';
 
@@ -56,10 +59,15 @@
     regionErrors?: Record<string, ComputeFieldErrors>;
     /** A server error that names one region, keyed by region id. */
     regionServerErrors?: Record<string, string>;
+    /** The form's server error, for a provider that draws its own section. */
+    sectionServerError?: string;
+    /** Credential components supplied by the consumer, keyed by provider. */
+    credentials?: Partial<Record<ComputeProviderValue, ComputeSection>>;
     /**
-     * A replica region that starts with high availability on, for example
-     * because the Version being edited already has a group there. Without
-     * one, high availability starts off.
+     * The saved state of the replica toggle, when editing: a non-empty list
+     * starts it on, an empty list starts it off. Left out, as on a new
+     * Version, the replica starts on when the form can fill it in from the
+     * primary, because a failover to a region without compute is an outage.
      */
     enabledRegionIds?: readonly string[];
     /** The primary's saved values, when editing. */
@@ -86,7 +94,9 @@
     regionValues = $bindable([]),
     regionErrors = {},
     regionServerErrors = {},
-    enabledRegionIds = [],
+    sectionServerError,
+    credentials,
+    enabledRegionIds,
     initialPrimary,
     initialReplica,
     primaryGroup,
@@ -95,7 +105,7 @@
   }: Props = $props();
 
   let provider = $state<ComputeProviderValue>(
-    untrack(() => initialPrimary?.provider ?? regions[0]?.provider ?? 'lambda'),
+    untrack(() => initialPrimary?.provider ?? regions[0].provider),
   );
 
   const emptyEntry = () => ({
@@ -107,6 +117,11 @@
     gcpRegion: '',
     gcpWorkerPool: '',
     gcpServiceAccount: '',
+    modalAppName: '',
+    modalFunctionName: '',
+    modalEnvironment: '',
+    modalWorkspaceId: '',
+    modalAppVersion: '',
     minReplicas: 0,
     maxReplicas: 30,
     initialReplicas: 0,
@@ -149,7 +164,35 @@
     'metricsPollIntervalMs',
   ] as const;
 
-  let primary = $state(untrack(() => withInitial(initialPrimary)));
+  /**
+   * A provider with its own section edits one group. When a saved Version has
+   * that group only in the replica, the section edits it there and saves it
+   * back to the replica's slot.
+   */
+  const sectionInReplica = untrack(
+    () =>
+      !initialRunsInPrimary &&
+      !!initialReplica &&
+      !!COMPUTE_PROVIDERS[provider].section,
+  );
+
+  /**
+   * A saved replica group beside the primary. A provider with its own section
+   * shows only one group, so the save keeps this one as it was saved rather
+   * than deleting a group the person never saw.
+   */
+  const keepsSavedReplica = untrack(
+    () =>
+      initialRunsInPrimary &&
+      !!initialReplica &&
+      !!COMPUTE_PROVIDERS[provider].section,
+  );
+
+  let primary = $state(
+    untrack(() =>
+      withInitial(sectionInReplica ? initialReplica : initialPrimary),
+    ),
+  );
 
   /**
    * The replica inherits the primary's Access and Scaling until customized.
@@ -172,7 +215,6 @@
     }),
   );
 
-  let highAvailability = $state(untrack(() => enabledRegionIds.length > 0));
   let runsInPrimary = $state(untrack(() => initialRunsInPrimary));
 
   /**
@@ -187,7 +229,55 @@
     replicaRegion ? (replicaRegion.label ?? replicaRegion.id) : '',
   );
   const replicaKey = $derived(replicaRegion?.id ?? 'replica');
-  const replicated = $derived(highAvailability && !!replicaRegion);
+  /** The user's or the saved choice. Undefined until one is made. */
+  let replicaChoice = $state<boolean | undefined>(
+    untrack(() => (enabledRegionIds ? enabledRegionIds.length > 0 : undefined)),
+  );
+  /**
+   * Where the user's own replica resource goes, per provider, when the form
+   * suggests one. A regional ARN can be suggested for another region; a Cloud
+   * Run worker pool cannot, so it has none.
+   */
+  const REPLICA_RESOURCE_OVERRIDE: Record<
+    ComputeProviderValue,
+    'lambdaArnOverride' | 'agentCoreEndpointArnOverride' | undefined
+  > = {
+    lambda: 'lambdaArnOverride',
+    agentcore: 'agentCoreEndpointArnOverride',
+    'cloud-run': undefined,
+    modal: undefined,
+  };
+  const replicaOverride = $derived(REPLICA_RESOURCE_OVERRIDE[provider]);
+
+  /**
+   * A replica is filled in only from a suggested resource, which needs the
+   * provider's name for the replica region.
+   */
+  const canFillReplica = $derived(
+    !!replicaOverride && !!replicaRegion?.providerRegion,
+  );
+  const highAvailability = $derived(replicaChoice ?? canFillReplica);
+  const setHighAvailability = (value: boolean) => {
+    replicaChoice = value;
+  };
+  /**
+   * The provider's own section, when the region-shaped layout does not
+   * describe it. It replaces the regions heading, the failover preview and
+   * both region blocks, and with it there is no replica to configure.
+   */
+  const ProviderSection = $derived(COMPUTE_PROVIDERS[provider].section);
+  const replicated = $derived(
+    highAvailability && !!replicaRegion && !ProviderSection,
+  );
+  /**
+   * A provider with its own section has no region toggles, so the primary
+   * runs it even when its toggle was turned off under another provider.
+   */
+  const primaryRuns = $derived(runsInPrimary || !!ProviderSection);
+  /** Where the section's group saves, and where its errors come back. */
+  const sectionRegionId = $derived(
+    sectionInReplica && !runsInPrimary ? replicaKey : primaryRegion.id,
+  );
   const primaryLabel = $derived(primaryRegion.label ?? primaryRegion.id);
   /**
    * One region always runs Serverless Workers, so the toggle of the only one
@@ -260,11 +350,18 @@
     return () => clearTimeout(timer);
   });
 
+  const suggestedReplicaResource: Record<ComputeProviderValue, string> =
+    $derived({
+      lambda: replicaLambdaArn,
+      agentcore: replicaAgentCoreArn,
+      'cloud-run': '',
+      modal: '',
+    });
+
   const isSuggested = $derived(
-    provider === 'agentcore'
-      ? replica.agentCoreEndpointArnOverride === undefined &&
-          !!replicaAgentCoreArn
-      : replica.lambdaArnOverride === undefined && !!replicaLambdaArn,
+    !!replicaOverride &&
+      replica[replicaOverride] === undefined &&
+      !!suggestedReplicaResource[provider],
   );
 
   const copyField = <K extends (typeof INHERITED_FIELDS)[number]>(
@@ -284,10 +381,14 @@
 
   /**
    * With no primary there is nothing to inherit, so the replica keeps the
-   * primary's values as its own first.
+   * primary's values as its own first. The replica then stays on, so a
+   * provider change cannot leave neither region running.
    */
   const setRunsInPrimary = (value: boolean) => {
-    if (!value) customize();
+    if (!value) {
+      customize();
+      replicaChoice = true;
+    }
     runsInPrimary = value;
   };
 
@@ -317,13 +418,26 @@
     replica.gcpProject = value;
   };
 
+  // The replica edits the same fields as the primary, except for the three it
+  // derives: its ARN is suggested from the primary's until someone types one,
+  // and a write has to land on the override rather than the derived value.
+  const replicaValues = fieldValuesWith(replica, {
+    lambdaArn: {
+      get: () => replicaLambdaArn,
+      set: (value) => (replica.lambdaArnOverride = value),
+    },
+    agentCoreEndpointArn: {
+      get: () => replicaAgentCoreArn,
+      set: (value) => (replica.agentCoreEndpointArnOverride = value),
+    },
+    gcpProject: { get: () => replicaProject, set: setReplicaProject },
+  });
+
   /** Suggested until the user edits it; previewSlot handles an empty value. */
   const replicaResourceState = $derived.by((): 'set' | 'suggested' => {
-    const edited =
-      provider === 'agentcore'
-        ? replica.agentCoreEndpointArnOverride !== undefined
-        : replica.lambdaArnOverride !== undefined;
-    return edited || provider === 'cloud-run' ? 'set' : 'suggested';
+    return replicaOverride && replica[replicaOverride] === undefined
+      ? 'suggested'
+      : 'set';
   });
 
   const replicaFields = $derived({
@@ -379,6 +493,13 @@
     roleExternalId: settings.roleExternalId,
     gcpProject: settings.gcpProject,
     gcpServiceAccount: settings.gcpServiceAccount,
+    // A Modal Function carries no region, so every region saves the same
+    // coordinates.
+    modalAppName: settings.modalAppName,
+    modalFunctionName: settings.modalFunctionName,
+    modalEnvironment: settings.modalEnvironment,
+    modalWorkspaceId: settings.modalWorkspaceId,
+    modalAppVersion: settings.modalAppVersion,
     minReplicas: settings.minReplicas,
     maxReplicas: settings.maxReplicas,
     initialReplicas: settings.initialReplicas,
@@ -391,13 +512,31 @@
   });
 
   const savedValues = $derived<RegionComputeValues[]>([
-    ...(runsInPrimary
+    ...(primaryRuns
       ? [
           {
-            regionId: primaryRegion.id,
+            ...(ProviderSection && sectionRegionId === replicaKey
+              ? {
+                  regionId: replicaKey,
+                  scoped: replicaGroup?.scoped ?? true,
+                  name: replicaGroup?.name,
+                }
+              : {
+                  regionId: primaryRegion.id,
+                  scoped: primaryGroup?.scoped ?? false,
+                  name: primaryGroup?.name,
+                }),
             values: formValues(primary, primary),
-            scoped: primaryGroup?.scoped ?? false,
-            name: primaryGroup?.name,
+          },
+        ]
+      : []),
+    ...(ProviderSection && keepsSavedReplica
+      ? [
+          {
+            regionId: replicaKey,
+            values: formValues(replica, replica),
+            scoped: replicaGroup?.scoped ?? true,
+            name: replicaGroup?.name,
           },
         ]
       : []),
@@ -425,6 +564,17 @@
   });
 </script>
 
+{#snippet providerFields()}
+  <ComputeFields
+    {provider}
+    leadingDivider={false}
+    idPrefix={primaryRegion.id}
+    bind:values={primary}
+    {credentials}
+    errors={regionErrors[sectionRegionId]}
+  />
+{/snippet}
+
 {#snippet serverError(regionId: string)}
   {#if regionServerErrors[regionId]}
     <Alert
@@ -446,249 +596,74 @@
 
   <hr class="my-5 border-primary" />
 
-  <!-- Always present, so turning high availability on adds a region to the
+  {#if ProviderSection}
+    <ProviderSection
+      region={primaryRegion}
+      serverError={regionServerErrors[sectionRegionId] ?? sectionServerError}
+      fields={providerFields}
+    />
+  {:else}
+    <!-- Always present, so turning high availability on adds a region to the
   line rather than a heading to the page. -->
-  <RegionsHeading regions={shownRegions} />
-  <FailoverPreview
-    {namespace}
-    {provider}
-    regions={previewRegions}
-    {deploymentName}
-    {buildId}
-  />
+    <RegionsHeading regions={shownRegions} />
+    <FailoverPreview
+      {namespace}
+      {provider}
+      regions={previewRegions}
+      {deploymentName}
+      {buildId}
+    />
 
-  <div class="flex flex-col gap-4">
-    <!-- With high availability on, the headers name the Namespace regions the
+    <div class="flex flex-col gap-4">
+      <!-- With high availability on, the headers name the Namespace regions the
     worker controller runs in, which is what region_ids means and what the
     config saves. A resource's own region does not change them. -->
-    <RegionBlock
-      region={replicated ? primaryRegion : undefined}
-      title={translate('workers.region-role-primary')}
-      showRole
-      bodyClass={runsInPrimary ? '' : 'py-3'}
-    >
-      {#snippet action()}
-        {#if replicaRegion}
-          <Tooltip
-            text={translate('workers.region-compute-last')}
-            hide={!primaryIsLast}
-            bottomRight
-            width={260}
-          >
-            <ToggleSwitch
-              id="primary-compute"
-              label={translate('workers.region-compute')}
-              labelPosition="left"
-              disabled={primaryIsLast}
-              bind:checked={() => runsInPrimary, setRunsInPrimary}
-            />
-          </Tooltip>
-        {/if}
-      {/snippet}
-      {#if runsInPrimary}
-        <div
-          class="flow-root"
-          in:slide={motion('reveal')}
-          out:slide={motion('conceal')}
-        >
-          {@render serverError(primaryRegion.id)}
-          <!-- A new provider brings new labels (Function, Worker Pool). The fade
-          shows the fields changed; a slide would move every field twice. -->
-          {#key provider}
-            <div in:fade={motion('swap')}>
-              <ComputeFields
-                {provider}
-                leadingDivider={false}
-                idPrefix={primaryRegion.id}
-                lambdaArnPlaceholder={lambdaArnPlaceholderFor(
-                  primaryRegion.providerRegion,
-                )}
-                bind:lambdaArn={primary.lambdaArn}
-                bind:agentCoreEndpointArn={primary.agentCoreEndpointArn}
-                bind:iamRoleArn={primary.iamRoleArn}
-                bind:roleExternalId={primary.roleExternalId}
-                bind:gcpProject={primary.gcpProject}
-                bind:gcpRegion={primary.gcpRegion}
-                bind:gcpWorkerPool={primary.gcpWorkerPool}
-                bind:gcpServiceAccount={primary.gcpServiceAccount}
-                bind:minReplicas={primary.minReplicas}
-                bind:maxReplicas={primary.maxReplicas}
-                bind:initialReplicas={primary.initialReplicas}
-                bind:utilizationTarget={primary.utilizationTarget}
-                bind:scaleDownStabilization={primary.scaleDownStabilization}
-                bind:scaleUpCooloffMs={primary.scaleUpCooloffMs}
-                bind:scaleUpBacklogThreshold={primary.scaleUpBacklogThreshold}
-                bind:maxWorkerLifetimeMs={primary.maxWorkerLifetimeMs}
-                bind:metricsPollIntervalMs={primary.metricsPollIntervalMs}
-                errors={regionErrors[primaryRegion.id]}
-              />
-            </div>
-          {/key}
-        </div>
-      {:else}
-        <p
-          class="text-sm text-secondary"
-          in:slide={motion('reveal')}
-          out:slide={motion('conceal')}
-        >
-          {translate('workers.region-compute-off-primary', {
-            region: primaryLabel,
-            replica: replicaLabel,
-          })}
-        </p>
-      {/if}
-    </RegionBlock>
-
-    {#if replicaRegion}
       <RegionBlock
-        region={replicated ? replicaRegion : undefined}
-        title={translate('workers.region-role-replica')}
+        region={replicated ? primaryRegion : undefined}
+        title={translate('workers.region-role-primary')}
         showRole
-        roleTooltip={translate('workers.region-role-replica-tooltip', {
-          region: replicaLabel,
-        })}
-        bodyClass={highAvailability ? '' : 'py-3'}
+        bodyClass={runsInPrimary ? '' : 'py-3'}
       >
         {#snippet action()}
-          <Tooltip
-            text={translate('workers.region-compute-last')}
-            hide={!replicaIsLast}
-            bottomRight
-            width={260}
-          >
-            <ToggleSwitch
-              id="replica-compute"
-              label={translate('workers.region-compute')}
-              labelPosition="left"
-              disabled={replicaIsLast}
-              bind:checked={highAvailability}
-            />
-          </Tooltip>
+          {#if replicaRegion}
+            <Tooltip
+              text={translate('workers.region-compute-last')}
+              hide={!primaryIsLast}
+              bottomRight
+              width={260}
+            >
+              <ToggleSwitch
+                id="primary-compute"
+                label={translate('workers.region-compute')}
+                labelPosition="left"
+                disabled={primaryIsLast}
+                bind:checked={() => runsInPrimary, setRunsInPrimary}
+              />
+            </Tooltip>
+          {/if}
         {/snippet}
-        <!-- Each branch grows down from the toggle, so nothing above it moves.
-        flow-root keeps the children's margins inside the sliding box. -->
-        {#if replicated}
+        {#if runsInPrimary}
           <div
             class="flow-root"
             in:slide={motion('reveal')}
             out:slide={motion('conceal')}
           >
+            {@render serverError(primaryRegion.id)}
+            <!-- A new provider brings new labels (Function, Worker Pool). The fade
+          shows the fields changed; a slide would move every field twice. -->
             {#key provider}
               <div in:fade={motion('swap')}>
-                {@render serverError(replicaKey)}
                 <ComputeFields
                   {provider}
+                  {credentials}
                   leadingDivider={false}
-                  sections={['resource']}
-                  idPrefix="replica"
+                  idPrefix={primaryRegion.id}
+                  bind:values={primary}
                   lambdaArnPlaceholder={lambdaArnPlaceholderFor(
-                    replicaRegion?.providerRegion,
+                    primaryRegion.providerRegion,
                   )}
-                  bind:lambdaArn={
-                    () => replicaLambdaArn,
-                    (value) => (replica.lambdaArnOverride = value)
-                  }
-                  bind:agentCoreEndpointArn={
-                    () => replicaAgentCoreArn,
-                    (value) => (replica.agentCoreEndpointArnOverride = value)
-                  }
-                  bind:iamRoleArn={replica.iamRoleArn}
-                  bind:roleExternalId={replica.roleExternalId}
-                  bind:gcpProject={() => replicaProject, setReplicaProject}
-                  bind:gcpRegion={replica.gcpRegion}
-                  bind:gcpWorkerPool={replica.gcpWorkerPool}
-                  bind:gcpServiceAccount={replica.gcpServiceAccount}
-                  bind:minReplicas={replica.minReplicas}
-                  bind:maxReplicas={replica.maxReplicas}
-                  bind:initialReplicas={replica.initialReplicas}
-                  bind:utilizationTarget={replica.utilizationTarget}
-                  bind:scaleDownStabilization={replica.scaleDownStabilization}
-                  bind:scaleUpCooloffMs={replica.scaleUpCooloffMs}
-                  bind:scaleUpBacklogThreshold={replica.scaleUpBacklogThreshold}
-                  bind:maxWorkerLifetimeMs={replica.maxWorkerLifetimeMs}
-                  bind:metricsPollIntervalMs={replica.metricsPollIntervalMs}
-                  errors={replicaErrors}
+                  errors={regionErrors[primaryRegion.id]}
                 />
-                <!-- Mounted while the replica shows, so a screen reader announces
-          the warning when it appears. -->
-                <div aria-live="polite">
-                  {#if shownSameRegionWarning}
-                    <div
-                      class="pt-3"
-                      in:slide={motion('reveal')}
-                      out:slide={motion('conceal')}
-                    >
-                      <Alert intent="warning" title={shownSameRegionWarning} />
-                    </div>
-                  {/if}
-                </div>
-                {#if isSuggested}
-                  <p
-                    class="mt-2 text-xs text-secondary"
-                    in:fade={motion('swap')}
-                  >
-                    {translate('workers.region-arn-suggested-from-primary')}
-                    <span class="font-medium text-primary">{replicaLabel}</span
-                    >.
-                  </p>
-                {/if}
-                {#if inheritsPrimary}
-                  <hr class="my-5 border-primary" />
-                  <div class="flex flex-col items-start gap-3">
-                    <p class="text-sm text-secondary">
-                      {translate('workers.region-inherits-primary')}
-                      {translate('workers.region-the-primary')}
-                    </p>
-                    <Button
-                      variant="tertiary"
-                      size="sm"
-                      onclick={customizeAndFocus}
-                    >
-                      {translate('workers.region-customize')}
-                    </Button>
-                  </div>
-                {:else}
-                  <div
-                    class="flow-root"
-                    bind:this={replicaSettings}
-                    in:slide={motion('reveal')}
-                  >
-                    <ComputeFields
-                      {provider}
-                      sections={['access', 'scaling']}
-                      idPrefix="replica"
-                      bind:lambdaArn={
-                        () => replicaLambdaArn,
-                        (value) => (replica.lambdaArnOverride = value)
-                      }
-                      bind:agentCoreEndpointArn={
-                        () => replicaAgentCoreArn,
-                        (value) =>
-                          (replica.agentCoreEndpointArnOverride = value)
-                      }
-                      bind:iamRoleArn={replica.iamRoleArn}
-                      bind:roleExternalId={replica.roleExternalId}
-                      bind:gcpProject={replica.gcpProject}
-                      bind:gcpRegion={replica.gcpRegion}
-                      bind:gcpWorkerPool={replica.gcpWorkerPool}
-                      bind:gcpServiceAccount={replica.gcpServiceAccount}
-                      bind:minReplicas={replica.minReplicas}
-                      bind:maxReplicas={replica.maxReplicas}
-                      bind:initialReplicas={replica.initialReplicas}
-                      bind:utilizationTarget={replica.utilizationTarget}
-                      bind:scaleDownStabilization={
-                        replica.scaleDownStabilization
-                      }
-                      bind:scaleUpCooloffMs={replica.scaleUpCooloffMs}
-                      bind:scaleUpBacklogThreshold={
-                        replica.scaleUpBacklogThreshold
-                      }
-                      bind:maxWorkerLifetimeMs={replica.maxWorkerLifetimeMs}
-                      bind:metricsPollIntervalMs={replica.metricsPollIntervalMs}
-                      errors={replicaErrors}
-                    />
-                  </div>
-                {/if}
               </div>
             {/key}
           </div>
@@ -698,12 +673,137 @@
             in:slide={motion('reveal')}
             out:slide={motion('conceal')}
           >
-            {translate('workers.region-compute-off-replica', {
-              region: replicaLabel,
+            {translate('workers.region-compute-off-primary', {
+              region: primaryLabel,
+              replica: replicaLabel,
             })}
           </p>
         {/if}
       </RegionBlock>
-    {/if}
-  </div>
+
+      {#if replicaRegion}
+        <RegionBlock
+          region={replicated ? replicaRegion : undefined}
+          title={translate('workers.region-role-replica')}
+          showRole
+          roleTooltip={translate('workers.region-role-replica-tooltip', {
+            region: replicaLabel,
+          })}
+          bodyClass={highAvailability ? '' : 'py-3'}
+        >
+          {#snippet action()}
+            <Tooltip
+              text={translate('workers.region-compute-last')}
+              hide={!replicaIsLast}
+              bottomRight
+              width={260}
+            >
+              <ToggleSwitch
+                id="replica-compute"
+                label={translate('workers.region-compute')}
+                labelPosition="left"
+                disabled={replicaIsLast}
+                bind:checked={() => highAvailability, setHighAvailability}
+              />
+            </Tooltip>
+          {/snippet}
+          <!-- Each branch grows down from the toggle, so nothing above it moves.
+        flow-root keeps the children's margins inside the sliding box. -->
+          {#if replicated}
+            <div
+              class="flow-root"
+              in:slide={motion('reveal')}
+              out:slide={motion('conceal')}
+            >
+              {#key provider}
+                <div in:fade={motion('swap')}>
+                  {@render serverError(replicaKey)}
+                  <ComputeFields
+                    {provider}
+                    {credentials}
+                    leadingDivider={false}
+                    sections={['resource']}
+                    idPrefix="replica"
+                    bind:values={() => replicaValues, () => {}}
+                    lambdaArnPlaceholder={lambdaArnPlaceholderFor(
+                      replicaRegion?.providerRegion,
+                    )}
+                    errors={replicaErrors}
+                  />
+                  <!-- Mounted while the replica shows, so a screen reader announces
+          the warning when it appears. -->
+                  <div aria-live="polite">
+                    {#if shownSameRegionWarning}
+                      <div
+                        class="pt-3"
+                        in:slide={motion('reveal')}
+                        out:slide={motion('conceal')}
+                      >
+                        <Alert
+                          intent="warning"
+                          title={shownSameRegionWarning}
+                        />
+                      </div>
+                    {/if}
+                  </div>
+                  {#if isSuggested}
+                    <p
+                      class="mt-2 text-xs text-secondary"
+                      in:fade={motion('swap')}
+                    >
+                      {translate('workers.region-arn-suggested-from-primary')}
+                      <span class="font-medium text-primary"
+                        >{replicaLabel}</span
+                      >.
+                    </p>
+                  {/if}
+                  {#if inheritsPrimary}
+                    <hr class="my-5 border-primary" />
+                    <div class="flex flex-col items-start gap-3">
+                      <p class="text-sm text-secondary">
+                        {translate('workers.region-inherits-primary')}
+                        {translate('workers.region-the-primary')}
+                      </p>
+                      <Button
+                        variant="tertiary"
+                        size="sm"
+                        onclick={customizeAndFocus}
+                      >
+                        {translate('workers.region-customize')}
+                      </Button>
+                    </div>
+                  {:else}
+                    <div
+                      class="flow-root"
+                      bind:this={replicaSettings}
+                      in:slide={motion('reveal')}
+                    >
+                      <ComputeFields
+                        {provider}
+                        {credentials}
+                        sections={['access', 'scaling']}
+                        idPrefix="replica"
+                        bind:values={() => replicaValues, () => {}}
+                        errors={replicaErrors}
+                      />
+                    </div>
+                  {/if}
+                </div>
+              {/key}
+            </div>
+          {:else}
+            <p
+              class="text-sm text-secondary"
+              in:slide={motion('reveal')}
+              out:slide={motion('conceal')}
+            >
+              {translate('workers.region-compute-off-replica', {
+                region: replicaLabel,
+              })}
+            </p>
+          {/if}
+        </RegionBlock>
+      {/if}
+    </div>
+  {/if}
 </div>
