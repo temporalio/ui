@@ -71,14 +71,6 @@
     if (total === 0) return '0';
     return ((totalStickyCacheHit / total) * 100).toFixed(0);
   });
-  const taskFailureRate = $derived.by(() => {
-    if (!heartbeat?.workflowTaskSlotsInfo?.totalProcessedTasks) return '0';
-    const failureCount = heartbeat.workflowTaskSlotsInfo.totalFailedTasks ?? 0;
-    return (
-      (failureCount / heartbeat.workflowTaskSlotsInfo.totalProcessedTasks) *
-      100
-    ).toFixed(1);
-  });
 
   let autoRefresh = $state(true);
   let lastRefresh = $state(new Date());
@@ -291,8 +283,6 @@
         <hr class="my-4 border-primary" />
         {@render workflowCache()}
       </Card>
-      <!-- TODO: Add back task failure rate. -->
-      <!-- {@render diagnostics()} -->
     </aside>
   </div>
 </section>
@@ -504,20 +494,4 @@
       {translate('workers.workflow-cache-link')}
     </Link>
   </div>
-{/snippet}
-
-{#snippet diagnostics()}
-  <Card>
-    <h5 class="mb-4">
-      {translate('workers.diagnostics')}
-    </h5>
-    <dl>
-      <dt class="text-sm text-secondary">
-        {translate('workers.task-failure-rate')}
-      </dt>
-      <dd class="font-mono text-2xl text-brand">
-        {taskFailureRate}%
-      </dd>
-    </dl>
-  </Card>
 {/snippet}

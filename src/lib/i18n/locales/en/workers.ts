@@ -66,7 +66,6 @@ export const Strings = {
   'cache-hits': 'Cache Hit Rate',
   'cache-hits-description': '{{hits}} of 100 Workflow Tasks hit the cache',
   diagnostics: 'Diagnostics',
-  'task-failure-rate': 'Task Failure Rate',
   'troubleshooting-workers-link': 'Troubleshooting workers',
   'poller-count': 'Poller Count',
   'go-dependency-warning': 'Missing Dependency',
