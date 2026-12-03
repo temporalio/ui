@@ -1,7 +1,7 @@
 name: check-pr-metadata
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main, 'codefreeze-*']
     types: [opened, synchronize, edited, reopened, ready_for_review]
 
