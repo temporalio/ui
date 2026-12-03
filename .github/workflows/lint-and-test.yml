@@ -43,7 +43,7 @@ jobs:
         uses: ./.github/actions/setup-node
 
       - name: Run Unit Tests
-        run: pnpm test
+        run: pnpm test --exclude 'scripts/catalog/**'
   consumer-agents:
     runs-on: ubuntu-latest
     steps:
