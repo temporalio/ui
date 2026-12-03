@@ -96,15 +96,18 @@ interface Props {
 
 ### Integration with SvelteKit
 
+The UI can read a namespace's search attributes with `fetchSearchAttributesForNamespace`. Adding and removing them are `OperatorService` RPCs that have no HTTP route, so the page that uses the form must supply the save call. In this example, `saveSearchAttributes` stands in for that call.
+
 ```svelte
 <!-- src/routes/namespaces/[namespace]/search-attributes/+page.svelte -->
 <script lang="ts">
   import { page } from '$app/state';
   import SearchAttributesForm from '$lib/components/search-attributes-form/search-attributes-form.svelte';
-  import { translate } from '$lib/i18n/translate';
   import { fetchSearchAttributesForNamespace } from '$lib/services/search-attributes-service';
 
   import type { SearchAttributeDefinition } from '$lib/components/search-attributes-form/types';
+
+  import { saveSearchAttributes } from './search-attributes-service';
 
   const namespace = $derived(page.params.namespace);
 
@@ -125,25 +128,22 @@ interface Props {
   async function handleSave(
     attributes: SearchAttributeDefinition[],
   ): Promise<void> {
-    // TODO: Implement when SDK team adds CRUD endpoints
-    throw new Error(translate('search-attributes.crud-not-implemented'));
+    await saveSearchAttributes(namespace, attributes);
   }
 
-  function handleSuccess(attributes: SearchAttributeDefinition[]) {
-    console.log('Search attributes saved successfully');
-    // Add any other success handling here (toasts, navigation, etc.)
+  function handleSuccess() {
+    initialAttributesPromise = fetchAttributes();
   }
 
   function handleCancel() {
-    console.log('Search attributes form cancelled');
-    // Add any cancel handling here (navigation, confirmation, etc.)
+    history.back();
   }
 
   function handleRetry() {
-    // Re-run the loader / recreate the promise
+    initialAttributesPromise = fetchAttributes();
   }
 
-  const initialAttributesPromise = fetchAttributes();
+  let initialAttributesPromise = $state(fetchAttributes());
 </script>
 
 <svelte:head>
