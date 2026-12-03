@@ -1,7 +1,7 @@
 name: check-pr-metadata
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main, 'codefreeze-*']
     types: [opened, synchronize, edited, reopened, ready_for_review]
 
@@ -67,46 +67,56 @@ jobs:
             }
 
             const marker = '<!-- temporal-ui-pr-metadata -->';
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner,
-              repo,
-              issue_number: pull_number,
-              per_page: 100,
-            });
-            const existing = comments.find(
-              (comment) =>
-                comment.user?.login === 'github-actions[bot]' &&
-                comment.user?.type === 'Bot' &&
-                comment.body?.startsWith(marker),
-            );
             const messages = [
               ...failures.map((message) => `❌ ${message}`),
               ...warnings.map((message) => `⚠️ ${message}`),
             ];
 
-            if (messages.length) {
-              const body = `${marker}\n## PR metadata\n\n${messages.join('\n\n')}`;
-              if (existing) {
-                await github.rest.issues.updateComment({
+            // Fork and Dependabot PRs get a read-only token, so they rely on
+            // the job summary and annotations instead of the bot comment.
+            try {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pull_number,
+                per_page: 100,
+              });
+              const existing = comments.find(
+                (comment) =>
+                  comment.user?.login === 'github-actions[bot]' &&
+                  comment.user?.type === 'Bot' &&
+                  comment.body?.startsWith(marker),
+              );
+
+              if (messages.length) {
+                const body = `${marker}\n## PR metadata\n\n${messages.join('\n\n')}`;
+                if (existing) {
+                  await github.rest.issues.updateComment({
+                    owner,
+                    repo,
+                    comment_id: existing.id,
+                    body,
+                  });
+                } else {
+                  await github.rest.issues.createComment({
+                    owner,
+                    repo,
+                    issue_number: pull_number,
+                    body,
+                  });
+                }
+              } else if (existing) {
+                await github.rest.issues.deleteComment({
                   owner,
                   repo,
                   comment_id: existing.id,
-                  body,
-                });
-              } else {
-                await github.rest.issues.createComment({
-                  owner,
-                  repo,
-                  issue_number: pull_number,
-                  body,
                 });
               }
-            } else if (existing) {
-              await github.rest.issues.deleteComment({
-                owner,
-                repo,
-                comment_id: existing.id,
-              });
+            } catch (error) {
+              if (error.status !== 403) {
+                throw error;
+              }
+              core.info('Token is read-only for this PR; skipping the PR comment.');
             }
 
             await core.summary
