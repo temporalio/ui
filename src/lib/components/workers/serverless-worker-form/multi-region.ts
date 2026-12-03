@@ -118,12 +118,13 @@ export const previewSlot = (
     ? { value: shortResourceName(value), full: value, state }
     : { value: '', state: 'missing' };
 
-interface PreviewFields {
+export interface PreviewFields {
   lambdaArn: string;
   agentCoreEndpointArn: string;
   gcpWorkerPool: string;
   iamRoleArn: string;
   gcpServiceAccount: string;
+  modalFunctionName: string;
 }
 
 /** The field that names the resource Temporal invokes, per provider. */
@@ -135,14 +136,24 @@ export const resourceValue = (
     lambda: fields.lambdaArn,
     agentcore: fields.agentCoreEndpointArn,
     'cloud-run': fields.gcpWorkerPool,
+    modal: fields.modalFunctionName,
   })[provider];
 
 /** The identity Temporal uses to invoke it, per provider. */
 export const accessValue = (
   provider: ComputeProviderValue,
   fields: PreviewFields,
-): string =>
-  provider === 'cloud-run' ? fields.gcpServiceAccount : fields.iamRoleArn;
+): string => {
+  const byProvider: Record<ComputeProviderValue, string> = {
+    lambda: fields.iamRoleArn,
+    agentcore: fields.iamRoleArn,
+    'cloud-run': fields.gcpServiceAccount,
+    // Modal names no identity: the worker controller resolves its own
+    // credentials, so there is nothing the form could show here.
+    modal: '',
+  };
+  return byProvider[provider];
+};
 
 export const regionPreview = (
   region: ComputeRegion,
@@ -203,10 +214,14 @@ export const resourceRegion = (
     gcpRegion: string;
   },
 ): string | undefined => {
-  if (provider === 'cloud-run') return fields.gcpRegion || undefined;
-  const arn =
-    provider === 'agentcore' ? fields.agentCoreEndpointArn : fields.lambdaArn;
-  return arn.match(ARN_REGION)?.[1];
+  const byProvider: Record<ComputeProviderValue, string | undefined> = {
+    lambda: fields.lambdaArn.match(ARN_REGION)?.[1],
+    agentcore: fields.agentCoreEndpointArn.match(ARN_REGION)?.[1],
+    'cloud-run': fields.gcpRegion || undefined,
+    // A Modal Function has no region of its own.
+    modal: undefined,
+  };
+  return byProvider[provider];
 };
 
 /**

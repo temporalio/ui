@@ -20,7 +20,10 @@ const translateGeneric = <R>(
   return key;
 };
 
-export const createTranslate = <R>() => {
+export const createTranslate = <R>(): ((
+  key: I18nKey<R>,
+  replace?: I18nReplace,
+) => string) => {
   return translateGeneric<R>;
 };
 
