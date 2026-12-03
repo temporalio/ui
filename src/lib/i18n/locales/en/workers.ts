@@ -69,6 +69,7 @@ export const Strings = {
   'task-failure-rate': 'Task Failure Rate',
   'troubleshooting-workers-link': 'Troubleshooting workers',
   'poller-count': 'Poller Count',
+  'sticky-poller-count': 'Sticky Poller Count',
   'go-dependency-warning': 'Missing Dependency',
   'go-dependency-warning-description':
     'No usage data is available for this Worker. A Go SDK dependency may need to be enabled to surface this data.',

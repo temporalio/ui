@@ -267,6 +267,7 @@
         translate('common.workflows-plural', { count: 1 }),
         heartbeat?.workflowTaskSlotsInfo,
         heartbeat?.workflowPollerInfo,
+        heartbeat?.workflowStickyPollerInfo,
       )}
       {@render taskSlotCard(
         translate('workers.nexus-tasks'),
@@ -301,14 +302,17 @@
   title: string,
   slots: WorkerSlotsInfo | null | undefined,
   poller: WorkerPollerInfo | null | undefined,
+  stickyPoller: WorkerPollerInfo | null | undefined,
 )}
   {@const noSlotsConfigured =
     !slots?.currentUsedSlots && !slots?.currentAvailableSlots}
   <Card class="flex flex-col gap-2">
     <h5 class="mb-2">{title}</h5>
-    <dl class="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:grid-rows-1">
-      <div>
-        <dt id="slots-{title}" class="mb-1 h-6 text-sm text-secondary">
+    <dl
+      class="grid grid-cols-1 gap-4 lg:grid-cols-4 lg:grid-rows-[auto_1fr] lg:gap-y-0"
+    >
+      <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+        <dt id="slots-{title}" class="mb-1 text-sm text-secondary">
           {translate('workers.slots-used')}
         </dt>
         <dd>
@@ -341,8 +345,9 @@
           {/if}
         </dd>
       </div>
-      <div>
-        <dt class="mb-1 flex h-6 items-center text-sm text-secondary">
+
+      <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+        <dt class="mb-1 text-sm text-secondary">
           {translate('workers.tasks-processed')}
         </dt>
         <dd class="font-mono text-2xl">
@@ -354,8 +359,8 @@
 
       {#if poller}
         {@const hasCurrentPollers = poller.currentPollers !== undefined}
-        <div>
-          <dt class="mb-1 h-6 text-sm text-secondary">
+        <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+          <dt class="mb-1 text-sm text-secondary">
             {translate('workers.poller-count')}
           </dt>
           <dd>
@@ -378,6 +383,19 @@
                 class={merge('mt-1', !hasCurrentPollers && 'invisible')}
               />
             </Tooltip>
+          </dd>
+        </div>
+      {/if}
+
+      {#if stickyPoller}
+        <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+          <dt class="mb-1 text-sm text-secondary">
+            {translate('workers.sticky-poller-count')}
+          </dt>
+          <dd class="font-mono text-2xl">
+            {stickyPoller.currentPollers !== undefined
+              ? (stickyPoller.currentPollers ?? 0)
+              : '-'}
           </dd>
         </div>
       {/if}
