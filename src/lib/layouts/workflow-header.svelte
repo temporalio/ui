@@ -31,7 +31,7 @@
     getInboundNexusLinkEvents,
   } from '$lib/runes/inbound-nexus-links.svelte';
   import { workflowViewPreference } from '$lib/stores/event-view';
-  import { fullEventHistory } from '$lib/stores/events';
+  import { fullEventHistory, pauseLiveUpdates } from '$lib/stores/events';
   import { resetWorkflows } from '$lib/stores/reset-workflows';
   import { workflowRun } from '$lib/stores/workflow-run';
   import { workflowsSearchParams } from '$lib/stores/workflows';
@@ -69,10 +69,18 @@
     id: eventId,
   } = $derived(page.params);
 
-  let { headerSnippet }: { headerSnippet?: Snippet } = $props();
+  interface Props {
+    headerSnippet?: Snippet;
+    refreshFailed?: boolean;
+  }
+
+  let { headerSnippet, refreshFailed = false }: Props = $props();
 
   const { workflow, workers, workerCount } = $derived($workflowRun);
   const runningWithNoWorkers = $derived(isRunningWithNoWorkers($workflowRun));
+  const refreshesAutomatically = $derived(
+    !$pauseLiveUpdates && Boolean(workflow?.isRunning),
+  );
   const workerDeployment = $derived(getWorkerDeploymentName(workers, workflow));
   const routeParameters = $derived({
     namespace,
@@ -219,6 +227,20 @@
       },
     }}
   />
+  {#if refreshFailed}
+    <div in:fly={{ duration: 200, delay: 100 }}>
+      <Alert
+        intent="warning"
+        title={translate('workflows.workflow-refresh-failed-title')}
+        class="max-w-screen-lg xl:w-2/3"
+        data-testid="workflow-refresh-failed-alert"
+      >
+        {refreshesAutomatically
+          ? translate('workflows.workflow-refresh-failed-retrying')
+          : translate('workflows.workflow-refresh-failed-reload')}
+      </Alert>
+    </div>
+  {/if}
   {#if cancelInProgress}
     <div in:fly={{ duration: 200, delay: 100 }}>
       <Alert

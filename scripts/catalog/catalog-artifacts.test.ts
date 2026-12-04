@@ -25,13 +25,40 @@ import {
 } from './catalog-artifacts';
 import { catalogWorkerEntry } from './catalog-cli';
 import { createInRepoTemporaryDirectory } from './test-temp-root';
+import {
+  catalogProcessBudgetMs,
+  catalogProcessTimeoutMs,
+} from './test-timeouts';
 import { catalogRegistrationSource as localRegistrationFallback } from '../../src/lib/catalog/worker/local-registration-fallback';
 import { createCatalogRegistry } from '../../src/lib/catalog/worker/registry';
 import { requireCatalogRoutingFromEnvironment } from '../../src/lib/catalog/worker/routing-config';
 
 const temporaryDirectories: string[] = [];
 const execFileAsync = promisify(execFile);
-const catalogCommandTestTimeoutMs = 30_000;
+const runRepositoryCatalogCommand = async (
+  args: string[],
+  env: NodeJS.ProcessEnv = process.env,
+) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), catalogProcessBudgetMs);
+  const timedOut = () =>
+    new Error(
+      `pnpm catalog ${args.join(' ')} did not exit within ${catalogProcessBudgetMs} ms`,
+    );
+  try {
+    const result = await execFileAsync('pnpm', ['catalog', ...args], {
+      env,
+      signal: controller.signal,
+    });
+    if (controller.signal.aborted) throw timedOut();
+    return result;
+  } catch (error) {
+    if (controller.signal.aborted) throw timedOut();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+};
 const packageConsumerTest =
   process.env.CATALOG_PACKAGE_TEST === '1' ? it : it.skip;
 
@@ -1730,11 +1757,15 @@ registry.registerExample({
       const sharedArtifactPath =
         'src/lib/catalog/browser/catalog.generated.json';
 
-      await execFileAsync('pnpm', ['catalog', 'generate']);
+      await runRepositoryCatalogCommand(['generate']);
+      const generatedArtifactContent = await readFile(
+        sharedArtifactPath,
+        'utf8',
+      );
 
       try {
         await expect(
-          execFileAsync('pnpm', ['catalog', 'verify']),
+          runRepositoryCatalogCommand(['verify']),
         ).resolves.toMatchObject({ stderr: '' });
 
         const artifact = JSON.parse(await readFile(sharedArtifactPath, 'utf8'));
@@ -1746,7 +1777,7 @@ registry.registerExample({
 
         let verifyFailure: unknown;
         try {
-          await execFileAsync('pnpm', ['catalog', 'verify']);
+          await runRepositoryCatalogCommand(['verify']);
         } catch (error) {
           verifyFailure = error;
         }
@@ -1758,10 +1789,10 @@ registry.registerExample({
           }`,
         ).toContain('has generated output drift');
       } finally {
-        await execFileAsync('pnpm', ['catalog', 'generate']);
+        await writeFile(sharedArtifactPath, generatedArtifactContent);
       }
     },
-    catalogCommandTestTimeoutMs,
+    catalogProcessTimeoutMs(3),
   );
 
   it(
@@ -1788,7 +1819,7 @@ registry.registerExample({
         }`,
       ).toContain('TEMPORAL_NAMESPACE is required');
     },
-    catalogCommandTestTimeoutMs,
+    catalogProcessTimeoutMs(1),
   );
 
   it(
@@ -1816,7 +1847,7 @@ registry.registerExample({
         }`,
       ).toContain('Catalog workspace "missing-target" was not found');
     },
-    catalogCommandTestTimeoutMs,
+    catalogProcessTimeoutMs(1),
   );
 
   it(
@@ -1828,7 +1859,7 @@ registry.registerExample({
         'src/lib/catalog/browser/catalog.generated.json';
       const originalSource = await readFile(sharedSourcePath, 'utf8');
 
-      await execFileAsync('pnpm', ['catalog', 'generate']);
+      await runRepositoryCatalogCommand(['generate']);
       const generatedArtifactContent = await readFile(
         sharedArtifactPath,
         'utf8',
@@ -1839,8 +1870,9 @@ registry.registerExample({
         let commandFailure: unknown;
 
         try {
-          await execFileAsync('pnpm', ['catalog', 'worker'], {
-            env: { ...process.env, TEMPORAL_ADDRESS: '' },
+          await runRepositoryCatalogCommand(['worker'], {
+            ...process.env,
+            TEMPORAL_ADDRESS: '',
           });
         } catch (error) {
           commandFailure = error;
@@ -1857,9 +1889,9 @@ registry.registerExample({
         );
       } finally {
         await writeFile(sharedSourcePath, originalSource);
-        await execFileAsync('pnpm', ['catalog', 'generate']);
+        await writeFile(sharedArtifactPath, generatedArtifactContent);
       }
     },
-    catalogCommandTestTimeoutMs,
+    catalogProcessTimeoutMs(2),
   );
 });
