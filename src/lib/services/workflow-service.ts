@@ -1,5 +1,7 @@
 import { get } from 'svelte/store';
 
+import { retry } from 'es-toolkit';
+
 import { page } from '$app/stores';
 
 import { translate } from '$lib/i18n/translate';
@@ -60,6 +62,7 @@ import {
   isForbidden,
   isUnauthorized,
 } from '$lib/utilities/handle-error';
+import { isRetryableError } from '$lib/utilities/is-retryable-error';
 import { paginated } from '$lib/utilities/paginated';
 import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
 import { toListWorkflowQuery } from '$lib/utilities/query/list-workflow-query';
@@ -326,6 +329,51 @@ export async function fetchWorkflow(
     .catch((e: NetworkError) => {
       return { error: e };
     });
+}
+
+type FetchWorkflowWithRetryOptions = {
+  signal: AbortSignal;
+  maxRetries?: number;
+  initialRetryDelayMs?: number;
+  request?: typeof fetch;
+};
+
+export async function fetchWorkflowWithRetry(
+  parameters: GetWorkflowExecutionRequest,
+  {
+    signal,
+    maxRetries = 3,
+    initialRetryDelayMs = 1000,
+    request = fetch,
+  }: FetchWorkflowWithRetryOptions,
+): Promise<{
+  workflow?: WorkflowExecution;
+  error?: NetworkError;
+}> {
+  const requestWithSignal: typeof fetch = (input, init) =>
+    request(input, { ...init, signal });
+
+  try {
+    const workflow = await retry(
+      async () => {
+        const result = await fetchWorkflow(parameters, requestWithSignal);
+        if (result.error) {
+          throw result.error;
+        }
+        return result.workflow;
+      },
+      {
+        retries: maxRetries,
+        signal,
+        delay: (attempt) => initialRetryDelayMs * 2 ** attempt,
+        shouldRetry: (error, attempt) =>
+          attempt < maxRetries && isRetryableError(error),
+      },
+    );
+    return { workflow };
+  } catch (error) {
+    return { error: error as NetworkError };
+  }
 }
 
 export async function terminateWorkflow({
