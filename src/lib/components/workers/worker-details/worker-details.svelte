@@ -171,17 +171,16 @@
       {@const buildId = heartbeat?.deploymentVersion?.buildId}
       {#if buildId}
         <DetailListLabel>{translate('deployments.build-id')}</DetailListLabel>
-        <span class="max-w-72">
-          <DetailListLinkValue
-            copyable
-            text={buildId}
-            href={routeForWorkersWithQuery({
-              namespace,
-              query: `BuildId="${buildId}"`,
-            }) ?? ''}
-            Icon={IconFilter}
-          />
-        </span>
+        <DetailListLinkValue
+          class="max-w-72"
+          copyable
+          text={buildId}
+          href={routeForWorkersWithQuery({
+            namespace,
+            query: `BuildId="${buildId}"`,
+          }) ?? ''}
+          Icon={IconFilter}
+        />
       {/if}
       {@const deploymentName = heartbeat?.deploymentVersion?.deploymentName}
       {#if deploymentName}
