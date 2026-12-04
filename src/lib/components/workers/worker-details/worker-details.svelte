@@ -302,8 +302,9 @@
   stickyPoller: WorkerPollerInfo | null | undefined,
   sideBySideColumns: 3 | 4,
 )}
-  {@const noSlotsConfigured =
-    !slots?.currentUsedSlots && !slots?.currentAvailableSlots}
+  {@const usedSlots = slots?.currentUsedSlots ?? 0}
+  {@const availableSlots = slots?.currentAvailableSlots ?? 0}
+  {@const noSlotsConfigured = !usedSlots && !availableSlots}
   <Card class="flex flex-col gap-2">
     <h5 class="mb-2">{title}</h5>
     <dl
@@ -322,10 +323,10 @@
               {#if noSlotsConfigured}
                 -
               {:else}
-                {slots?.currentUsedSlots ?? 0}
+                {usedSlots}
               {/if}
-            </span>{#if slots?.currentAvailableSlots && slots.currentAvailableSlots >= 0}
-              /{slots.currentAvailableSlots + (slots?.currentUsedSlots ?? 0)}
+            </span>{#if !noSlotsConfigured && availableSlots >= 0}
+              /{availableSlots + usedSlots}
             {/if}
           </p>
           {#if slots?.slotSupplierKind}
