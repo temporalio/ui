@@ -72,6 +72,8 @@
     eventCount = 0,
   }: Props = $props();
 
+  const MAX_SUMMARY_LENGTH = 120;
+
   const timelineWidth = $derived(canvasWidth - 2 * GUTTER);
   const eventGroup = $derived(isTimelineEventGroup(group) ? group : undefined);
   const pendingActivity = $derived(group?.pendingActivity);
@@ -236,6 +238,7 @@
       fill={false}
       fitContent
       inline
+      maxLength={MAX_SUMMARY_LENGTH}
       minHeight={0}
       overrideTheme="primary"
       title={translate('workflows.summary')}
