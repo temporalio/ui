@@ -22,7 +22,7 @@
     hideWhenAnchorHidden = true,
     scrollContainer = window,
     flipOnCollision = true,
-    onAnchorHidden,
+    onAncestorScroll,
     keepMounted = false,
     class: className = '',
     children,
@@ -69,9 +69,7 @@
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        const wasVisible = isVisible;
         isVisible = entry.isIntersecting;
-        if (wasVisible && !isVisible) onAnchorHidden?.();
       },
       {
         threshold: 0,
@@ -138,37 +136,6 @@
     return ancestors;
   }
 
-  function isAnchorCovered(anchorEl: HTMLElement): boolean {
-    if (typeof document.elementFromPoint !== 'function') return false;
-
-    const rect = anchorEl.getBoundingClientRect();
-    if (!rect.width || !rect.height) return false;
-
-    // Covered means fully covered (for example by a sticky table header):
-    // a button that is only partly hidden, on any side, can still be used.
-    const insetX = Math.min(2, rect.width / 4);
-    const insetY = Math.min(2, rect.height / 4);
-    const xs = [
-      rect.left + insetX,
-      rect.left + rect.width / 2,
-      rect.right - insetX,
-    ];
-    const ys = [
-      rect.top + insetY,
-      rect.top + rect.height / 2,
-      rect.bottom - insetY,
-    ];
-
-    return xs.every((x) =>
-      ys.every((y) => {
-        const hit = document.elementFromPoint(x, y);
-        return (
-          !!hit && !anchorEl.contains(hit) && !portalElement?.contains(hit)
-        );
-      }),
-    );
-  }
-
   function setupPositioning(element: HTMLElement) {
     if (!anchorElement) return;
 
@@ -185,15 +152,10 @@
 
       const anchorRect = getElementRect(anchorEl);
 
-      const anchorMoved = hasMoved(anchorRect, lastAnchorRect);
-
-      if (needsUpdate || anchorMoved) {
+      if (needsUpdate || hasMoved(anchorRect, lastAnchorRect)) {
         needsUpdate = false;
         lastAnchorRect = anchorRect;
         updatePosition();
-        if (anchorMoved && onAnchorHidden && isAnchorCovered(anchorEl)) {
-          onAnchorHidden();
-        }
       }
     };
 
@@ -214,6 +176,7 @@
       (event) => {
         if (event.target && scrollableAncestors.has(event.target)) {
           scheduleUpdate();
+          onAncestorScroll?.();
         }
       },
       { passive: true, capture: true },

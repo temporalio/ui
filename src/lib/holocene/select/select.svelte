@@ -193,7 +193,7 @@
       class={merge('bg-surface-primary', menuClass)}
       {position}
       {usePortal}
-      closeOnAnchorHidden={usePortal}
+      closeOnScroll={usePortal}
       keepMounted={usePortal}
     >
       {@render children()}

@@ -38,11 +38,6 @@ const settle = async () => {
   flushSync();
 };
 
-const setAnchorVisible = async (isIntersecting: boolean) => {
-  observers.forEach((observer) => observer.callback([{ isIntersecting }]));
-  await settle();
-};
-
 describe('Select usePortal', () => {
   let target: HTMLDivElement;
   let component: ReturnType<typeof mount> | undefined;
@@ -61,6 +56,13 @@ describe('Select usePortal', () => {
     );
   const isShown = (element: HTMLElement | null) =>
     !!element && !element.closest<HTMLElement>('[style*="display: none"]');
+
+  const scrollParent = async () => {
+    target
+      .querySelector('[data-testid="scroll-box"]')
+      ?.dispatchEvent(new Event('scroll'));
+    await settle();
+  };
 
   const openMenu = async () => {
     button()?.click();
@@ -133,23 +135,30 @@ describe('Select usePortal', () => {
     expect(scrollBox?.contains(listbox(id))).toBe(false);
   });
 
-  it('closes the menu when its anchor scrolls out of view with usePortal', async () => {
+  it('closes the menu when a parent of the button scrolls with usePortal', async () => {
     await render(true);
     await openMenu();
     expect(expanded()).toBe('true');
 
-    await setAnchorVisible(false);
+    await scrollParent();
     expect(expanded()).toBe('false');
-
-    await setAnchorVisible(true);
-    expect(expanded()).toBe('false');
+    expect(isShown(listbox())).toBe(false);
   });
 
-  it('keeps the menu open when its anchor scrolls out of view without usePortal', async () => {
+  it('keeps the menu open when the menu itself scrolls with usePortal', async () => {
+    await render(true);
+    await openMenu();
+
+    listbox()?.dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(expanded()).toBe('true');
+  });
+
+  it('keeps the menu open when a parent scrolls without usePortal', async () => {
     await render(false);
     await openMenu();
 
-    await setAnchorVisible(false);
+    await scrollParent();
     expect(expanded()).toBe('true');
   });
 });

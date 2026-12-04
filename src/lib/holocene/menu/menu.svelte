@@ -69,7 +69,7 @@
     maxHeight?: string;
     class?: ClassNameValue;
     usePortal?: boolean;
-    closeOnAnchorHidden?: boolean;
+    closeOnScroll?: boolean;
     keepMounted?: boolean;
     scrollContainer?: string;
   }
@@ -82,7 +82,7 @@
     menuElement = $bindable(null),
     maxHeight = 'max-h-[20rem]',
     usePortal = false,
-    closeOnAnchorHidden = false,
+    closeOnScroll = false,
     keepMounted = false,
     scrollContainer,
     children,
@@ -174,7 +174,7 @@
     position={portalPosition}
     offset={{ y: 4 }}
     {scrollContainer}
-    onAnchorHidden={closeOnAnchorHidden ? () => ($open = false) : undefined}
+    onAncestorScroll={closeOnScroll ? () => ($open = false) : undefined}
   >
     {@render menu({
       _class: merge(sharedMenuStyles, textSize, maxHeight, className),

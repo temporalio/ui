@@ -25,7 +25,7 @@ export interface PortalProps {
   hideWhenAnchorHidden?: boolean;
   scrollContainer?: HTMLElement | Window | string;
   flipOnCollision?: boolean;
-  onAnchorHidden?: () => void;
+  onAncestorScroll?: () => void;
   keepMounted?: boolean;
   class?: ClassNameValue;
   children: Snippet;
