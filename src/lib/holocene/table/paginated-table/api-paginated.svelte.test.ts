@@ -127,6 +127,40 @@ describe('API paginated table sorting', () => {
     expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 
+  it('disables Previous while fetching the next page', async () => {
+    const previous = target.querySelector<HTMLButtonElement>(
+      'button[aria-label="Previous"]',
+    )!;
+    const next = target.querySelector<HTMLButtonElement>(
+      'button[aria-label="Next"]',
+    )!;
+    fetchPage.mockResolvedValueOnce({
+      items: examplePages[1],
+      nextPageToken: 'page-3',
+    });
+    next.click();
+    await vi.waitFor(() => expect(rowNames()).toEqual(['Echo', 'Delta']));
+    expect(previous.disabled).toBe(false);
+
+    let resolvePage!: (page: Awaited<ReturnType<typeof fetchPage>>) => void;
+    fetchPage.mockImplementationOnce(
+      () => new Promise((resolve) => (resolvePage = resolve)),
+    );
+    next.click();
+    await vi.waitFor(() =>
+      expect(fetchPage).toHaveBeenLastCalledWith(3, 'page-3'),
+    );
+    expect(previous.disabled).toBe(true);
+    previous.click();
+
+    resolvePage({ items: [examplePages[0][0]], nextPageToken: '' });
+    await vi.waitFor(() => expect(rowNames()).toEqual(['Charlie']));
+    expect(previous.disabled).toBe(false);
+    previous.click();
+    flushSync();
+    expect(rowNames()).toEqual(['Echo', 'Delta']);
+  });
+
   it.each(['ascending', 'descending'] as const)(
     'clears a %s sort without fetching or changing pages and stays cleared on refresh',
     async (direction) => {
