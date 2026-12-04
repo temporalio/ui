@@ -195,6 +195,32 @@ describe('getNexusOperationExecution', () => {
 
     expect(execution.completionCallbacks).toEqual([]);
   });
+
+  it('notifies on request errors by default', async () => {
+    vi.mocked(requestFromAPI).mockResolvedValue({});
+
+    await getNexusOperationExecution('default', 'operation-id', 'run-id');
+
+    expect(vi.mocked(requestFromAPI).mock.calls[0][1]).toMatchObject({
+      notifyOnError: true,
+    });
+  });
+
+  it('passes notifyOnError through to the request', async () => {
+    vi.mocked(requestFromAPI).mockResolvedValue({});
+
+    await getNexusOperationExecution(
+      'default',
+      'operation-id',
+      'run-id',
+      false,
+      false,
+    );
+
+    expect(vi.mocked(requestFromAPI).mock.calls[0][1]).toMatchObject({
+      notifyOnError: false,
+    });
+  });
 });
 
 describe('pollNexusOperationExecution', () => {

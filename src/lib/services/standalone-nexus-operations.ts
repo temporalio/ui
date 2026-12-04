@@ -289,6 +289,7 @@ export const getNexusOperationExecution = (
   operationId: string,
   runId: string,
   includeOutcome: boolean = true,
+  notifyOnError: boolean = true,
 ): Promise<NexusOperationExecution> => {
   const route = routeForApi('standalone-nexus-operation', {
     namespace,
@@ -303,6 +304,7 @@ export const getNexusOperationExecution = (
 
   return requestFromAPI<NexusOperationExecutionAPIResponse>(route, {
     params,
+    notifyOnError,
   }).then((response) =>
     response
       ? toNexusOperationExecution(response)
