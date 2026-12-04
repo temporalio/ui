@@ -26,7 +26,7 @@
   import { getPollers } from '$lib/services/pollers-service';
   import { getWorkflowMetadata } from '$lib/services/query-service';
   import { fetchWorkerCount } from '$lib/services/worker-service';
-  import { fetchWorkflow } from '$lib/services/workflow-service';
+  import { fetchWorkflowWithRetry } from '$lib/services/workflow-service';
   import { resetLastDataEncoderSuccess } from '$lib/stores/data-encoder-config';
   import { eventFilterSort, type EventSortOrder } from '$lib/stores/event-view';
   import {
@@ -45,6 +45,7 @@
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { copyToClipboard } from '$lib/utilities/copy-to-clipboard';
   import { decodePayloadAndParseDataToJSON } from '$lib/utilities/decode-payload';
+  import { isRetryableError } from '$lib/utilities/is-retryable-error';
   import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
   import { routeForApi } from '$lib/utilities/route-for-api';
   import { shouldRefetchWorkflowRun } from '$lib/utilities/should-refetch-workflow-run';
@@ -72,7 +73,10 @@
   });
 
   let workflowError: NetworkError | null = $state(null);
+  let refreshFailed = $state(false);
   let workflowRunController: AbortController;
+  let workflowFetchAbortController: AbortController | null = null;
+  let workflowRefreshAbortController: AbortController | null = null;
   let refreshInterval: ReturnType<typeof setInterval> | null = null;
   let livePollingController: AbortController | null = null;
 
@@ -180,11 +184,18 @@
     wfId: string,
     rId: string,
   ) => {
-    const { workflow, error } = await fetchWorkflow({
-      namespace: ns,
-      workflowId: wfId,
-      runId: rId,
-    });
+    workflowFetchAbortController?.abort();
+    const fetchAbortController = new AbortController();
+    workflowFetchAbortController = fetchAbortController;
+
+    const { workflow, error } = await fetchWorkflowWithRetry(
+      { namespace: ns, workflowId: wfId, runId: rId },
+      { signal: fetchAbortController.signal },
+    );
+
+    if (fetchAbortController.signal.aborted) {
+      return;
+    }
 
     if (error) {
       workflowError = error;
@@ -297,24 +308,37 @@
     const wfId = workflowId;
     const rId = runId;
 
-    const { workflow, error } = await fetchWorkflow({
-      namespace: ns,
-      workflowId: wfId,
-      runId: rId,
-    });
+    workflowRefreshAbortController?.abort();
+    const refreshAbortController = new AbortController();
+    workflowRefreshAbortController = refreshAbortController;
+
+    const { workflow, error } = await fetchWorkflowWithRetry(
+      { namespace: ns, workflowId: wfId, runId: rId },
+      { signal: refreshAbortController.signal },
+    );
 
     if (seq !== _refetchSeq) return;
     if (ns !== namespace || wfId !== workflowId || rId !== runId) return;
 
     if (error) {
+      if ($workflowRun.workflow && isRetryableError(error)) {
+        console.error('Failed to refresh workflow', error);
+        refreshFailed = true;
+        return;
+      }
       workflowError = error;
       return;
     }
+    refreshFailed = false;
     $workflowRun.workflow = workflow ?? null;
   };
 
   const abortAll = () => {
     if (workflowRunController) workflowRunController.abort();
+    workflowFetchAbortController?.abort();
+    workflowFetchAbortController = null;
+    workflowRefreshAbortController?.abort();
+    workflowRefreshAbortController = null;
     livePollingController?.abort();
     livePollingController = null;
   };
@@ -346,6 +370,7 @@
     _lastPollToken = '';
     _pollPaused = false;
     _refetchSeq++;
+    refreshFailed = false;
     abortAll();
     resetLastDataEncoderSuccess();
     if (refreshInterval) clearInterval(refreshInterval);
@@ -421,6 +446,6 @@
 {:else if !$workflowRun.workflow}
   <SkeletonWorkflow />
 {:else}
-  <WorkflowHeader {headerSnippet} />
+  <WorkflowHeader {headerSnippet} {refreshFailed} />
   {@render children()}
 {/if}

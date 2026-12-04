@@ -171,6 +171,11 @@ export const Strings = {
   'workflow-404-title': 'This is not the Workflow you are looking for',
   'workflow-error-title':
     'We are having technical difficulties retrieving this Workflow',
+  'workflow-refresh-failed-title': "Couldn't refresh this Workflow",
+  'workflow-refresh-failed-retrying':
+    'Showing the last loaded data. Trying again automatically.',
+  'workflow-refresh-failed-reload':
+    'Showing the last loaded data. Reload the page to try again.',
   'workflow-error-no-workers-title': 'No workers polling',
   'workflow-error-no-workers-description':
     'There are no workers polling the {{taskQueue}} task queue.',
