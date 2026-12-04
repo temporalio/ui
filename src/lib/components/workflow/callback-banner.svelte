@@ -200,14 +200,19 @@
     title={translate('nexus.callback-summary-title')}
     data-testid="callback-banner"
   >
-    <dl class="flex flex-col gap-2 pt-2">
-      {#each stateCounts as { state, label, count } (state)}
-        <div class="flex items-center gap-2" data-testid="callback-state-count">
-          <dt>{label}</dt>
-          <dd>{@render value(String(count))}</dd>
-        </div>
-      {/each}
-    </dl>
+    {#if callbacks.length}
+      <dl class="flex flex-col gap-2 pt-2">
+        {#each stateCounts as { state, label, count } (state)}
+          <div
+            class="flex items-center gap-2"
+            data-testid="callback-state-count"
+          >
+            <dt>{label}</dt>
+            <dd>{@render value(String(count))}</dd>
+          </div>
+        {/each}
+      </dl>
+    {/if}
     {#if linksHref}
       <p class="flex items-center gap-2 pt-2">
         {translate('nexus.callback-summary-review-links')}

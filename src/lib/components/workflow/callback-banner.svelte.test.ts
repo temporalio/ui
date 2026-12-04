@@ -230,6 +230,22 @@ describe('CallbackBanner', () => {
     expect(target.textContent).toContain('Callback Links ready for review.');
   });
 
+  it('leaves out the state counts in the summary when there are only worker callback links', () => {
+    const target = mountBanner({
+      workerCallbackLinks: [workerCallbackLink, workerCallbackLink],
+      linksHref: '/links',
+      linkCount: 2,
+    });
+
+    expect(target.textContent).toContain('Callback Links ready for review.');
+    expect(
+      target.querySelectorAll('[data-testid="callback-state-count"]'),
+    ).toHaveLength(0);
+    expect(target.querySelector('a[href="/links"]')?.textContent?.trim()).toBe(
+      'View 2 Links',
+    );
+  });
+
   it('links the summary to the Links tab with the link count', () => {
     const target = mountBanner({
       callbacks: [makeCallback('Succeeded'), makeCallback('Failed')],
