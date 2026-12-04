@@ -12,6 +12,7 @@ import {
   prepareCatalogCommand,
   runCatalogWorkerDevelopment,
 } from './catalog-cli';
+import { catalogProcessTimeoutMs } from './test-timeouts';
 
 const execFileAsync = promisify(execFile);
 
@@ -64,78 +65,94 @@ describe('catalog CLI', () => {
     expect(createAuthoring).not.toHaveBeenCalled();
   });
 
-  it('prints canonical help through the executable entrypoint without mutating the repository', async () => {
-    const { stdout } = await execFileAsync(
-      'pnpm',
-      ['exec', 'esno', 'scripts/catalog/catalog-cli.ts', '--help'],
-      { cwd: process.cwd() },
-    );
+  it(
+    'prints canonical help through the executable entrypoint without mutating the repository',
+    async () => {
+      const { stdout } = await execFileAsync(
+        'pnpm',
+        ['exec', 'esno', 'scripts/catalog/catalog-cli.ts', '--help'],
+        { cwd: process.cwd() },
+      );
 
-    expect(stdout).toContain('catalog scaffold <example-id>');
-    expect(stdout).toContain('catalog promote <example-id> [--dry-run]');
-    expect(stdout).toContain('catalog demote <example-id> [--dry-run]');
-  });
+      expect(stdout).toContain('catalog scaffold <example-id>');
+      expect(stdout).toContain('catalog promote <example-id> [--dry-run]');
+      expect(stdout).toContain('catalog demote <example-id> [--dry-run]');
+    },
+    catalogProcessTimeoutMs(1),
+  );
 
-  it('returns a nonzero exit and performs no command for an unknown entrypoint command', async () => {
-    const error = await execFileAsync(
-      'pnpm',
-      ['exec', 'esno', 'scripts/catalog/catalog-cli.ts', 'unknown'],
-      { cwd: process.cwd() },
-    ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
+  it(
+    'returns a nonzero exit and performs no command for an unknown entrypoint command',
+    async () => {
+      const error = await execFileAsync(
+        'pnpm',
+        ['exec', 'esno', 'scripts/catalog/catalog-cli.ts', 'unknown'],
+        { cwd: process.cwd() },
+      ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
 
-    expect(error.code).toBe(1);
-    expect(error.stderr).toContain('Unknown catalog command "unknown"');
-    expect(
-      error.stderr.match(/Unknown catalog command "unknown"/g),
-    ).toHaveLength(1);
-    expect(error.stderr).toContain('Usage: catalog <command>');
-  });
+      expect(error.code).toBe(1);
+      expect(error.stderr).toContain('Unknown catalog command "unknown"');
+      expect(
+        error.stderr.match(/Unknown catalog command "unknown"/g),
+      ).toHaveLength(1);
+      expect(error.stderr).toContain('Usage: catalog <command>');
+    },
+    catalogProcessTimeoutMs(1),
+  );
 
-  it('prints an invalid-argument usage error only once through the executable entrypoint', async () => {
-    const error = await execFileAsync(
-      'pnpm',
-      [
-        'exec',
-        'esno',
-        'scripts/catalog/catalog-cli.ts',
-        'generate',
-        'unexpected',
-      ],
-      { cwd: process.cwd() },
-    ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
+  it(
+    'prints an invalid-argument usage error only once through the executable entrypoint',
+    async () => {
+      const error = await execFileAsync(
+        'pnpm',
+        [
+          'exec',
+          'esno',
+          'scripts/catalog/catalog-cli.ts',
+          'generate',
+          'unexpected',
+        ],
+        { cwd: process.cwd() },
+      ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
 
-    expect(error.code).toBe(1);
-    expect(error.stderr).toContain(
-      'Invalid arguments for catalog command "generate"',
-    );
-    expect(
-      error.stderr.match(/Invalid arguments for catalog command "generate"/g),
-    ).toHaveLength(1);
-    expect(error.stderr).toContain('Usage: catalog <command>');
-  });
+      expect(error.code).toBe(1);
+      expect(error.stderr).toContain(
+        'Invalid arguments for catalog command "generate"',
+      );
+      expect(
+        error.stderr.match(/Invalid arguments for catalog command "generate"/g),
+      ).toHaveLength(1);
+      expect(error.stderr).toContain('Usage: catalog <command>');
+    },
+    catalogProcessTimeoutMs(1),
+  );
 
-  it('prints invalid demotion usage only once through the executable entrypoint', async () => {
-    const error = await execFileAsync(
-      'pnpm',
-      [
-        'exec',
-        'esno',
-        'scripts/catalog/catalog-cli.ts',
-        'demote',
-        'example-id',
-        '--move',
-      ],
-      { cwd: process.cwd() },
-    ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
+  it(
+    'prints invalid demotion usage only once through the executable entrypoint',
+    async () => {
+      const error = await execFileAsync(
+        'pnpm',
+        [
+          'exec',
+          'esno',
+          'scripts/catalog/catalog-cli.ts',
+          'demote',
+          'example-id',
+          '--move',
+        ],
+        { cwd: process.cwd() },
+      ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
 
-    expect(error.code).toBe(1);
-    expect(error.stderr).toContain(
-      'Usage: catalog demote <example-id> [--dry-run]',
-    );
-    expect(
-      error.stderr.match(/Usage: catalog demote <example-id> \[--dry-run\]/g),
-    ).toHaveLength(1);
-  });
+      expect(error.code).toBe(1);
+      expect(error.stderr).toContain(
+        'Usage: catalog demote <example-id> [--dry-run]',
+      );
+      expect(
+        error.stderr.match(/Usage: catalog demote <example-id> \[--dry-run\]/g),
+      ).toHaveLength(1);
+    },
+    catalogProcessTimeoutMs(1),
+  );
 
   it('exposes the unified dispatcher through the catalog package script', async () => {
     const packageJson = JSON.parse(

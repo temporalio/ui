@@ -18,7 +18,10 @@
   import { getWorkflowMetadata } from '$lib/services/query-service';
   import { fetchWorkerCount } from '$lib/services/worker-service';
   import { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte.js';
-  import { fetchWorkflow } from '$lib/services/workflow-service';
+  import {
+    fetchWorkflow,
+    fetchWorkflowWithRetry,
+  } from '$lib/services/workflow-service';
   import { resetLastDataEncoderSuccess } from '$lib/stores/data-encoder-config';
   import { eventFilterSort } from '$lib/stores/event-view';
   import { pauseLiveUpdates } from '$lib/stores/events';
@@ -34,6 +37,7 @@
   import { copyToClipboard } from '$lib/utilities/copy-to-clipboard';
   import { decodePayloadAndParseDataToJSON } from '$lib/utilities/decode-payload';
   import { readSuccessorRunId } from '$lib/utilities/get-workflow-relationships';
+  import { isRetryableError } from '$lib/utilities/is-retryable-error';
   import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
   import { shouldRefetchWorkflowRun } from '$lib/utilities/should-refetch-workflow-run';
 
@@ -56,7 +60,9 @@
   );
 
   let workflowError: NetworkError | null = $state(null);
+  let refreshFailed = $state(false);
   let workflowRunController: AbortController | null = null;
+  let workflowRefreshAbortController: AbortController | null = null;
   let historyController = $state<WorkflowHistoryController | null>(null);
 
   let _refetchSeq = 0;
@@ -130,9 +136,9 @@
     const seq = ++_refetchSeq;
     const isCurrent = () =>
       isCurrentRoute(controller, ns, wfId, rId) && seq === _refetchSeq;
-    const { workflow, error } = await fetchWorkflow(
+    const { workflow, error } = await fetchWorkflowWithRetry(
       { namespace: ns, workflowId: wfId, runId: rId },
-      (input, init) => fetch(input, { ...init, signal: controller.signal }),
+      { signal: controller.signal },
     );
 
     if (!isCurrent()) return;
@@ -211,18 +217,31 @@
     const wfId = workflowId;
     const rId = runId;
 
-    const { workflow, error } = await fetchWorkflow(identity, (input, init) =>
-      fetch(input, { ...init, signal: controller.signal }),
-    );
+    workflowRefreshAbortController?.abort();
+    const refreshAbortController = new AbortController();
+    workflowRefreshAbortController = refreshAbortController;
+
+    const { workflow, error } = await fetchWorkflowWithRetry(identity, {
+      signal: AbortSignal.any([
+        controller.signal,
+        refreshAbortController.signal,
+      ]),
+    });
 
     if (seq !== _refetchSeq) return;
     if (!isCurrentRoute(controller, ns, wfId, rId)) return;
 
     if (error) {
+      if ($workflowRun.workflow && isRetryableError(error)) {
+        console.error('Failed to refresh workflow', error);
+        refreshFailed = true;
+        return;
+      }
       workflowError = error;
       return;
     }
     workflowError = null;
+    refreshFailed = false;
     $workflowRun.workflow = workflow ?? null;
   };
 
@@ -254,6 +273,8 @@
   const abortAll = () => {
     workflowRunController?.abort();
     workflowRunController = null;
+    workflowRefreshAbortController?.abort();
+    workflowRefreshAbortController = null;
     historyController?.dispose();
     historyController = null;
   };
@@ -279,6 +300,7 @@
     workflowError = null;
     _refetchSeq++;
     _currentRunFetchedFor = null;
+    refreshFailed = false;
     abortAll();
     resetLastDataEncoderSuccess();
   };
@@ -372,7 +394,11 @@
   <SkeletonWorkflow />
 {:else}
   <WorkflowHistoryProvider controller={historyController}>
-    <WorkflowHeader history={historyController.history} {headerSnippet} />
+    <WorkflowHeader
+      history={historyController.history}
+      {headerSnippet}
+      {refreshFailed}
+    />
     {#if historyController.error}
       {@const error = historyController.error}
       {@const errorDetail =

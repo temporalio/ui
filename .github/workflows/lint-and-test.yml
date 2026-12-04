@@ -43,7 +43,7 @@ jobs:
         uses: ./.github/actions/setup-node
 
       - name: Run Unit Tests
-        run: pnpm test
+        run: pnpm test --exclude 'scripts/catalog/**'
   consumer-agents:
     runs-on: ubuntu-latest
     steps:
@@ -58,3 +58,39 @@ jobs:
             echo "::error file=src/package/AGENTS.consumer.md::dist/AGENTS.md has no io component rows. Check src/lib/io/*/index.ts and the generator."
             exit 1
           fi
+  catalog-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Check for catalog changes
+        id: paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT_NAME" != 'pull_request' ]]; then
+            echo "Event is $EVENT_NAME. Running the scripts/catalog tests."
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! changed=$(git diff --name-only --no-renames HEAD^1 HEAD); then
+            echo 'The path check failed. Running the scripts/catalog tests.'
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pattern='^(scripts/catalog/|src/lib/catalog/|plugins/vite-plugin-catalog-local\.ts$|vitest\.config\.ts$|package\.json$|pnpm-lock\.yaml$|\.prettierrc$|\.prettierignore$|\.github/workflows/lint-and-test\.yml$)'
+          if matches=$(grep -E "$pattern" <<< "$changed"); then
+            echo 'Catalog paths changed:'
+            echo "$matches"
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'No catalog path changed. Skipping the scripts/catalog tests.'
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout and Setup Node
+        if: steps.paths.outputs.run == 'true'
+        uses: ./.github/actions/setup-node
+      - name: Run Catalog Script Tests
+        if: steps.paths.outputs.run == 'true'
+        run: pnpm test scripts/catalog

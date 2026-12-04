@@ -271,6 +271,11 @@ export const Strings = {
   'announce-latest-run': 'Now showing latest run {{shortId}}',
   'announce-older-runs_one': 'Loaded {{count, number}} older run',
   'announce-older-runs_other': 'Loaded {{count, number}} older runs',
+  'workflow-refresh-failed-title': "Couldn't refresh this Workflow",
+  'workflow-refresh-failed-retrying':
+    'Showing the last loaded data. Trying again automatically.',
+  'workflow-refresh-failed-reload':
+    'Showing the last loaded data. Reload the page to try again.',
   'workflow-error-no-workers-title': 'No workers polling',
   'workflow-error-no-workers-description':
     'There are no workers polling the {{taskQueue}} task queue.',

@@ -37,18 +37,18 @@
   </div>
 </header>
 <div class="text-center align-middle">
-  {#if 'statusCode' in error}
+  {#if 'statusCode' in error && error.statusCode}
     <h1 class="leading-0 text-[12rem] font-semibold">
       {error.statusCode}
     </h1>
     <p class="-mt-12 text-lg">{title}</p>
     <p class="text-2xl font-bold text-danger">
-      {error.statusText ?? ''}
+      {error.statusText || error.message || ''}
     </p>
   {:else}
     <h1 class="text-lg">{title}</h1>
     <p class="text-2xl font-bold text-danger">
-      {error.message}
+      {('statusText' in error && error.statusText) || error.message || ''}
     </p>
   {/if}
 </div>
