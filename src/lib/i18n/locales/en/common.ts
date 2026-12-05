@@ -174,6 +174,8 @@ export const Strings = {
   close: 'Close',
   deprecated: 'Deprecated',
   namespaces: 'Namespaces',
+  'namespaces-plural_one': 'Namespace',
+  'namespaces-plural_other': 'Namespaces',
   agents: 'Agents',
   cluster: 'Cluster',
   'codec-server': 'Codec Server',
