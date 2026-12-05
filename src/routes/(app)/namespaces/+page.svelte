@@ -81,7 +81,7 @@
         <td>
           {#if namespace.namespaceInfo?.description}
             <span
-              class="block max-w-xs truncate"
+              class="block max-w-md truncate"
               title={namespace.namespaceInfo.description}
             >
               {namespace.namespaceInfo.description}
