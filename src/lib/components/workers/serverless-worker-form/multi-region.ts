@@ -255,8 +255,10 @@ export const scalingGroupsToRemove = (
  * A saved config as the high availability form sees it. Each role takes the
  * group scoped to its region first. The unscoped group, the catch-all, goes
  * to the primary, or to the replica when the primary has its own group, as it
- * does after a failover swaps the roles. A config saved another way still
- * reads: a group scoped to some other region stands in for the primary.
+ * does after a failover swaps the roles. A catch-all with no group scoped to
+ * the replica serves the replica too, as it does on the server, so the replica
+ * reads it as well. A config saved another way still reads: a group scoped to
+ * some other region stands in for the primary.
  */
 export const splitHighAvailabilityGroups = (
   computeConfig: ComputeConfig | undefined,
@@ -286,7 +288,12 @@ export const splitHighAvailabilityGroups = (
     };
   }
   const others = groups.filter((group) => group !== replicaScoped);
-  return { primary: catchAll ?? others[0], replica: replicaScoped };
+  const primary = catchAll ?? others[0];
+  const servesReplica = !!replicaRegionId && !!catchAll;
+  return {
+    primary,
+    replica: replicaScoped ?? (servesReplica ? catchAll : undefined),
+  };
 };
 
 /** The name a region's group saves under, and whether it names its region. */
@@ -314,7 +321,8 @@ const primarySlot = (
 /**
  * Where each role saves. A saved group keeps its name and its scope, so an
  * edit updates it in place rather than adding a second group for the same
- * region. A new primary is the unscoped `default`, unless the replica already
+ * region. A replica read from the primary's catch-all saves to its own group,
+ * so the two roles never write the same group. A new primary is the unscoped `default`, unless the replica already
  * holds that name; it is then scoped to its own region under that region's id.
  * A new replica is scoped to its region under that region's id.
  */
@@ -327,8 +335,9 @@ export const scalingGroupSlots = (
 ): { primary: ScalingGroupSlot; replica?: ScalingGroupSlot } => {
   const primary = primarySlot(groups, primaryRegionId);
   if (!replicaRegionId) return { primary };
-  const replica = groups.replica
-    ? slotFor(groups.replica)
-    : { name: replicaRegionId, scoped: true };
+  const replica =
+    groups.replica && groups.replica !== groups.primary
+      ? slotFor(groups.replica)
+      : { name: replicaRegionId, scoped: true };
   return { primary, replica };
 };
