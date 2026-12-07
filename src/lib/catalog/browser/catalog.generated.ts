@@ -2,7 +2,7 @@ import type { BrowserCatalogArtifact } from './types';
 
 export const catalogArtifact: BrowserCatalogArtifact = {
   sourceHash:
-    '271beb97bb57e6c411713844151ebaaf2000f4c286782c1536d54cc859ad901f',
+    'a202a8eba51f371e37307172b2192f697c50549522837db312c4a1104138e7bb',
   workspaces: [{ id: 'shared-workflows', controls: ['crash'] }],
   descriptors: [
     {

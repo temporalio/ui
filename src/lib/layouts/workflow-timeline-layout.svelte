@@ -9,7 +9,6 @@
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';
   import InputAndResults from '$lib/components/workflow/input-and-results.svelte';
   import RunTimelineHeading from '$lib/components/workflow/run-timeline-heading.svelte';
-  import WorkflowCallbacks from '$lib/components/workflow/workflow-callbacks.svelte';
   import ToggleButton from '$lib/holocene/toggle-button/toggle-button.svelte';
   import ToggleButtons from '$lib/holocene/toggle-button/toggle-buttons.svelte';
   import { translate } from '$lib/i18n/translate';
@@ -116,12 +115,6 @@
     <WorkflowError
       error={workflowTaskFailedError}
       pendingTask={workflow?.pendingWorkflowTask}
-    />
-  {/if}
-  {#if workflow?.callbacks?.length}
-    <WorkflowCallbacks
-      callbacks={workflow.callbacks}
-      initialEvent={historyController.history.initialEvent}
     />
   {/if}
 </div>
