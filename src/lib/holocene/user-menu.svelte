@@ -9,7 +9,7 @@
   } from '$lib/holocene/menu';
   import { translate } from '$lib/i18n/translate';
   import { IconAstronaut, IconKeyboard, IconLogout } from '$lib/io/icon';
-  import { authUser } from '$lib/stores/auth-user';
+  import { authUser, authUserDisplayName } from '$lib/stores/auth-user';
   import ziggy from '$lib/vendor/ziggy-full-face.png';
 
   import MenuDivider from './menu/menu-divider.svelte';
@@ -65,7 +65,7 @@
       <MenuItem hoverable={false}>
         <div class="flex items-center justify-start gap-4">
           <IconAstronaut />
-          <p>{$authUser?.email}</p>
+          <p>{$authUserDisplayName}</p>
         </div>
       </MenuItem>
       <MenuItem onclick={logout}>

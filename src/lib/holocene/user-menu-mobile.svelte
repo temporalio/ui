@@ -3,7 +3,7 @@
   import NavigationButton from '$lib/holocene/navigation/navigation-button.svelte';
   import { translate } from '$lib/i18n/translate';
   import { IconAstronaut, IconKeyboard, IconLogout } from '$lib/io/icon';
-  import { authUser } from '$lib/stores/auth-user';
+  import { authUser, authUserDisplayName } from '$lib/stores/auth-user';
 
   interface Props {
     logout: () => void;
@@ -15,10 +15,10 @@
 {#if $authUser.accessToken}
   <div class="border-b border-primary"></div>
   <NavigationButton
-    tooltip={$authUser.email}
-    label={$authUser.email ?? ''}
+    tooltip={$authUserDisplayName}
+    label={$authUserDisplayName}
     Icon={IconAstronaut}
-    data-testid="email"
+    data-testid="user-display-name"
     disabled
   />
   <NavigationButton

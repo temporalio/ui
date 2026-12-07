@@ -8,6 +8,7 @@ import '$lib/test-utilities/jsdom-browser-apis';
 import { appPalette } from '$lib/components/app-palette/app-palette-state.svelte';
 import AppPalette from '$lib/components/app-palette/app-palette.svelte';
 import { registerToolSet } from '$lib/components/app-palette/registry.svelte';
+import { authUser, clearAuthUser } from '$lib/stores/auth-user';
 
 import UserMenuMobile from './user-menu-mobile.svelte';
 
@@ -17,6 +18,29 @@ describe('UserMenuMobile', () => {
   afterEach(() => {
     unregister.splice(0).forEach((remove) => remove());
     appPalette.open = false;
+    clearAuthUser();
+  });
+
+  it('shows the user email when present', () => {
+    authUser.set({
+      accessToken: 'token',
+      email: 'test@temporal.io',
+      name: 'Test User',
+    });
+    render(UserMenuMobile, { props: { logout: () => {} } });
+
+    expect(screen.getByTestId('user-display-name').textContent).toContain(
+      'test@temporal.io',
+    );
+  });
+
+  it('shows the user name when the email is missing', () => {
+    authUser.set({ accessToken: 'token', name: 'Test User' });
+    render(UserMenuMobile, { props: { logout: () => {} } });
+
+    expect(screen.getByTestId('user-display-name').textContent).toContain(
+      'Test User',
+    );
   });
 
   it('hides the command palette button when the palette has no tools', () => {
