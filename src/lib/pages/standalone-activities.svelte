@@ -244,6 +244,7 @@
 </MaximizableTableView>
 <ConfigurableTableHeadersDrawer
   {availableColumns}
+  {namespace}
   bind:open={customizationDrawerOpen}
   table={TABLE_TYPE.ACTIVITIES}
   title={translate('standalone-activities.activities-table')}

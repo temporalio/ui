@@ -350,6 +350,7 @@
 
 <ConfigurableTableHeadersDrawer
   {availableColumns}
+  {namespace}
   bind:open={customizationDrawerOpen}
   table={TABLE_TYPE.SCHEDULES}
   title={translate('common.schedules-table')}
