@@ -29,8 +29,11 @@ export type LivePollOptions = {
   backoffMs?: number;
   /** ms to wait after a retryable error before retrying. Default 5000. */
   errorBackoffMs?: number;
-  /** Return false to reject on a retryable error instead of retrying it. */
-  shouldRetryError?: () => boolean;
+  /**
+   * Return false to reject on a retryable error instead of retrying it.
+   * Receives the number of consecutive failed requests, including this one.
+   */
+  shouldRetryError?: (consecutiveErrorCount: number) => boolean;
 };
 
 const handlePollError: ErrorCallback = (error) => {
@@ -82,6 +85,7 @@ export async function runLivePoll({
   };
 
   let token: string = startToken;
+  let consecutiveErrorCount = 0;
   while (!signal.aborted) {
     let response: GetWorkflowExecutionHistoryResponse | undefined;
     try {
@@ -103,10 +107,17 @@ export async function runLivePoll({
       );
     } catch (error) {
       if (signal.aborted) break;
-      if (!isRetryableError(error) || !shouldRetryError()) throw error;
+      consecutiveErrorCount++;
+      if (
+        !isRetryableError(error) ||
+        !shouldRetryError(consecutiveErrorCount)
+      ) {
+        throw error;
+      }
       await wait(errorBackoffMs);
       continue;
     }
+    consecutiveErrorCount = 0;
     const events = response?.history?.events ?? [];
     let added = 0;
     for (const ev of events) {

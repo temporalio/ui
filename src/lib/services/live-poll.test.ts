@@ -633,6 +633,33 @@ describe('runLivePoll — request errors', () => {
     ).rejects.toBe(error);
     expect(requestFromAPI).toHaveBeenCalledTimes(1);
   });
+
+  it('passes shouldRetryError the consecutive error count, reset by a success', async () => {
+    const error = networkError(503);
+    const ctrl = new AbortController();
+    const shouldRetryError = vi.fn(() => true);
+    requestFromAPI
+      .mockRejectedValueOnce(error)
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(pollResponse([1]))
+      .mockRejectedValueOnce(error)
+      .mockImplementationOnce(() => {
+        ctrl.abort();
+        return Promise.resolve(pollResponse([]));
+      });
+
+    await runLivePoll({
+      route: '/api/events',
+      runId: 'run-1',
+      startToken: '',
+      signal: ctrl.signal,
+      onEvent: vi.fn(),
+      shouldRetryError,
+      ...FAST,
+    });
+
+    expect(shouldRetryError.mock.calls).toEqual([[1], [2], [1]]);
+  });
 });
 
 // ---------------------------------------------------------------------------

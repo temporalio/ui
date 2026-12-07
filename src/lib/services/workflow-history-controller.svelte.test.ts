@@ -598,16 +598,17 @@ describe('WorkflowHistoryController', () => {
       expect(polls).toHaveLength(1);
     });
 
-    it('rejects retryable poll errors only while catching up', async () => {
+    it('retries poll errors 3 times while catching up and indefinitely after', async () => {
       const { controller } = createController();
       const load = controller.load(workflow('run-1', true));
-      expect(poll(0).options.shouldRetryError?.()).toBe(false);
+      expect(poll(0).options.shouldRetryError?.(3)).toBe(true);
+      expect(poll(0).options.shouldRetryError?.(4)).toBe(false);
       tail(0).result.resolve(tailEvents([2, 3]));
       pollEvents(0, [1]);
       await load;
 
       expect(controller.fetchComplete).toBe(true);
-      expect(poll(0).options.shouldRetryError?.()).toBe(true);
+      expect(poll(0).options.shouldRetryError?.(100)).toBe(true);
     });
 
     it('surfaces poll errors during catch-up without restarting polling', async () => {

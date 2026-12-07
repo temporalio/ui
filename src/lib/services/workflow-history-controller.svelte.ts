@@ -24,6 +24,8 @@ import { runLivePoll } from './live-poll';
 
 import { EventBufferView } from './grouped-event-buffer.svelte';
 
+const CATCH_UP_POLL_RETRIES = 3;
+
 export const [getWorkflowHistoryController, setWorkflowHistoryController] =
   createContext<WorkflowHistoryController>();
 
@@ -479,7 +481,9 @@ export class WorkflowHistoryController {
       startToken: session.lastPollToken,
       maximumPageSize: this._maximumPageSize,
       signal: abortController.signal,
-      shouldRetryError: () => this.phase.kind !== 'loadingOpenRun',
+      shouldRetryError: (consecutiveErrorCount) =>
+        this.phase.kind !== 'loadingOpenRun' ||
+        consecutiveErrorCount <= CATCH_UP_POLL_RETRIES,
       onEvent: (event) => {
         if (abortController.signal.aborted) {
           return false;
