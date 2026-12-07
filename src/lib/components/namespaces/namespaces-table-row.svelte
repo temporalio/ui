@@ -80,7 +80,7 @@
           {@render empty()}
         {/if}
       {:else if label === 'Retention Period'}
-        {#if retention !== undefined}
+        {#if retention}
           {fromSecondsToDaysOrHours(retention)}
         {:else}
           {@render empty()}

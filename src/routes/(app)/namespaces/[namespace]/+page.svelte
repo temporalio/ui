@@ -12,6 +12,7 @@
     DetailListTextValue,
     DetailListValue,
   } from '$lib/components/detail-list';
+  import { retentionInSeconds } from '$lib/components/namespaces/namespace-columns';
   import PageTitle from '$lib/components/page-title.svelte';
   import Copyable from '$lib/holocene/copyable/index.svelte';
   import { translate } from '$lib/i18n/translate';
@@ -37,11 +38,10 @@
   const clusters = $derived(data.clusters);
   const name = $derived(namespace?.namespaceInfo?.name ?? '');
   const id = $derived(namespace?.namespaceInfo?.id ?? '');
-  const retention = $derived(
-    fromSecondsToDaysOrHours(
-      namespace?.config?.workflowExecutionRetentionTtl?.toString() ?? '',
-    ),
-  );
+  const retention = $derived.by(() => {
+    const seconds = namespace ? retentionInSeconds(namespace) : undefined;
+    return seconds ? fromSecondsToDaysOrHours(seconds) : '';
+  });
   const historyArchival = $derived(
     namespace?.config?.historyArchivalState?.toString() ?? '',
   );

@@ -114,6 +114,7 @@ export const fetchPaginatedNamespaces = async (
       token,
       request,
       onError,
+      notifyOnError: false,
     });
 
     const items = (response?.namespaces ?? [])
