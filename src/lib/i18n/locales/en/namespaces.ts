@@ -31,5 +31,12 @@ export const Strings = {
   'namespace-actions': 'Namespace actions',
   'view-details': 'View Details',
   'view-workflows': 'View Workflows',
+  attribute: 'Attribute',
+  'system-search-attributes': 'System Search Attributes',
+  'no-system-search-attributes': 'No System Search Attributes',
+  action: 'Action',
+  'write-actions': 'Write Actions',
+  'temporal-server-version': 'Temporal Server Version',
+  'temporal-ui-version': 'Temporal UI Version',
   'error-message-fetching': 'Error fetching Namespaces',
 } as const;
