@@ -260,6 +260,7 @@ class FakeServer {
         startedEvent: makeStartedEvent({
           predecessor: runIds[index - 1],
           firstExecutionRunId: firstRunId,
+          originalExecutionRunId: runId,
         }),
       });
     });
@@ -269,12 +270,16 @@ class FakeServer {
   /**
    * Resets `baseRunId` the way the server does: the base is terminated and
    * points at the new Run, and the new Run's Started event is a copy of the
-   * base's, so it continues from the base's predecessor.
+   * base's, so it continues from the base's predecessor and keeps the base's
+   * `originalExecutionRunId`.
    */
   reset(baseRunId: string, newRunId: string): void {
     const base = this.runs.get(baseRunId)!;
-    const { continuedExecutionRunId, firstExecutionRunId } =
-      base.startedEvent.workflowExecutionStartedEventAttributes!;
+    const {
+      continuedExecutionRunId,
+      firstExecutionRunId,
+      originalExecutionRunId,
+    } = base.startedEvent.workflowExecutionStartedEventAttributes!;
     this.runs.set(baseRunId, {
       ...base,
       workflow: {
@@ -292,7 +297,7 @@ class FakeServer {
       startedEvent: makeStartedEvent({
         predecessor: continuedExecutionRunId ?? '',
         firstExecutionRunId: firstExecutionRunId!,
-        originalExecutionRunId: baseRunId,
+        originalExecutionRunId: originalExecutionRunId || baseRunId,
       }),
     });
     this.currentRunId = newRunId;
@@ -1111,6 +1116,16 @@ describe('WorkflowExecutionChain', () => {
       const chain = track(await loadChain(server));
 
       expect(chainRunIds(chain)).toEqual(['run-1', 'run-2']);
+      expect(chain.boundary).toBe('chainStart');
+    });
+
+    it('skips an intermediate reset Run on load when a reset Run is reset again', async () => {
+      server.addChain(['run-1']);
+      server.reset('run-1', 'run-2');
+      server.reset('run-2', 'run-3');
+      const chain = track(await loadChain(server));
+
+      expect(chainRunIds(chain)).toEqual(['run-1', 'run-3']);
       expect(chain.boundary).toBe('chainStart');
     });
   });

@@ -67,7 +67,8 @@ export const readStartedEvent = (
  * The Run a reset started from, if this Run was started by a reset. A reset
  * copies the base Run's Started event, so `originalExecutionRunId` keeps
  * naming the base while `continuedExecutionRunId` names the base's own
- * predecessor.
+ * predecessor. When a reset Run is itself reset, the copy still names the
+ * first base, so the intermediate reset Run is skipped.
  */
 export const readResetBaseRunId = ({
   runId,
