@@ -2,7 +2,13 @@
   import { twMerge } from 'tailwind-merge';
 
   import { getCategoryStrokeColor } from '$lib/components/lines-and-dots/colors';
+  import type { I18nKey } from '$lib/i18n';
   import { translate } from '$lib/i18n/translate';
+  import {
+    type IconComponent,
+    IconExclamationCircle,
+    IconRetry,
+  } from '$lib/io/icon';
   import type { RunCounts } from '$lib/models/event-history/run-counts';
 
   import { nonZeroCountDisplays } from './run-count-displays';
@@ -18,9 +24,42 @@
   const isHeading = $derived(variant === 'heading');
   const succeeded = $derived(isHeading ? counts.succeeded : 0);
   const categoryDisplays = $derived(nonZeroCountDisplays(counts));
-  const hasOutcomes = $derived(
-    !!(succeeded || counts.failed || counts.retried),
+
+  type Outcome = {
+    key: string;
+    count: number;
+    label: I18nKey;
+    class: string;
+    Icon?: IconComponent;
+  };
+
+  const outcomes = $derived(
+    (
+      [
+        {
+          key: 'succeeded',
+          count: succeeded,
+          label: 'workflows.run-count-succeeded',
+          class: 'text-static-success',
+        },
+        {
+          key: 'failed',
+          count: counts.failed,
+          label: 'workflows.run-count-failed',
+          class: 'text-static-danger',
+          Icon: IconExclamationCircle,
+        },
+        {
+          key: 'retried',
+          count: counts.retried,
+          label: 'workflows.run-count-retried',
+          class: 'text-static-warning',
+          Icon: IconRetry,
+        },
+      ] satisfies Outcome[]
+    ).filter((outcome) => outcome.count > 0),
   );
+  const hasOutcomes = $derived(outcomes.length > 0);
 </script>
 
 <span
@@ -42,34 +81,21 @@
   {#if hasOutcomes}
     <span
       class={twMerge(
-        'flex shrink-0 items-center gap-2 font-medium',
-        !isHeading && 'ml-auto pl-2',
+        'flex shrink-0 items-center gap-2',
+        isHeading ? 'font-medium' : 'ml-auto pl-2',
       )}
     >
-      {#if succeeded}
-        <span class="text-static-success">
-          {translate('workflows.run-count-succeeded', {
-            count: succeeded,
-            suffix,
-          })}
-        </span>
-      {/if}
-      {#if counts.failed}
-        <span class="text-static-danger">
-          {translate('workflows.run-count-failed', {
-            count: counts.failed,
-            suffix,
-          })}
-        </span>
-      {/if}
-      {#if counts.retried}
-        <span class="text-static-warning">
-          {translate('workflows.run-count-retried', {
-            count: counts.retried,
-            suffix,
-          })}
-        </span>
-      {/if}
+      {#each outcomes as { key, count, label, class: outcomeClass, Icon } (key)}
+        {@const text = translate(label, { count, suffix })}
+        {#if !isHeading && Icon}
+          <span class="flex items-center gap-0.5" title={text}>
+            <span class={['flex text-sm', outcomeClass]}><Icon /></span
+            >{count}{suffix}
+          </span>
+        {:else}
+          <span class={outcomeClass}>{text}</span>
+        {/if}
+      {/each}
     </span>
   {/if}
 </span>
