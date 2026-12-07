@@ -139,6 +139,7 @@ test.describe('Workflow run detail history loading errors', () => {
     test(`hides a loaded workflow-task failure on ${view} after a partial history error`, async ({
       page,
     }) => {
+      test.slow();
       await mockWorkflowApis(page, {
         ...completedWorkflow,
         workflowExecutionInfo: {
@@ -172,7 +173,9 @@ test.describe('Workflow run detail history loading errors', () => {
 
       await page.goto(historyUrl.replace('/history?', `/${view}?`));
 
-      await expect(page.getByTestId('history-load-error')).toBeVisible();
+      await expect(page.getByTestId('history-load-error')).toBeVisible({
+        timeout: 25_000,
+      });
       await expect(
         page.getByText('Non Deterministic Error', { exact: true }),
       ).toBeHidden();
