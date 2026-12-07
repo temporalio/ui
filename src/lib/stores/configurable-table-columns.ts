@@ -545,10 +545,14 @@ const getDefaultColumns = (table: ConfigurableTableType) => {
 
 const reducer = (action: Action, state: State): State => {
   const defaultColumns = getDefaultColumns(action.payload.table);
+  const columnsFor = (namespace: string) => {
+    const saved = state?.[namespace];
+    return saved?.length ? saved : defaultColumns;
+  };
   switch (action.type) {
     case 'CONFIGURABLE_COLUMN.ADD': {
       const { label, namespace } = action.payload;
-      const columns = state?.[namespace] ?? defaultColumns;
+      const columns = columnsFor(namespace);
 
       return {
         ...state,
@@ -557,7 +561,7 @@ const reducer = (action: Action, state: State): State => {
     }
     case 'CONFIGURABLE_COLUMN.REMOVE': {
       const { label: labelToRemove, namespace } = action.payload;
-      const columns = state?.[namespace] ?? defaultColumns;
+      const columns = columnsFor(namespace);
 
       return {
         ...state,
@@ -566,7 +570,7 @@ const reducer = (action: Action, state: State): State => {
     }
     case 'CONFIGURABLE_COLUMN.MOVE': {
       const { from, to, namespace } = action.payload;
-      const columns = state?.[namespace] ?? defaultColumns;
+      const columns = columnsFor(namespace);
       const tempColumns = [...columns];
 
       tempColumns.splice(to, 0, tempColumns.splice(from, 1)[0]);
@@ -578,7 +582,7 @@ const reducer = (action: Action, state: State): State => {
     }
     case 'CONFIGURABLE_COLUMN.RESIZE': {
       const { label: labelToResize, width, namespace } = action.payload;
-      const columns = state?.[namespace] ?? defaultColumns;
+      const columns = columnsFor(namespace);
 
       return {
         ...state,

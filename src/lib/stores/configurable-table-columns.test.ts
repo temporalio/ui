@@ -9,6 +9,7 @@ import {
   availableNamespaceColumns,
   DEFAULT_DEPLOYMENTS_COLUMNS,
   DEFAULT_NAMESPACES_COLUMNS,
+  DEFAULT_WORKFLOWS_COLUMNS,
   migrateColumnLabels,
   moveColumn,
   NAMESPACES_TABLE_KEY,
@@ -24,10 +25,18 @@ import {
 describe('Workflow Table Columns store', () => {
   describe('addColumn', () => {
     test('moves a column from the availableColumns array to the columns array', () => {
-      persistedWorkflowTableColumns.set({ default: [] });
+      persistedWorkflowTableColumns.set({ default: [{ label: 'Status' }] });
       addColumn('Workflow ID', 'default', TABLE_TYPE.WORKFLOWS);
       expect(get(persistedWorkflowTableColumns)).toEqual({
-        default: [{ label: 'Workflow ID' }],
+        default: [{ label: 'Status' }, { label: 'Workflow ID' }],
+      });
+    });
+
+    test('adds to the default columns when the saved list is empty', () => {
+      persistedWorkflowTableColumns.set({ default: [] });
+      addColumn('Task Queue', 'default', TABLE_TYPE.WORKFLOWS);
+      expect(get(persistedWorkflowTableColumns)).toEqual({
+        default: [...DEFAULT_WORKFLOWS_COLUMNS, { label: 'Task Queue' }],
       });
     });
   });
@@ -130,10 +139,12 @@ describe('Deployment Table Columns store', () => {
 
   describe('addColumn', () => {
     test('adds the Latest Version column and persists it', () => {
-      persistedDeploymentsTableColumns.set({ default: [] });
+      persistedDeploymentsTableColumns.set({
+        default: [{ label: 'Deployment' }],
+      });
       addColumn('Latest Version', 'default', TABLE_TYPE.DEPLOYMENTS);
       expect(get(persistedDeploymentsTableColumns)).toEqual({
-        default: [{ label: 'Latest Version' }],
+        default: [{ label: 'Deployment' }, { label: 'Latest Version' }],
       });
     });
   });
@@ -254,6 +265,25 @@ describe('Namespaces Table Columns store', () => {
       [NAMESPACES_TABLE_KEY]: [...DEFAULT_NAMESPACES_COLUMNS, { label: 'ID' }],
     });
     expect(get(namespacesTableColumns)).toContainEqual({ label: 'ID' });
+  });
+
+  test('works on the default columns after every column is removed', () => {
+    persistedNamespacesTableColumns.set({ [NAMESPACES_TABLE_KEY]: [] });
+    expect(get(namespacesTableColumns)).toEqual(DEFAULT_NAMESPACES_COLUMNS);
+
+    moveColumn(0, 1, NAMESPACES_TABLE_KEY, TABLE_TYPE.NAMESPACES);
+    expect(get(namespacesTableColumns)).toEqual([
+      DEFAULT_NAMESPACES_COLUMNS[1],
+      DEFAULT_NAMESPACES_COLUMNS[0],
+      ...DEFAULT_NAMESPACES_COLUMNS.slice(2),
+    ]);
+
+    persistedNamespacesTableColumns.set({ [NAMESPACES_TABLE_KEY]: [] });
+    removeColumn('Name', NAMESPACES_TABLE_KEY, TABLE_TYPE.NAMESPACES);
+    expect(get(namespacesTableColumns)).not.toContainEqual({ label: 'Name' });
+    expect(get(namespacesTableColumns)).toHaveLength(
+      DEFAULT_NAMESPACES_COLUMNS.length - 1,
+    );
   });
 
   test('lists only the columns that are not in use as available', () => {
