@@ -9,8 +9,8 @@
     availableCustomSearchAttributeColumns,
     configurableTableColumns,
     type ConfigurableTableHeader,
-    type ConfigurableTableType,
     moveColumn,
+    type NamespaceScopedTableType,
     removeColumn,
     TABLE_TYPE,
   } from '$lib/stores/configurable-table-columns';
@@ -19,7 +19,7 @@
     availableColumns: Readable<ConfigurableTableHeader[]>;
     namespace: string;
     open: boolean;
-    table?: ConfigurableTableType;
+    table?: NamespaceScopedTableType;
     type?: string;
     title: string;
   }
@@ -47,7 +47,7 @@
     })),
     available: $availableColumns.map(({ label }) => ({ id: label, label })),
     customAvailable:
-      table === TABLE_TYPE.DEPLOYMENTS || table === TABLE_TYPE.NAMESPACES
+      table === TABLE_TYPE.DEPLOYMENTS
         ? undefined
         : {
             heading: translate('events.custom-search-attributes'),

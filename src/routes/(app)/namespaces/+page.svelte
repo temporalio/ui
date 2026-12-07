@@ -6,9 +6,9 @@
     getNamespaceSortColumn,
     namespaceColumnLabel,
   } from '$lib/components/namespaces/namespace-columns';
+  import NamespacesTableHeadersDrawer from '$lib/components/namespaces/namespaces-table-headers-drawer.svelte';
   import NamespacesTableRow from '$lib/components/namespaces/namespaces-table-row.svelte';
   import PageTitle from '$lib/components/page-title.svelte';
-  import ConfigurableTableHeadersDrawer from '$lib/components/table/configurable-table-headers-drawer.svelte';
   import ResetColumnWidthsButton from '$lib/components/table/reset-column-widths-button.svelte';
   import Alert from '$lib/holocene/alert.svelte';
   import Button from '$lib/holocene/button.svelte';
@@ -23,10 +23,8 @@
   import { createTableSort } from '$lib/runes/table-sort-state.svelte';
   import { fetchPaginatedNamespaces } from '$lib/services/namespaces-service';
   import {
-    availableNamespaceColumns,
-    configurableTableColumns,
-    DEFAULT_NAMESPACES_COLUMNS,
     NAMESPACES_TABLE_KEY,
+    namespacesTableColumns,
     resizeColumn,
     TABLE_TYPE,
   } from '$lib/stores/configurable-table-columns';
@@ -44,10 +42,7 @@
 
   const tableSort = createTableSort(() => NAMESPACES_TABLE_KEY);
 
-  const columns = $derived(
-    $configurableTableColumns?.[NAMESPACES_TABLE_KEY]?.namespaces ??
-      DEFAULT_NAMESPACES_COLUMNS,
-  );
+  const columns = $derived($namespacesTableColumns);
 
   const sortColumns = $derived(
     Object.fromEntries(
@@ -179,10 +174,4 @@
   </PaginatedTable>
 </MaximizableTableView>
 
-<ConfigurableTableHeadersDrawer
-  availableColumns={availableNamespaceColumns}
-  namespace={NAMESPACES_TABLE_KEY}
-  bind:open={customizationDrawerOpen}
-  table={TABLE_TYPE.NAMESPACES}
-  title={translate('namespaces.namespaces-table')}
-/>
+<NamespacesTableHeadersDrawer bind:open={customizationDrawerOpen} />

@@ -52,11 +52,15 @@ export const NAMESPACES_TABLE_KEY = 'all-namespaces';
 
 type Keys = keyof typeof TABLE_TYPE;
 export type ConfigurableTableType = (typeof TABLE_TYPE)[Keys];
+export type NamespaceScopedTableType = Exclude<
+  ConfigurableTableType,
+  typeof TABLE_TYPE.NAMESPACES
+>;
 
 type TableColumns = {
   [namespace: string]:
     | {
-        [key in ConfigurableTableType]: ConfigurableTableHeader[];
+        [key in NamespaceScopedTableType]: ConfigurableTableHeader[];
       }
     | undefined;
 };
@@ -329,7 +333,6 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
     persistedActivitiesTableColumns,
     persistedDeploymentsTableColumns,
     persistedNexusOperationsTableColumns,
-    persistedNamespacesTableColumns,
   ],
   ([
     $namespaces,
@@ -339,7 +342,6 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
     $persistedActivitiesTableColumns,
     $persistedDeploymentsTableColumns,
     $persistedNexusOperationsTableColumns,
-    $persistedNamespacesTableColumns,
   ]) => {
     const state: TableColumns = {};
     const useOrAddDefaultTableColumnsToNamespace = (
@@ -381,11 +383,6 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
         namespace,
         DEFAULT_NEXUS_OPERATIONS_COLUMNS,
       ),
-      namespaces: useOrAddDefaultTableColumnsToNamespace(
-        $persistedNamespacesTableColumns,
-        namespace,
-        DEFAULT_NAMESPACES_COLUMNS,
-      ),
     });
 
     const namespaceColumns =
@@ -399,7 +396,7 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
         },
         state,
       ) ?? {};
-    const currentNamespace = $page.params.namespace ?? NAMESPACES_TABLE_KEY;
+    const { namespace: currentNamespace } = $page.params;
 
     return namespaceColumns[currentNamespace]
       ? namespaceColumns
@@ -485,14 +482,23 @@ export const availableNexusOperationColumns: (
     ),
   );
 
+export const namespacesTableColumns: Readable<ConfigurableTableHeader[]> =
+  derived(
+    persistedNamespacesTableColumns,
+    ($persistedNamespacesTableColumns) => {
+      const columns = $persistedNamespacesTableColumns?.[NAMESPACES_TABLE_KEY];
+      return columns?.length ? columns : DEFAULT_NAMESPACES_COLUMNS;
+    },
+  );
+
 export const availableNamespaceColumns: Readable<ConfigurableTableHeader[]> =
-  derived(configurableTableColumns, ($configurableTableColumns) =>
+  derived(namespacesTableColumns, ($namespacesTableColumns) =>
     [
       ...DEFAULT_NAMESPACES_COLUMNS,
       ...DEFAULT_AVAILABLE_NAMESPACES_COLUMNS,
     ].filter(
       (header) =>
-        !$configurableTableColumns[NAMESPACES_TABLE_KEY]?.namespaces?.some(
+        !$namespacesTableColumns.some(
           (column) => column.label === header.label,
         ),
     ),
@@ -500,10 +506,10 @@ export const availableNamespaceColumns: Readable<ConfigurableTableHeader[]> =
 
 export const availableCustomSearchAttributeColumns: (
   namespace: string,
-  table?: ConfigurableTableType,
+  table?: NamespaceScopedTableType,
 ) => Readable<ConfigurableTableHeader[]> = (
   namespace: string,
-  table: ConfigurableTableType = TABLE_TYPE.WORKFLOWS,
+  table: NamespaceScopedTableType = TABLE_TYPE.WORKFLOWS,
 ) =>
   derived(
     [customSearchAttributes, configurableTableColumns],

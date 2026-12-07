@@ -6,10 +6,15 @@ import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
 
 import {
   addColumn,
+  availableNamespaceColumns,
   DEFAULT_DEPLOYMENTS_COLUMNS,
+  DEFAULT_NAMESPACES_COLUMNS,
   migrateColumnLabels,
   moveColumn,
+  NAMESPACES_TABLE_KEY,
+  namespacesTableColumns,
   persistedDeploymentsTableColumns,
+  persistedNamespacesTableColumns,
   persistedWorkflowTableColumns,
   removeColumn,
   resizeColumn,
@@ -233,5 +238,31 @@ describe('migrateColumnLabels', () => {
     const state = { default: undefined };
 
     expect(migrate(state)).toEqual({ default: undefined });
+  });
+});
+
+describe('Namespaces Table Columns store', () => {
+  test('uses the default columns when nothing is saved', () => {
+    persistedNamespacesTableColumns.set({});
+    expect(get(namespacesTableColumns)).toEqual(DEFAULT_NAMESPACES_COLUMNS);
+  });
+
+  test('saves changes under the namespaces table key only', () => {
+    persistedNamespacesTableColumns.set({});
+    addColumn('ID', NAMESPACES_TABLE_KEY, TABLE_TYPE.NAMESPACES);
+    expect(get(persistedNamespacesTableColumns)).toEqual({
+      [NAMESPACES_TABLE_KEY]: [...DEFAULT_NAMESPACES_COLUMNS, { label: 'ID' }],
+    });
+    expect(get(namespacesTableColumns)).toContainEqual({ label: 'ID' });
+  });
+
+  test('lists only the columns that are not in use as available', () => {
+    persistedNamespacesTableColumns.set({
+      [NAMESPACES_TABLE_KEY]: [{ label: 'Name' }, { label: 'ID' }],
+    });
+    const available = get(availableNamespaceColumns).map(({ label }) => label);
+    expect(available).not.toContain('Name');
+    expect(available).not.toContain('ID');
+    expect(available).toContain('Owner');
   });
 });
