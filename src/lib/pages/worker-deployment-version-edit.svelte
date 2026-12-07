@@ -5,6 +5,7 @@
   import {
     type ComputeProviderTemplateMap,
     type ComputeProviderValue,
+    hasOwnSection,
   } from '$lib/components/workers/serverless-worker-form/compute-providers';
   import EditVersionForm from '$lib/components/workers/serverless-worker-form/edit-version-form.svelte';
   import {
@@ -81,10 +82,15 @@
   <SkeletonTable rows={6} />
 {:then versionResponse}
   {@const info = versionResponse.workerDeploymentVersionInfo}
-  <!-- Each role takes the group scoped to its region, then the unscoped one. -->
+  <!-- Each role takes the group scoped to its region, then the unscoped one.
+       A regional provider's catch-all serves the replica too. Modal has its own
+       section and one group that no region owns, so it keeps one catch-all. -->
   {@const groups = splitHighAvailabilityGroups(info.computeConfig, {
     primaryRegionId,
     replicaRegionId,
+    catchAllServesReplica: !hasOwnSection(
+      savedComputeProvider(info.computeConfig),
+    ),
   })}
   {@const slots = primaryRegionId
     ? scalingGroupSlots(groups, { primaryRegionId, replicaRegionId })

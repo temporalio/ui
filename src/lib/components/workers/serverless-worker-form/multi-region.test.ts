@@ -274,13 +274,22 @@ describe('splitHighAvailabilityGroups', () => {
     expect(replica?.name).toBe('secondary');
   });
 
-  it('reads a lone catch-all as serving the replica too', () => {
+  it('reads a lone catch-all as serving the replica too, for a regional provider', () => {
+    const { primary, replica } = splitHighAvailabilityGroups(
+      config({ default: {} }),
+      { ...regions, catchAllServesReplica: true },
+    );
+    expect(primary?.name).toBe('default');
+    expect(replica?.name).toBe('default');
+  });
+
+  it('keeps a lone catch-all on the primary only, for a provider with its own section', () => {
     const { primary, replica } = splitHighAvailabilityGroups(
       config({ default: {} }),
       regions,
     );
     expect(primary?.name).toBe('default');
-    expect(replica?.name).toBe('default');
+    expect(replica).toBeUndefined();
   });
 
   it('has no replica when only a group scoped elsewhere is saved', () => {

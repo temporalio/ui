@@ -255,17 +255,24 @@ export const scalingGroupsToRemove = (
  * A saved config as the high availability form sees it. Each role takes the
  * group scoped to its region first. The unscoped group, the catch-all, goes
  * to the primary, or to the replica when the primary has its own group, as it
- * does after a failover swaps the roles. A catch-all with no group scoped to
- * the replica serves the replica too, as it does on the server, so the replica
- * reads it as well. A config saved another way still reads: a group scoped to
- * some other region stands in for the primary.
+ * does after a failover swaps the roles. With `catchAllServesReplica`, a
+ * catch-all with no group scoped to the replica serves the replica too, as it
+ * does on the server. Pass it only for a regional provider: one with its own
+ * section, such as Modal, edits a single group that no region owns. A config
+ * saved another way still reads: a group scoped to some other region stands in
+ * for the primary.
  */
 export const splitHighAvailabilityGroups = (
   computeConfig: ComputeConfig | undefined,
   {
     primaryRegionId,
     replicaRegionId,
-  }: { primaryRegionId?: string; replicaRegionId?: string },
+    catchAllServesReplica = false,
+  }: {
+    primaryRegionId?: string;
+    replicaRegionId?: string;
+    catchAllServesReplica?: boolean;
+  },
 ): { primary?: ScalingGroupEntry; replica?: ScalingGroupEntry } => {
   const groups = getScalingGroups(computeConfig);
   const scopedTo = (regionId: string | undefined) =>
@@ -289,7 +296,8 @@ export const splitHighAvailabilityGroups = (
   }
   const others = groups.filter((group) => group !== replicaScoped);
   const primary = catchAll ?? others[0];
-  const servesReplica = !!replicaRegionId && !!catchAll;
+  const servesReplica =
+    catchAllServesReplica && !!replicaRegionId && !!catchAll;
   return {
     primary,
     replica: replicaScoped ?? (servesReplica ? catchAll : undefined),
