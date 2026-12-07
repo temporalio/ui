@@ -46,9 +46,9 @@
         class="aspect-square h-full w-[24px] bg-blue-5 p-0.5 text-primary dark:bg-blue-12"
         class:hidden={showProfilePic}
       >
-        {#if $authUser?.name}
-          <div class="text-center text-sm">
-            {$authUser?.name.trim().charAt(0)}
+        {#if $authUserDisplayName}
+          <div class="text-center text-sm uppercase">
+            {$authUserDisplayName.charAt(0)}
           </div>
         {/if}
       </div>
