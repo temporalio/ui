@@ -30,6 +30,7 @@
     statusFilterAvailable?: boolean;
     eventTypes: EventTypeCategory[];
     statusFilter: boolean;
+    menuPosition?: 'left' | 'right';
     onChange: (change: EventTypeFilterChange) => void;
   }
 
@@ -38,6 +39,7 @@
     statusFilterAvailable = true,
     eventTypes,
     statusFilter,
+    menuPosition = 'right',
     onChange,
   }: Props = $props();
 
@@ -125,7 +127,7 @@
     id="event-type-filter"
     keepOpen
     usePortal
-    position="right"
+    position={menuPosition}
     class="w-[220px] min-w-0 md:w-[360px]"
   >
     <MenuItem data-testid={translate('common.all')} onclick={onAllClick}>

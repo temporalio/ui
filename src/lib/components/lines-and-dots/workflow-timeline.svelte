@@ -225,6 +225,7 @@
           compact={false}
           {eventTypes}
           statusFilter={failedOrPendingOnly}
+          menuPosition="left"
           onChange={onEventTypeFilterChange}
         />
       </ToggleButtons>
