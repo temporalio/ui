@@ -61,36 +61,62 @@
   const archivalColorScheme = (value: string): BadgeColorScheme =>
     value === 'Enabled' ? 'success' : 'neutral';
 
-  const clientActions = $derived([
-    {
-      label: translate('namespaces.write-actions'),
-      disabled: $settings.disableWriteActions,
-    },
-    {
-      label: translate('workflows.terminate-modal-title'),
-      disabled: $settings.workflowTerminateDisabled,
-    },
-    {
-      label: translate('workflows.cancel-modal-title'),
-      disabled: $settings.workflowCancelDisabled,
-    },
-    {
-      label: translate('namespaces.signal-workflow'),
-      disabled: $settings.workflowSignalDisabled,
-    },
-    {
-      label: translate('workflows.reset-modal-title'),
-      disabled: $settings.workflowResetDisabled,
-    },
-    ...(pauseEnabled
-      ? [
-          {
-            label: translate('workflows.pause-workflow'),
-            disabled: $settings.workflowPauseDisabled,
-          },
-        ]
-      : []),
-  ]);
+  const clientActions = $derived.by(() => {
+    const writeActionsDisabled = !!$settings.disableWriteActions;
+    const actions = [
+      {
+        label: translate('namespaces.start-workflow'),
+        disabled: $settings.startWorkflowDisabled,
+      },
+      {
+        label: translate('namespaces.signal-workflow'),
+        disabled: $settings.workflowSignalDisabled,
+      },
+      {
+        label: translate('namespaces.update-workflow'),
+        disabled: $settings.workflowUpdateDisabled,
+      },
+      {
+        label: translate('workflows.cancel-modal-title'),
+        disabled: $settings.workflowCancelDisabled,
+      },
+      {
+        label: translate('workflows.terminate-modal-title'),
+        disabled: $settings.workflowTerminateDisabled,
+      },
+      {
+        label: translate('workflows.reset-modal-title'),
+        disabled: $settings.workflowResetDisabled,
+      },
+      ...(pauseEnabled
+        ? [
+            {
+              label: translate('workflows.pause-workflow'),
+              disabled: $settings.workflowPauseDisabled,
+            },
+          ]
+        : []),
+      {
+        label: translate('namespaces.batch-actions'),
+        disabled: $settings.batchActionsDisabled,
+      },
+      {
+        label: translate('namespaces.activity-commands'),
+        disabled: $settings.activityCommandsDisabled,
+      },
+    ];
+
+    return [
+      {
+        label: translate('namespaces.write-actions'),
+        disabled: writeActionsDisabled,
+      },
+      ...actions.map(({ label, disabled }) => ({
+        label,
+        disabled: writeActionsDisabled || !!disabled,
+      })),
+    ];
+  });
 
   const enabledClientActions = $derived(
     clientActions.filter(({ disabled }) => !disabled).length,
@@ -241,20 +267,7 @@
 <div
   class="grid grid-cols-[minmax(0,36rem)] items-start gap-4 lg:grid-cols-[repeat(2,minmax(0,36rem))]"
 >
-  <Card headingLevel={2} data-testid="namespace-system-search-attributes">
-    {#snippet title()}
-      {translate('namespaces.system-search-attributes')}
-      <BadgeCount value={systemAttributes.length} size="sm" />
-    {/snippet}
-    {#snippet description()}
-      {@render searchAttributesTable(
-        systemAttributes,
-        translate('namespaces.system-search-attributes'),
-        translate('namespaces.no-system-search-attributes'),
-      )}
-    {/snippet}
-  </Card>
-  <div class="order-first flex min-w-0 flex-col gap-4 lg:order-none">
+  <div class="flex min-w-0 flex-col gap-4">
     <Card headingLevel={2} data-testid="namespace-client-actions">
       {#snippet title()}
         {translate('namespaces.client-actions')}
@@ -313,4 +326,17 @@
       {/snippet}
     </Card>
   </div>
+  <Card headingLevel={2} data-testid="namespace-system-search-attributes">
+    {#snippet title()}
+      {translate('namespaces.system-search-attributes')}
+      <BadgeCount value={systemAttributes.length} size="sm" />
+    {/snippet}
+    {#snippet description()}
+      {@render searchAttributesTable(
+        systemAttributes,
+        translate('namespaces.system-search-attributes'),
+        translate('namespaces.no-system-search-attributes'),
+      )}
+    {/snippet}
+  </Card>
 </div>
