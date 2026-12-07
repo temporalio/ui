@@ -26,4 +26,10 @@ export const Strings = {
     'No Namespaces. Contact your admin to create one.',
   'back-to-namespaces': 'Back to Namespaces',
   'go-to-namespace': 'Go to Namespace',
+  'active-cluster': 'Active Cluster',
+  'namespaces-table': 'Namespaces Table',
+  'namespace-actions': 'Namespace actions',
+  'view-details': 'View Details',
+  'view-workflows': 'View Workflows',
+  'error-message-fetching': 'Error fetching Namespaces',
 } as const;

@@ -45,7 +45,10 @@ export const TABLE_TYPE = {
   ACTIVITIES: 'activities',
   DEPLOYMENTS: 'deployments',
   NEXUS_OPERATIONS: 'nexus-operations',
+  NAMESPACES: 'namespaces',
 } as const;
+
+export const NAMESPACES_TABLE_KEY = 'all-namespaces';
 
 type Keys = keyof typeof TABLE_TYPE;
 export type ConfigurableTableType = (typeof TABLE_TYPE)[Keys];
@@ -219,6 +222,39 @@ const DEFAULT_AVAILABLE_NEXUS_OPERATIONS_COLUMNS: ConfigurableTableHeader[] = [
   { label: 'State Transitions' },
 ];
 
+export const NamespaceHeaderLabels = [
+  'Name',
+  'Description',
+  'Owner',
+  'Retention Period',
+  'Global',
+  'Clusters',
+  'Active Cluster',
+  'History Archival',
+  'Visibility Archival',
+  'Failover Version',
+  'ID',
+] as const;
+
+export type NamespaceHeaderLabel = (typeof NamespaceHeaderLabels)[number];
+
+export const DEFAULT_NAMESPACES_COLUMNS: ConfigurableTableHeader[] = [
+  { label: 'Name' },
+  { label: 'Description' },
+  { label: 'Owner' },
+  { label: 'Retention Period' },
+];
+
+const DEFAULT_AVAILABLE_NAMESPACES_COLUMNS: ConfigurableTableHeader[] = [
+  { label: 'Clusters' },
+  { label: 'Global' },
+  { label: 'Active Cluster' },
+  { label: 'History Archival' },
+  { label: 'Visibility Archival' },
+  { label: 'Failover Version' },
+  { label: 'ID' },
+];
+
 export const persistedWorkflowTableColumns = persistStore<State>(
   'namespace-workflow-table-columns',
   {},
@@ -279,6 +315,11 @@ export const persistedNexusOperationsTableColumns = persistStore<State>(
   {},
 );
 
+export const persistedNamespacesTableColumns = persistStore<State>(
+  'namespaces-table-columns',
+  {},
+);
+
 export const configurableTableColumns: Readable<TableColumns> = derived(
   [
     namespaces,
@@ -288,6 +329,7 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
     persistedActivitiesTableColumns,
     persistedDeploymentsTableColumns,
     persistedNexusOperationsTableColumns,
+    persistedNamespacesTableColumns,
   ],
   ([
     $namespaces,
@@ -297,6 +339,7 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
     $persistedActivitiesTableColumns,
     $persistedDeploymentsTableColumns,
     $persistedNexusOperationsTableColumns,
+    $persistedNamespacesTableColumns,
   ]) => {
     const state: TableColumns = {};
     const useOrAddDefaultTableColumnsToNamespace = (
@@ -338,6 +381,11 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
         namespace,
         DEFAULT_NEXUS_OPERATIONS_COLUMNS,
       ),
+      namespaces: useOrAddDefaultTableColumnsToNamespace(
+        $persistedNamespacesTableColumns,
+        namespace,
+        DEFAULT_NAMESPACES_COLUMNS,
+      ),
     });
 
     const namespaceColumns =
@@ -351,7 +399,7 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
         },
         state,
       ) ?? {};
-    const { namespace: currentNamespace } = $page.params;
+    const currentNamespace = $page.params.namespace ?? NAMESPACES_TABLE_KEY;
 
     return namespaceColumns[currentNamespace]
       ? namespaceColumns
@@ -437,6 +485,19 @@ export const availableNexusOperationColumns: (
     ),
   );
 
+export const availableNamespaceColumns: Readable<ConfigurableTableHeader[]> =
+  derived(configurableTableColumns, ($configurableTableColumns) =>
+    [
+      ...DEFAULT_NAMESPACES_COLUMNS,
+      ...DEFAULT_AVAILABLE_NAMESPACES_COLUMNS,
+    ].filter(
+      (header) =>
+        !$configurableTableColumns[NAMESPACES_TABLE_KEY]?.namespaces?.some(
+          (column) => column.label === header.label,
+        ),
+    ),
+  );
+
 export const availableCustomSearchAttributeColumns: (
   namespace: string,
   table?: ConfigurableTableType,
@@ -471,6 +532,8 @@ const getDefaultColumns = (table: ConfigurableTableType) => {
       return DEFAULT_DEPLOYMENTS_COLUMNS;
     case TABLE_TYPE.NEXUS_OPERATIONS:
       return DEFAULT_NEXUS_OPERATIONS_COLUMNS;
+    case TABLE_TYPE.NAMESPACES:
+      return DEFAULT_NAMESPACES_COLUMNS;
   }
 };
 
@@ -540,6 +603,8 @@ const getPersistedColumns = (table: ConfigurableTableType): Writable<State> => {
       return persistedDeploymentsTableColumns;
     case TABLE_TYPE.NEXUS_OPERATIONS:
       return persistedNexusOperationsTableColumns;
+    case TABLE_TYPE.NAMESPACES:
+      return persistedNamespacesTableColumns;
   }
 };
 

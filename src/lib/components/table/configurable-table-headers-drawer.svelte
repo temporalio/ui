@@ -19,6 +19,7 @@
 
   interface Props {
     availableColumns: Readable<ConfigurableTableHeader[]>;
+    namespace?: string;
     open: boolean;
     table?: ConfigurableTableType;
     type?: string;
@@ -27,13 +28,14 @@
 
   let {
     availableColumns,
+    namespace: namespaceKey,
     open = $bindable(),
     table = TABLE_TYPE.WORKFLOWS,
     type,
     title,
   }: Props = $props();
 
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(namespaceKey ?? page.params.namespace ?? '');
   const columnsInUse = $derived(
     $configurableTableColumns?.[namespace]?.[table] ?? [],
   );
@@ -48,7 +50,7 @@
     })),
     available: $availableColumns.map(({ label }) => ({ id: label, label })),
     customAvailable:
-      table === TABLE_TYPE.DEPLOYMENTS
+      table === TABLE_TYPE.DEPLOYMENTS || table === TABLE_TYPE.NAMESPACES
         ? undefined
         : {
             heading: translate('events.custom-search-attributes'),
