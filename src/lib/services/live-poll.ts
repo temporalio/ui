@@ -4,7 +4,7 @@ import type {
 } from '$lib/types/events';
 import { handleUnauthorizedOrForbiddenError } from '$lib/utilities/handle-error';
 import { isWorkflowCloseEvent } from '$lib/utilities/is-event-type';
-import { isNetworkError } from '$lib/utilities/is-network-error';
+import { isRetryableError } from '$lib/utilities/is-retryable-error';
 import {
   type ErrorCallback,
   requestFromAPI,
@@ -36,12 +36,6 @@ export type LivePollOptions = {
 const handlePollError: ErrorCallback = (error) => {
   handleUnauthorizedOrForbiddenError(error);
   throw error;
-};
-
-const isRetryableError = (error: unknown): boolean => {
-  if (!isNetworkError(error)) return true;
-  const { statusCode } = error;
-  return statusCode === 408 || statusCode === 429 || statusCode >= 500;
 };
 
 /**

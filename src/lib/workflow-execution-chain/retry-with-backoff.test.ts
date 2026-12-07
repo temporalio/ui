@@ -50,7 +50,20 @@ describe('retryWithBackoff', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
-  it.each([400, 403, 404, 429])('never retries a %i', async (statusCode) => {
+  it.each([408, 429])('retries a %i', async (statusCode) => {
+    const request = vi
+      .fn()
+      .mockRejectedValueOnce(networkError(statusCode))
+      .mockResolvedValue('ok');
+
+    const result = retryWithBackoff(request);
+    await vi.runAllTimersAsync();
+
+    await expect(result).resolves.toBe('ok');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([400, 403, 404])('never retries a %i', async (statusCode) => {
     const error = networkError(statusCode);
     const request = vi.fn().mockRejectedValue(error);
 
