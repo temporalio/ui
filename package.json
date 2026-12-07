@@ -325,6 +325,10 @@
       "types": "./dist/io/button/index.d.ts",
       "import": "./dist/io/button/index.js"
     },
+    "./io/split-button": {
+      "types": "./dist/io/split-button/index.d.ts",
+      "import": "./dist/io/split-button/index.js"
+    },
     "./io/chip": {
       "types": "./dist/io/chip/index.d.ts",
       "import": "./dist/io/chip/index.js"
