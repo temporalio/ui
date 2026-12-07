@@ -24,7 +24,10 @@ import { ChainLoader } from './chain-loader.svelte';
 import { ChainWindow } from './chain-window.svelte';
 import { LatestRunFollower } from './latest-run-follower.svelte';
 
-export { REFRESH_INTERVAL_MS } from './latest-run-follower.svelte';
+export {
+  FAILED_REFRESH_RETRY_INTERVAL_MS,
+  REFRESH_INTERVAL_MS,
+} from './latest-run-follower.svelte';
 
 /**
  * A Workflow Execution chain: the Runs linked by continue-as-new, retry and

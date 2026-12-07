@@ -2,12 +2,14 @@ import { isWorkflowOpen } from '$lib/models/workflow-status';
 import type { HistoryEvent } from '$lib/types/events';
 import type { WorkflowExecution } from '$lib/types/workflows';
 import { readSuccessorRunId } from '$lib/utilities/get-workflow-relationships';
+import { isRetryableError } from '$lib/utilities/is-retryable-error';
 
 import type { ChainLifecycle, ChainRun } from './types';
 
 import type { ChainContext } from './chain-context.svelte';
 
 export const REFRESH_INTERVAL_MS = 10_000;
+export const FAILED_REFRESH_RETRY_INTERVAL_MS = 30_000;
 
 type LatestRunFollowerCallbacks = {
   handedOff: (runId: string) => void;
@@ -171,16 +173,13 @@ export class LatestRunFollower {
     this._applyWorkflow(runId, workflow);
   }
 
-  private _scheduleRefresh(): void {
+  private _scheduleRefresh(delayMs = REFRESH_INTERVAL_MS): void {
     this._stopRefresh();
     const runId = this.latestRunId;
     if (!runId) {
       return;
     }
-    this._refreshTimer = setTimeout(
-      () => void this._refresh(runId),
-      REFRESH_INTERVAL_MS,
-    );
+    this._refreshTimer = setTimeout(() => void this._refresh(runId), delayMs);
   }
 
   private _stopRefresh(): void {
@@ -196,7 +195,7 @@ export class LatestRunFollower {
     let workflow: WorkflowExecution;
     try {
       workflow = await this._context.describe(runId);
-    } catch {
+    } catch (error) {
       if (this._context.disposed || !this._isOpenLatest(runId)) {
         return;
       }
@@ -205,11 +204,15 @@ export class LatestRunFollower {
         runId,
         () => void this._refresh(runId),
       );
+      if (isRetryableError(error)) {
+        this._scheduleRefresh(FAILED_REFRESH_RETRY_INTERVAL_MS);
+      }
       return;
     }
     if (this._context.disposed || !this._isOpenLatest(runId)) {
       return;
     }
+    this._context.failures.clearRun('refresh', runId);
     this._applyWorkflow(runId, workflow);
     if (isWorkflowOpen(workflow)) {
       this._scheduleRefresh();

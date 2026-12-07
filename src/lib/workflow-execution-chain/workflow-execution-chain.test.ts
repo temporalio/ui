@@ -16,6 +16,7 @@ import type {
 } from './types';
 
 import {
+  FAILED_REFRESH_RETRY_INTERVAL_MS,
   REFRESH_INTERVAL_MS,
   WorkflowExecutionChain,
 } from './workflow-execution-chain.svelte';
@@ -1534,7 +1535,7 @@ describe('WorkflowExecutionChain', () => {
     it('marks the Latest Run stale when a re-describe fails, and resumes on retry', async () => {
       server.addChain(['run-1']);
       const chain = track(await loadChain(server));
-      server.errors.set('describe:run-1', networkError(502));
+      server.errors.set('describe:run-1', networkError(403));
 
       await vi.advanceTimersByTimeAsync(REFRESH_INTERVAL_MS);
       await settle();
@@ -1550,6 +1551,30 @@ describe('WorkflowExecutionChain', () => {
 
       expect(chain.isStatusStale('run-1')).toBe(false);
       expect(chain.status).toBe('ready');
+      expect(server.describeCalls('run-1')).toBe(failed + 1);
+      await vi.advanceTimersByTimeAsync(REFRESH_INTERVAL_MS);
+      await settle();
+      expect(server.describeCalls('run-1')).toBe(failed + 2);
+    });
+
+    it('retries a failed re-describe in the background and clears stale on success', async () => {
+      server.addChain(['run-1']);
+      const chain = track(await loadChain(server));
+      server.errors.set('describe:run-1', networkError(502));
+
+      await vi.advanceTimersByTimeAsync(REFRESH_INTERVAL_MS);
+      await settle();
+
+      expect(chain.isStatusStale('run-1')).toBe(true);
+      const failed = server.describeCalls('run-1');
+      await vi.advanceTimersByTimeAsync(FAILED_REFRESH_RETRY_INTERVAL_MS - 100);
+      expect(server.describeCalls('run-1')).toBe(failed);
+
+      server.errors.clear();
+      await vi.advanceTimersByTimeAsync(100);
+      await settle();
+
+      expect(chain.isStatusStale('run-1')).toBe(false);
       expect(server.describeCalls('run-1')).toBe(failed + 1);
       await vi.advanceTimersByTimeAsync(REFRESH_INTERVAL_MS);
       await settle();

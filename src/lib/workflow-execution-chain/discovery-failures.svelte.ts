@@ -41,6 +41,10 @@ export class DiscoveryFailures {
     }
   }
 
+  clearRun(step: DiscoveryStep, runId: string): void {
+    this._failures.delete(failureKey(step, runId));
+  }
+
   clear(step: DiscoveryStep): void {
     for (const failure of this._failuresOf(step)) {
       this._failures.delete(failureKey(step, failure.runId));
