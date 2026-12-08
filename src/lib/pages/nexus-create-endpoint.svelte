@@ -3,6 +3,8 @@
 
   import { translate } from '$lib/i18n/translate';
   import NexusForm, {
+    type CallerNamespaceDescriptionArgs,
+    type CallerSelection,
     type NexusFormData,
     type ValidateNamespacesExist,
   } from '$lib/pages/nexus-form.svelte';
@@ -17,6 +19,10 @@
     cancelHref?: string;
     validateNamespacesExist?: ValidateNamespacesExist;
     nameLeading?: Snippet;
+    afterDescription?: Snippet<[CallerSelection]>;
+    callerNamespaceDescription?: (
+      args: CallerNamespaceDescriptionArgs,
+    ) => string | undefined;
     fieldsInert?: boolean;
     submitDisabled?: boolean;
     class?: string;
@@ -34,6 +40,8 @@
     cancelHref = '/nexus',
     validateNamespacesExist,
     nameLeading,
+    afterDescription,
+    callerNamespaceDescription,
     fieldsInert = false,
     submitDisabled = false,
     class: className = '',
@@ -51,6 +59,8 @@
     {isCloud}
     {validateNamespacesExist}
     {nameLeading}
+    {afterDescription}
+    {callerNamespaceDescription}
     {fieldsInert}
     {submitDisabled}
     class={className}
