@@ -6,8 +6,6 @@ import {
 } from '$lib/utilities/compute-regions';
 
 import {
-  buildComputeConfigFromForm,
-  type ComputeFormValues,
   type ComputeProviderValue,
   DEFAULT_SCALING_GROUP,
   type RegionComputeValues,
@@ -314,7 +312,7 @@ export const splitHighAvailabilityGroups = (
 export interface ScalingGroupSlot {
   name: string;
   scoped: boolean;
-  /** The replica was read from the primary's catch-all, which serves it. */
+  /** The replica has no group of its own: the primary's catch-all serves it. */
   onCatchAll?: boolean;
 }
 
@@ -361,30 +359,22 @@ export const scalingGroupSlots = (
   return { primary, replica };
 };
 
-const sameGroup = (a: ComputeFormValues, b: ComputeFormValues): boolean =>
-  JSON.stringify(buildComputeConfigFromForm(a)) ===
-  JSON.stringify(buildComputeConfigFromForm(b));
-
 /**
- * What a save writes when the replica was read from the primary's catch-all.
- * The replica gets its own group only when its values differ from both the
- * values it loaded with and the primary's, so an edit to the primary still
- * reaches the replica through the catch-all. A replica turned off scopes the
- * primary to its region, or the catch-all would keep serving the replica.
+ * What a highly available Namespace's regions save, for a regional provider.
+ * A replica that follows the primary writes no group: the primary's catch-all
+ * serves it, as it did before the Namespace had a replica. With the replica
+ * off, the primary is scoped to its region, or its catch-all would serve the
+ * replica too.
  */
-export const regionValuesOnCatchAll = (
+export const highAvailabilityRegionValues = (
   entries: readonly RegionComputeValues[],
   {
     replicaRegionId,
-    loadedReplica,
-  }: { replicaRegionId: string; loadedReplica: ComputeFormValues },
+    replicaOn,
+    followsPrimary,
+  }: { replicaRegionId: string; replicaOn: boolean; followsPrimary: boolean },
 ): RegionComputeValues[] => {
-  const replica = entries.find(({ regionId }) => regionId === replicaRegionId);
-  const primary = entries.find((entry) => entry !== replica);
-  if (!primary) return [...entries];
-  if (!replica) return [{ ...primary, scoped: true }];
-  const unchanged =
-    sameGroup(replica.values, loadedReplica) ||
-    sameGroup(replica.values, primary.values);
-  return unchanged ? [primary] : [...entries];
+  if (!replicaOn) return entries.map((entry) => ({ ...entry, scoped: true }));
+  if (!followsPrimary) return [...entries];
+  return entries.filter(({ regionId }) => regionId !== replicaRegionId);
 };

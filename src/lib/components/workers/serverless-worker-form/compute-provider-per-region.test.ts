@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 
 import '$lib/test-utilities/jsdom-browser-apis';
@@ -111,5 +111,86 @@ describe('ComputeProviderPerRegion with Modal', () => {
     expect(
       screen.getByText('unknown compute provider type "modal-function"'),
     ).toBeTruthy();
+  });
+});
+
+describe('ComputeProviderPerRegion with a replica on the catch-all', () => {
+  const ARN_A = 'arn:aws:lambda:us-east-1:123456789012:function:a';
+  const ARN_B = 'arn:aws:lambda:us-east-1:123456789012:function:b';
+  const saved: ComputeInitialValues = {
+    provider: 'lambda',
+    lambdaArn: ARN_A,
+    iamRoleArn: 'arn:aws:iam::123456789012:role/a',
+  };
+  const lambdaRegions: ComputeRegion[] = [
+    { ...regions[0], providerRegion: 'us-east-1' },
+    { ...regions[1], providerRegion: 'us-west-2' },
+  ];
+  const renderCatchAll = () =>
+    render(PerRegion, {
+      namespace: 'default',
+      regions: lambdaRegions,
+      enabledRegionIds: ['aws-us-west-2'],
+      initialPrimary: saved,
+      initialReplica: saved,
+      primaryGroup: { name: 'default', scoped: false },
+      replicaGroup: { name: 'aws-us-west-2', scoped: true, onCatchAll: true },
+    });
+  const input = (container: HTMLElement, id: string) =>
+    container.querySelector<HTMLInputElement>(`#${id}`)!;
+
+  it('saves only the catch-all while the replica follows the primary', () => {
+    renderCatchAll();
+    const regionsSaved = savedRegions();
+    expect(regionsSaved).toHaveLength(1);
+    expect(regionsSaved[0]).toMatchObject({
+      regionId: 'aws-us-east-1',
+      scoped: false,
+      name: 'default',
+    });
+  });
+
+  it("shows and runs the primary's new resource after a primary edit", async () => {
+    const { container } = renderCatchAll();
+    await fireEvent.input(input(container, 'aws-us-east-1-lambdaArn'), {
+      target: { value: ARN_B },
+    });
+    await fireEvent.input(input(container, 'aws-us-east-1-iamRoleArn'), {
+      target: { value: 'arn:aws:iam::123456789012:role/b' },
+    });
+
+    expect(input(container, 'replica-lambdaArn').value).toBe(ARN_B);
+    const regionsSaved = savedRegions();
+    expect(regionsSaved).toHaveLength(1);
+    expect(regionsSaved[0].values.lambdaArn).toBe(ARN_B);
+  });
+
+  it('gives the replica its own scoped group once it is edited', async () => {
+    const { container } = renderCatchAll();
+    const westArn = 'arn:aws:lambda:us-west-2:123456789012:function:a';
+    await fireEvent.input(input(container, 'replica-lambdaArn'), {
+      target: { value: westArn },
+    });
+
+    const regionsSaved = savedRegions();
+    expect(regionsSaved).toHaveLength(2);
+    expect(regionsSaved[1]).toMatchObject({
+      regionId: 'aws-us-west-2',
+      scoped: true,
+      name: 'aws-us-west-2',
+      values: { lambdaArn: westArn },
+    });
+  });
+
+  it('scopes the primary to its region with the replica off', () => {
+    render(PerRegion, {
+      namespace: 'default',
+      regions: lambdaRegions,
+      enabledRegionIds: [],
+      initialPrimary: saved,
+    });
+    expect(savedRegions()).toEqual([
+      expect.objectContaining({ regionId: 'aws-us-east-1', scoped: true }),
+    ]);
   });
 });

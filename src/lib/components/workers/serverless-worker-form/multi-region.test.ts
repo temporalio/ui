@@ -2,9 +2,9 @@ import { describe, expect, it, test } from 'vitest';
 
 import {
   computeRegionsFor,
+  highAvailabilityRegionValues,
   previewSlot,
   regionServerErrors,
-  regionValuesOnCatchAll,
   replicaRegionFor,
   resourceRegion,
   scalingGroupSlots,
@@ -397,15 +397,15 @@ describe('scalingGroupSlots', () => {
   });
 });
 
-describe('regionValuesOnCatchAll', () => {
+describe('highAvailabilityRegionValues', () => {
   const EAST = 'aws-us-east-1';
   const WEST = 'aws-us-west-2';
-  const values = (lambdaArn: string, iamRoleArn = 'arn:aws:iam::1:role/a') => ({
+  const values = (lambdaArn: string) => ({
     provider: 'lambda' as const,
     lambdaArn,
     agentCoreEndpointArn: '',
-    iamRoleArn,
-    roleExternalId: 'external',
+    iamRoleArn: 'arn:aws:iam::1:role/a',
+    roleExternalId: '',
     gcpProject: '',
     gcpRegion: '',
     gcpWorkerPool: '',
@@ -421,60 +421,59 @@ describe('regionValuesOnCatchAll', () => {
     utilizationTarget: 0.8,
     scaleDownStabilization: '5m',
   });
-  const A = 'arn:aws:lambda:us-east-1:1:function:a';
-  const B = 'arn:aws:lambda:us-east-1:1:function:b';
-  const WEST_A = 'arn:aws:lambda:us-west-2:1:function:a';
-  const primary = (lambdaArn: string) => ({
+  const primary = {
     regionId: EAST,
     scoped: false,
     name: 'default',
-    values: values(lambdaArn),
-  });
-  const replica = (lambdaArn: string, iamRoleArn?: string) => ({
+    values: values('arn:aws:lambda:us-east-1:1:function:a'),
+  };
+  const replica = {
     regionId: WEST,
     scoped: true,
-    name: WEST,
-    values: values(lambdaArn, iamRoleArn),
-  });
-  const options = { replicaRegionId: WEST, loadedReplica: values(A) };
+    values: values('arn:aws:lambda:us-west-2:1:function:a'),
+  };
 
-  it('leaves an unchanged replica on the catch-all', () => {
-    expect(regionValuesOnCatchAll([primary(A), replica(A)], options)).toEqual([
-      primary(A),
-    ]);
-  });
-
-  it('lets a primary edit reach the replica it loaded with', () => {
-    expect(regionValuesOnCatchAll([primary(B), replica(A)], options)).toEqual([
-      primary(B),
-    ]);
+  it('writes a replica group for a replica of its own', () => {
+    expect(
+      highAvailabilityRegionValues([primary, replica], {
+        replicaRegionId: WEST,
+        replicaOn: true,
+        followsPrimary: false,
+      }),
+    ).toEqual([primary, replica]);
   });
 
-  it('leaves a replica equal to the edited primary on the catch-all', () => {
-    expect(regionValuesOnCatchAll([primary(B), replica(B)], options)).toEqual([
-      primary(B),
-    ]);
+  it('writes no replica group while the replica follows the primary', () => {
+    expect(
+      highAvailabilityRegionValues([primary, replica], {
+        replicaRegionId: WEST,
+        replicaOn: true,
+        followsPrimary: true,
+      }),
+    ).toEqual([primary]);
   });
 
-  it('writes a replica group when its values differ', () => {
-    const entries = [primary(A), replica(WEST_A)];
-    expect(regionValuesOnCatchAll(entries, options)).toEqual(entries);
-  });
-
-  it('writes a replica group when only its settings differ', () => {
-    const entries = [primary(A), replica(A, 'arn:aws:iam::1:role/b')];
-    expect(regionValuesOnCatchAll(entries, options)).toEqual(entries);
-  });
-
-  it('scopes the primary to its region when the replica is off', () => {
-    expect(regionValuesOnCatchAll([primary(A)], options)).toEqual([
-      { ...primary(A), scoped: true },
-    ]);
-  });
+  it.each([true, false])(
+    'scopes the primary to its region with the replica off (following: %s)',
+    (followsPrimary) => {
+      expect(
+        highAvailabilityRegionValues([primary], {
+          replicaRegionId: WEST,
+          replicaOn: false,
+          followsPrimary,
+        }),
+      ).toEqual([{ ...primary, scoped: true }]);
+    },
+  );
 
   it('keeps a replica that runs alone', () => {
-    const entries = [replica(A)];
-    expect(regionValuesOnCatchAll(entries, options)).toEqual(entries);
+    expect(
+      highAvailabilityRegionValues([replica], {
+        replicaRegionId: WEST,
+        replicaOn: true,
+        followsPrimary: false,
+      }),
+    ).toEqual([replica]);
   });
 });
 
