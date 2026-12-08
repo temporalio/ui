@@ -83,6 +83,24 @@ describe('NexusEditEndpoint', () => {
     );
   });
 
+  it('anchors the name tooltip to the input, not its label', () => {
+    const target = renderEdit();
+
+    const input = target.querySelector<HTMLInputElement>('#name');
+    const tooltipWrapper = input?.closest('.wrapper');
+    const visibleLabel = [...target.querySelectorAll('label')].find(
+      (label) =>
+        label.textContent?.includes('Endpoint Name') &&
+        !label.classList.contains('sr-only'),
+    );
+
+    expect(visibleLabel?.getAttribute('aria-hidden')).toBe('true');
+    expect(tooltipWrapper?.contains(visibleLabel ?? null)).toBe(false);
+    expect(
+      target.querySelector('label[for="name"]')?.classList.contains('sr-only'),
+    ).toBe(true);
+  });
+
   it('renders afterDescription with the current target and callers', () => {
     const afterDescription = createRawSnippet(
       (
