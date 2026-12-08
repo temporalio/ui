@@ -37,6 +37,22 @@ describe('supportsWorkflowBulkActions store', () => {
     });
   });
 
+  describe('for a self-hosted UI connected to Temporal Cloud', () => {
+    test('returns true when the server version is reported as "cloud"', () => {
+      mockedPageStore.mockSetSubscribeValue({
+        data: {
+          settings: {
+            runtimeEnvironment: { isCloud: false },
+            batchActionsDisabled: false,
+          },
+          cluster: { serverVersion: 'cloud' },
+        },
+      });
+
+      expect(get(supportsWorkflowBulkActions)).toBe(true);
+    });
+  });
+
   describe('for Local', () => {
     test('returns true when version is newer than 1.18.0, advanced visibility is supported, and batch actions are enabled', () => {
       mockedPageStore.mockSetSubscribeValue({

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { isVersionNewer, minimumVersionRequired } from './version-check';
+import {
+  CLOUD_SERVER_VERSION,
+  isVersionNewer,
+  minimumVersionRequired,
+} from './version-check';
 
 describe('isRecommendedVersionNewer', () => {
   it('should return true when recommended version is higher than current', () => {
@@ -53,5 +57,27 @@ describe('minimumVersionRequired', () => {
     expect(minimumVersionRequired('1.20.0', '1.20')).toBe(false);
     expect(minimumVersionRequired('1.20.0', '')).toBe(false);
     expect(minimumVersionRequired('', '1.30')).toBe(false);
+  });
+});
+
+describe('Temporal Cloud server version', () => {
+  it('should treat "cloud" as meeting any minimum version', () => {
+    expect(minimumVersionRequired('1.23.0', CLOUD_SERVER_VERSION)).toBe(true);
+    expect(minimumVersionRequired('1.32.0', CLOUD_SERVER_VERSION)).toBe(true);
+    expect(minimumVersionRequired('99', CLOUD_SERVER_VERSION)).toBe(true);
+  });
+
+  it('should treat "cloud" as newer than any numbered version', () => {
+    expect(isVersionNewer(CLOUD_SERVER_VERSION, '1.18.0')).toBe(true);
+    expect(isVersionNewer(CLOUD_SERVER_VERSION, '1.19')).toBe(true);
+    expect(isVersionNewer('1.21.0', CLOUD_SERVER_VERSION)).toBe(false);
+    expect(isVersionNewer('99', CLOUD_SERVER_VERSION)).toBe(false);
+  });
+
+  it('should still return false when a version is missing', () => {
+    expect(minimumVersionRequired('', CLOUD_SERVER_VERSION)).toBe(false);
+    expect(minimumVersionRequired('1.23.0', undefined)).toBe(false);
+    expect(isVersionNewer(CLOUD_SERVER_VERSION, undefined)).toBe(false);
+    expect(isVersionNewer(undefined, CLOUD_SERVER_VERSION)).toBe(false);
   });
 });
