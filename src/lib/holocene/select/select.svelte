@@ -61,6 +61,7 @@
     valid?: boolean;
     error?: string;
     position?: ComponentProps<typeof Menu>['position'];
+    usePortal?: boolean;
     leading?: Snippet;
   }
 
@@ -82,6 +83,7 @@
     error = '',
     valid = true,
     position = undefined,
+    usePortal = false,
     leading: leadingProp,
     children,
     ...rest
@@ -190,6 +192,9 @@
       id="{id}-select"
       class={merge('bg-surface-primary', menuClass)}
       {position}
+      {usePortal}
+      closeOnScroll={usePortal}
+      keepMounted={usePortal}
     >
       {@render children()}
     </Menu>
