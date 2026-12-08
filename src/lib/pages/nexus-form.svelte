@@ -11,6 +11,7 @@
   import Card from '$lib/holocene/card.svelte';
   import Combobox from '$lib/holocene/combobox/combobox.svelte';
   import Input from '$lib/holocene/input/input.svelte';
+  import Label from '$lib/holocene/label.svelte';
   import MarkdownEditor from '$lib/holocene/markdown-editor/markdown-editor.svelte';
   import Tooltip from '$lib/holocene/tooltip.svelte';
   import { translate } from '$lib/i18n/translate';
@@ -232,27 +233,40 @@
   novalidate
 >
   {#snippet nameInput()}
-    <Tooltip
-      text={translate('nexus.endpoint-name-not-editable')}
-      hide={!nameDisabled}
-      class="block w-full"
-      top
-    >
-      <Input
-        bind:value={$form.name}
-        required
-        disabled={nameDisabled}
-        error={!!$errors.name?.[0]}
-        hintText={$errors.name?.[0] || nameHintText}
-        label={translate('nexus.endpoint-name')}
-        id="name"
-        name="name"
-        maxLength={200}
-        placeholder={translate('nexus.endpoint-name-placeholder')}
-        {...$constraints.name}
-        {...nameDisabled ? { 'aria-describedby': 'name-not-editable' } : {}}
-      />
-    </Tooltip>
+    <div class="flex flex-col gap-2">
+      <!-- The tooltip anchors to its wrapper, so the visible label sits outside
+      it. The Input keeps its label for screen readers. -->
+      {#if nameDisabled}
+        <Label
+          label={translate('nexus.endpoint-name')}
+          required
+          disabled
+          aria-hidden="true"
+        />
+      {/if}
+      <Tooltip
+        text={translate('nexus.endpoint-name-not-editable')}
+        hide={!nameDisabled}
+        class="block w-full"
+        top
+      >
+        <Input
+          bind:value={$form.name}
+          required
+          disabled={nameDisabled}
+          error={!!$errors.name?.[0]}
+          hintText={$errors.name?.[0] || nameHintText}
+          label={translate('nexus.endpoint-name')}
+          labelHidden={nameDisabled}
+          id="name"
+          name="name"
+          maxLength={200}
+          placeholder={translate('nexus.endpoint-name-placeholder')}
+          {...$constraints.name}
+          {...nameDisabled ? { 'aria-describedby': 'name-not-editable' } : {}}
+        />
+      </Tooltip>
+    </div>
     {#if nameDisabled}
       <span id="name-not-editable" class="sr-only">
         {translate('nexus.endpoint-name-not-editable')}
