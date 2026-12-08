@@ -1,6 +1,8 @@
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import '$lib/test-utilities/jsdom-browser-apis';
+
 import type { NexusEndpoint } from '$lib/types/nexus';
 
 import NexusEndpointPage from './nexus-endpoint.svelte';
@@ -13,14 +15,6 @@ const endpoint = {
     target: { worker: { namespace: 'handler', taskQueue: 'queue' } },
   },
 } as unknown as NexusEndpoint;
-
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??=
-  ResizeObserverStub as unknown as typeof ResizeObserver;
 
 let component: ReturnType<typeof mount> | undefined;
 

@@ -1,18 +1,12 @@
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import '$lib/test-utilities/jsdom-browser-apis';
 
 import type { NexusEndpoint } from '$lib/types/nexus';
 
 import NexusCreateEndpoint from './nexus-create-endpoint.svelte';
 import NexusEditEndpoint from './nexus-edit-endpoint.svelte';
-
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??=
-  ResizeObserverStub as unknown as typeof ResizeObserver;
 
 const endpoint = {
   id: 'endpoint-id',
@@ -60,14 +54,7 @@ const openCallerOptions = async (target: HTMLElement) => {
   );
 };
 
-beforeEach(() => {
-  vi.stubGlobal('IntersectionObserver', ResizeObserverStub);
-  HTMLDialogElement.prototype.showModal ??= vi.fn();
-  HTMLDialogElement.prototype.close ??= vi.fn();
-});
-
 afterEach(() => {
-  vi.unstubAllGlobals();
   if (component) unmount(component);
   component = undefined;
   document.body.innerHTML = '';
