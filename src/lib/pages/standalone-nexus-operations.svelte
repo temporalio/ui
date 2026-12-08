@@ -142,6 +142,7 @@
 </MaximizableTableView>
 <ConfigurableTableHeadersDrawer
   {availableColumns}
+  {namespace}
   bind:open={customizationDrawerOpen}
   table={TABLE_TYPE.NEXUS_OPERATIONS}
   title={translate('standalone-nexus-operations.nexus-operations-table')}

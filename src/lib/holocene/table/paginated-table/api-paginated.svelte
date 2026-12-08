@@ -323,7 +323,9 @@
   {visibleItems}
   {maxHeight}
   verticalScroll={maximizable && $maximized ? 'table' : 'responsive'}
-  class={merge(maximizable && 'rounded-none border-0 border-t')}
+  class={merge(
+    maximizable && 'rounded-none border-0 border-t first:border-t-0',
+  )}
   tableClass={maximizable || (sort && sortColumn) ? 'rounded-none' : ''}
   {id}
   {caption}
