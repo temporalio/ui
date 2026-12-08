@@ -30,8 +30,21 @@ export const getWorkflowLatestTime = (
   return Math.max(virtualTimeMs, latestEventTimeMs ?? virtualTimeMs);
 };
 
+const TIME_SKIPPING_ENABLED_SEARCH_ATTRIBUTE = 'TemporalTimeSkippingEnabled';
+
 export const isWorkflowTimeSkippingEnabled = (
   workflow: WorkflowExecution,
-): boolean =>
-  workflow.workflowExtendedInfo.timeSkippingInfo?.effectiveConfig?.enabled ??
-  false;
+): boolean => {
+  const effectiveConfigEnabled =
+    workflow.workflowExtendedInfo?.timeSkippingInfo?.effectiveConfig?.enabled;
+
+  if (effectiveConfigEnabled !== undefined && effectiveConfigEnabled !== null) {
+    return effectiveConfigEnabled;
+  }
+
+  const searchAttributeValue: unknown =
+    workflow.searchAttributes?.indexedFields?.[
+      TIME_SKIPPING_ENABLED_SEARCH_ATTRIBUTE
+    ];
+  return searchAttributeValue === true;
+};

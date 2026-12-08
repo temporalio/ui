@@ -6,6 +6,7 @@ import type { WorkflowExecution } from '$lib/types/workflows';
 import {
   getWorkflowCurrentTime,
   getWorkflowLatestTime,
+  isWorkflowTimeSkippingEnabled,
 } from './workflow-time-skipping';
 
 const wallTime = Date.parse('2026-11-09T12:00:00Z');
@@ -54,5 +55,50 @@ describe('workflow clocks', () => {
     );
     expect(getWorkflowCurrentTime(undefined, wallTime)).toBe(wallTime);
     expect(getWorkflowLatestTime(undefined, wallTime)).toBe(wallTime);
+  });
+});
+
+const workflowWithTimeSkippingSearchAttribute = (enabled: boolean) =>
+  toWorkflowExecution({
+    workflowExecutionInfo: {
+      searchAttributes: {
+        indexedFields: {
+          TemporalTimeSkippingEnabled: {
+            metadata: { encoding: btoa('json/plain'), type: btoa('Bool') },
+            data: btoa(JSON.stringify(enabled)),
+          },
+        },
+      },
+    },
+  } as unknown as Parameters<typeof toWorkflowExecution>[0]);
+
+describe('isWorkflowTimeSkippingEnabled', () => {
+  it('is false when there is no time-skipping info or search attribute', () => {
+    expect(isWorkflowTimeSkippingEnabled(toWorkflowExecution())).toBe(false);
+  });
+
+  it('reads the TemporalTimeSkippingEnabled search attribute', () => {
+    expect(
+      isWorkflowTimeSkippingEnabled(
+        workflowWithTimeSkippingSearchAttribute(true),
+      ),
+    ).toBe(true);
+    expect(
+      isWorkflowTimeSkippingEnabled(
+        workflowWithTimeSkippingSearchAttribute(false),
+      ),
+    ).toBe(false);
+  });
+
+  it('prefers the effective config over the search attribute', () => {
+    const fromSearchAttribute = workflowWithTimeSkippingSearchAttribute(true);
+    const withEffectiveConfig = {
+      ...fromSearchAttribute,
+      workflowExtendedInfo: {
+        timeSkippingInfo: { effectiveConfig: { enabled: false } },
+      },
+    } satisfies WorkflowExecution;
+
+    expect(isWorkflowTimeSkippingEnabled(withEffectiveConfig)).toBe(false);
   });
 });
