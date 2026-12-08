@@ -18,6 +18,7 @@
     type PreviewRegion,
     previewSlot,
     regionPreview,
+    regionValuesOnCatchAll,
     resourceRegion,
     resourceValue,
     type ScalingGroupSlot,
@@ -511,7 +512,14 @@
     metricsPollIntervalMs: settings.metricsPollIntervalMs,
   });
 
-  const savedValues = $derived<RegionComputeValues[]>([
+  /** The replica as it loaded, when the primary's catch-all serves it. */
+  const loadedReplica = untrack(() =>
+    replicaGroup?.onCatchAll
+      ? formValues(withInitial(initialReplica), withInitial(initialReplica))
+      : undefined,
+  );
+
+  const entries = $derived<RegionComputeValues[]>([
     ...(primaryRuns
       ? [
           {
@@ -558,6 +566,15 @@
         ]
       : []),
   ]);
+
+  const savedValues = $derived(
+    loadedReplica && replicaRegion
+      ? regionValuesOnCatchAll(entries, {
+          replicaRegionId: replicaKey,
+          loadedReplica,
+        })
+      : entries,
+  );
 
   $effect(() => {
     regionValues = savedValues;

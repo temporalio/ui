@@ -5,7 +5,13 @@ import {
   type ScalingGroupEntry,
 } from '$lib/utilities/compute-regions';
 
-import { type ComputeProviderValue, DEFAULT_SCALING_GROUP } from './shared';
+import {
+  buildComputeConfigFromForm,
+  type ComputeFormValues,
+  type ComputeProviderValue,
+  DEFAULT_SCALING_GROUP,
+  type RegionComputeValues,
+} from './shared';
 
 /**
  * Multi-region (highly available namespace) support for Serverless Workers.
@@ -308,6 +314,8 @@ export const splitHighAvailabilityGroups = (
 export interface ScalingGroupSlot {
   name: string;
   scoped: boolean;
+  /** The replica was read from the primary's catch-all, which serves it. */
+  onCatchAll?: boolean;
 }
 
 const slotFor = (group: ScalingGroupEntry): ScalingGroupSlot => ({
@@ -343,9 +351,40 @@ export const scalingGroupSlots = (
 ): { primary: ScalingGroupSlot; replica?: ScalingGroupSlot } => {
   const primary = primarySlot(groups, primaryRegionId);
   if (!replicaRegionId) return { primary };
+  if (!groups.replica) {
+    return { primary, replica: { name: replicaRegionId, scoped: true } };
+  }
   const replica =
-    groups.replica && groups.replica !== groups.primary
-      ? slotFor(groups.replica)
-      : { name: replicaRegionId, scoped: true };
+    groups.replica === groups.primary
+      ? { name: replicaRegionId, scoped: true, onCatchAll: true }
+      : slotFor(groups.replica);
   return { primary, replica };
+};
+
+const sameGroup = (a: ComputeFormValues, b: ComputeFormValues): boolean =>
+  JSON.stringify(buildComputeConfigFromForm(a)) ===
+  JSON.stringify(buildComputeConfigFromForm(b));
+
+/**
+ * What a save writes when the replica was read from the primary's catch-all.
+ * The replica gets its own group only when its values differ from both the
+ * values it loaded with and the primary's, so an edit to the primary still
+ * reaches the replica through the catch-all. A replica turned off scopes the
+ * primary to its region, or the catch-all would keep serving the replica.
+ */
+export const regionValuesOnCatchAll = (
+  entries: readonly RegionComputeValues[],
+  {
+    replicaRegionId,
+    loadedReplica,
+  }: { replicaRegionId: string; loadedReplica: ComputeFormValues },
+): RegionComputeValues[] => {
+  const replica = entries.find(({ regionId }) => regionId === replicaRegionId);
+  const primary = entries.find((entry) => entry !== replica);
+  if (!primary) return [...entries];
+  if (!replica) return [{ ...primary, scoped: true }];
+  const unchanged =
+    sameGroup(replica.values, loadedReplica) ||
+    sameGroup(replica.values, primary.values);
+  return unchanged ? [primary] : [...entries];
 };
