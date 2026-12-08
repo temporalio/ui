@@ -12,6 +12,8 @@ export const Strings = {
   'create-endpoint': 'Create Nexus Endpoint',
   'endpoint-name': 'Endpoint Name',
   'endpoint-name-placeholder': 'Nexus Endpoint must have a unique name',
+  'endpoint-name-not-editable': 'Endpoint name cannot be edited.',
+  'edit-endpoint': 'Edit {{name}}',
   'select-endpoint': 'Select a Endpoint',
   'task-queue-placeholder': 'Enter a Task Queue',
   'endpoint-alias': 'Endpoint Alias',

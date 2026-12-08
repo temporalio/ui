@@ -274,12 +274,30 @@ describe('splitHighAvailabilityGroups', () => {
     expect(replica?.name).toBe('secondary');
   });
 
-  it('has no replica when no group names the Namespace replica', () => {
+  it('reads a lone catch-all as serving the replica too, for a regional provider', () => {
+    const { primary, replica } = splitHighAvailabilityGroups(
+      config({ default: {} }),
+      { ...regions, catchAllServesReplica: true },
+    );
+    expect(primary?.name).toBe('default');
+    expect(replica?.name).toBe('default');
+  });
+
+  it('keeps a lone catch-all on the primary only, for a provider with its own section', () => {
     const { primary, replica } = splitHighAvailabilityGroups(
       config({ default: {} }),
       regions,
     );
     expect(primary?.name).toBe('default');
+    expect(replica).toBeUndefined();
+  });
+
+  it('has no replica when only a group scoped elsewhere is saved', () => {
+    const { primary, replica } = splitHighAvailabilityGroups(
+      config({ central: { regionIds: ['aws-us-central-1'] } }),
+      regions,
+    );
+    expect(primary?.name).toBe('central');
     expect(replica).toBeUndefined();
   });
 
@@ -358,6 +376,16 @@ describe('scalingGroupSlots', () => {
     ).toEqual({
       primary: { name: EAST, scoped: true },
       replica: { name: 'default', scoped: true },
+    });
+  });
+
+  it('saves a replica read from the catch-all to its own scoped group', () => {
+    const catchAll = entry('default');
+    expect(
+      scalingGroupSlots({ primary: catchAll, replica: catchAll }, regions),
+    ).toEqual({
+      primary: { name: 'default', scoped: false },
+      replica: { name: WEST, scoped: true },
     });
   });
 

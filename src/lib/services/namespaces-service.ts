@@ -95,6 +95,45 @@ export async function fetchNamespaces(
   }
 }
 
+export const fetchPaginatedNamespaces = async (
+  settings: Settings,
+  onError?: (error: unknown) => void,
+  request = fetch,
+): Promise<
+  (
+    pageSize: number,
+    token: string,
+  ) => Promise<{ items: DescribeNamespaceResponse[]; nextPageToken: string }>
+> => {
+  const { showTemporalSystemNamespace } = settings;
+
+  return async (pageSize = 100, token = '') => {
+    const route = routeForApi('namespaces');
+    const response = await requestFromAPI<PaginatedNamespacesResponse>(route, {
+      params: { pageSize: String(pageSize) },
+      token,
+      request,
+      onError,
+      notifyOnError: false,
+    });
+
+    const items = (response?.namespaces ?? [])
+      .filter(
+        (namespace) =>
+          showTemporalSystemNamespace ||
+          namespace.namespaceInfo?.name !== 'temporal-system',
+      )
+      .map(toNamespaceDetails);
+
+    return {
+      items,
+      nextPageToken: response?.nextPageToken
+        ? String(response.nextPageToken)
+        : '',
+    };
+  };
+};
+
 export async function fetchNamespace(
   namespace: string,
   settings?: Settings,

@@ -286,6 +286,7 @@
 </MaximizableTableView>
 <ConfigurableTableHeadersDrawer
   {availableColumns}
+  {namespace}
   bind:open={customizationDrawerOpen}
   title={translate('common.workflows-table')}
 />

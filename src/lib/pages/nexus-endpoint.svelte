@@ -22,10 +22,16 @@
     endpoint,
     taskQueueStatus,
     actions,
+    allowedCallerActions,
+    allowedCallerHeaders,
+    allowedCallerCells,
   }: {
     endpoint: Endpoint;
     taskQueueStatus?: Snippet;
     actions?: Snippet<[ClassNameValue]>;
+    allowedCallerActions?: Snippet;
+    allowedCallerHeaders?: Snippet;
+    allowedCallerCells?: Snippet<[string]>;
   } = $props();
 
   const allowedCallerNamespaces = $derived(
@@ -95,6 +101,11 @@
     <div class="flex items-center gap-2">
       <h5>{translate('nexus.allowed-caller-namespaces')}</h5>
       <BadgeCount value={allowedCallerNamespaces?.length ?? 0} />
+      {#if allowedCallerActions}
+        <div class="ml-auto">
+          {@render allowedCallerActions()}
+        </div>
+      {/if}
     </div>
     <div class="flex flex-wrap items-center gap-4">
       <PaginatedTable
@@ -114,7 +125,10 @@
         {/snippet}
         {#snippet headers()}
           <TableHeaderRow>
-            <th class="w-full">{translate('common.name')}</th>
+            <th class={merge(!allowedCallerHeaders && 'w-full')}>
+              {translate('common.name')}
+            </th>
+            {@render allowedCallerHeaders?.()}
           </TableHeaderRow>
         {/snippet}
         {#snippet rows({ visibleItems })}
@@ -123,6 +137,7 @@
               <td>
                 <Link href={routeForNamespace({ namespace })}>{namespace}</Link>
               </td>
+              {@render allowedCallerCells?.(namespace)}
             </TableRow>
           {/each}
         {/snippet}
