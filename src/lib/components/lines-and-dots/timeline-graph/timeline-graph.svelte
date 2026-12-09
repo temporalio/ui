@@ -190,7 +190,7 @@
   };
 
   const toggleSegment = (segmentKey: string) => {
-    const segment = timeline.segments.find(
+    const segment = timeline.collapsibleSegments.find(
       (candidate) => candidate.timespan.key === segmentKey,
     );
     if (segment) {

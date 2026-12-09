@@ -1,5 +1,3 @@
-import { SvelteSet } from 'svelte/reactivity';
-
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowEvents } from '$lib/types/events';
 import type { WorkflowExecution } from '$lib/types/workflows';
@@ -7,11 +5,57 @@ import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
 import { isNotNullish } from '$lib/utilities/type-predicates';
 
-import { buildTimeSegments } from './build-time-segments';
+import { buildGroupSpans, buildTimeSegments } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment, TimeSegmentKey } from './types';
 
 const DEFAULT_DURATION_THRESHOLD_RATIO = 0.1;
+
+// The start time lets lookups binary-search the segments instead of building
+// every segment's key.
+interface CollapsedSegmentKey {
+  key: TimeSegmentKey;
+  startTimeMs: number;
+}
+
+const hasKey = (
+  collapsedSegmentKeys: readonly CollapsedSegmentKey[],
+  key: TimeSegmentKey,
+): boolean => collapsedSegmentKeys.some((collapsed) => collapsed.key === key);
+
+function isCollapsibleAt(
+  segment: TimeSegment,
+  expandedDurationMs: number,
+  durationThresholdRatio: number,
+): boolean {
+  return (
+    segment.kind === 'inactive' &&
+    expandedDurationMs > 0 &&
+    segment.timespan.durationMs / expandedDurationMs >= durationThresholdRatio
+  );
+}
+
+// Segments are contiguous and their start times strictly increase.
+function findSegmentStartingAt(
+  segments: TimeSegment[],
+  startTimeMs: number,
+): TimeSegment | undefined {
+  let low = 0;
+  let high = segments.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const midStartTimeMs = segments[mid].timespan.startTimeMs;
+    if (midStartTimeMs === startTimeMs) {
+      return segments[mid];
+    }
+    if (midStartTimeMs < startTimeMs) {
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return undefined;
+}
 
 interface TimelineInit {
   getFullEventHistory: () => WorkflowEvents;
@@ -24,7 +68,9 @@ interface TimelineInit {
 }
 
 export class Timeline {
-  private _collapsedSegmentKeys = new SvelteSet<TimeSegmentKey>();
+  private _collapsedSegmentKeys = $state.raw<readonly CollapsedSegmentKey[]>(
+    [],
+  );
   private _hasUserToggled = false;
 
   private _getFullEventHistory: () => WorkflowEvents;
@@ -110,6 +156,10 @@ export class Timeline {
       }),
   );
 
+  // Kept apart from `segments` so a clock tick, which only moves the end, skips
+  // re-parsing every group's event times.
+  private readonly _groupSpans = $derived(buildGroupSpans(this.lazyGroups));
+
   readonly segments = $derived.by<TimeSegment[]>(() => {
     // While history is still streaming, the event-derived gaps shift on every
     // page, which reprojects every already-placed event and forces a full-canvas
@@ -120,47 +170,72 @@ export class Timeline {
     }
     return buildTimeSegments({
       workflowTimespan: this.workflowTimespan,
-      lazyGroups: this.lazyGroups,
+      groupSpans: this._groupSpans,
     });
   });
 
-  // Raw set membership (not isTimeSegmentCollapsed): the guarded check reads this
+  // Raw membership (not isTimeSegmentCollapsed): the guarded check reads this
   // value so it'd be circular, and using raw membership keeps the denominator
   // stable so expanding one gap can't cascade borderline gaps open.
-  readonly expandedDurationMs = $derived.by(() =>
-    this.segments.reduce(
-      (sum, segment) =>
-        this._isSegmentCollapsedRaw(segment)
-          ? sum
-          : sum + segment.timespan.durationMs,
-      0,
-    ),
-  );
+  readonly expandedDurationMs = $derived.by(() => {
+    const segments = this.segments;
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    if (!first || !last) {
+      return 0;
+    }
 
-  private _isSegmentCollapsedRaw(segment: TimeSegment): boolean {
-    return this._collapsedSegmentKeys.has(segment.timespan.key);
-  }
-
-  isTimeSegmentCollapsible(segment: TimeSegment): boolean {
-    if (segment.kind !== 'inactive') return false;
-    if (this.segments.length <= 1) return false;
-    if (this.expandedDurationMs <= 0) return false;
+    let collapsedDurationMs = 0;
+    for (const { key, startTimeMs } of this._collapsedSegmentKeys) {
+      const segment = findSegmentStartingAt(segments, startTimeMs);
+      if (segment?.timespan.key === key) {
+        collapsedDurationMs += segment.timespan.durationMs;
+      }
+    }
 
     return (
-      segment.timespan.durationMs / this.expandedDurationMs >=
-      this._getDurationThresholdRatio()
+      last.timespan.endTimeMs - first.timespan.startTimeMs - collapsedDurationMs
+    );
+  });
+
+  isTimeSegmentCollapsible(segment: TimeSegment): boolean {
+    if (this.segments.length <= 1) return false;
+
+    return isCollapsibleAt(
+      segment,
+      this.expandedDurationMs,
+      this._getDurationThresholdRatio(),
     );
   }
 
   isTimeSegmentCollapsed(segment: TimeSegment): boolean {
     return (
-      this._isSegmentCollapsedRaw(segment) &&
+      hasKey(this._collapsedSegmentKeys, segment.timespan.key) &&
       this.isTimeSegmentCollapsible(segment)
     );
   }
 
+  readonly collapsibleSegmentIndexes = $derived.by<number[]>(() => {
+    const segments = this.segments;
+    if (segments.length <= 1) {
+      return [];
+    }
+
+    const expandedDurationMs = this.expandedDurationMs;
+    const durationThresholdRatio = this._getDurationThresholdRatio();
+    const indexes: number[] = [];
+    for (let i = 0; i < segments.length; i++) {
+      if (
+        isCollapsibleAt(segments[i], expandedDurationMs, durationThresholdRatio)
+      ) {
+        indexes.push(i);
+      }
+    }
+    return indexes;
+  });
+
   readonly collapsibleSegments = $derived(
-    this.segments.filter((segment) => this.isTimeSegmentCollapsible(segment)),
+    this.collapsibleSegmentIndexes.map((index) => this.segments[index]),
   );
 
   readonly hasCollapsibleSegments = $derived(
@@ -176,17 +251,18 @@ export class Timeline {
 
   toggleTimeSegment(segment: TimeSegment): void {
     this._hasUserToggled = true;
-    const key = segment.timespan.key;
-    if (this._collapsedSegmentKeys.has(key)) {
-      this._collapsedSegmentKeys.delete(key);
-    } else {
-      this._collapsedSegmentKeys.add(key);
-    }
+    const { key, startTimeMs } = segment.timespan;
+    this._collapsedSegmentKeys = hasKey(this._collapsedSegmentKeys, key)
+      ? this._collapsedSegmentKeys.filter((collapsed) => collapsed.key !== key)
+      : [...this._collapsedSegmentKeys, { key, startTimeMs }];
   }
 
   expandAllSegments(): void {
     this._hasUserToggled = true;
-    this._collapsedSegmentKeys.clear();
+    if (this._collapsedSegmentKeys.length === 0) {
+      return;
+    }
+    this._collapsedSegmentKeys = [];
   }
 
   collapseAllSegments(): void {
@@ -201,19 +277,38 @@ export class Timeline {
 
   private _collapseAllSegments(): void {
     // Doesn't set _hasUserToggled — only public methods do.
+    const segments = this.segments;
+    if (segments.length <= 1) {
+      return;
+    }
+
+    const durationThresholdRatio = this._getDurationThresholdRatio();
+    const collapsedSegmentKeys = [...this._collapsedSegmentKeys];
+    let expandedDurationMs = this.expandedDurationMs;
+
     // Loops because collapsing shrinks expandedDurationMs, which can push more
     // segments past the threshold.
-    let collapsed = true;
-    while (collapsed) {
-      collapsed = false;
-      for (const segment of this.segments) {
-        const key = segment.timespan.key;
-        if (this._collapsedSegmentKeys.has(key)) continue;
-        if (this.isTimeSegmentCollapsible(segment)) {
-          this._collapsedSegmentKeys.add(key);
-          collapsed = true;
+    let collapsedInPass = true;
+    while (collapsedInPass) {
+      collapsedInPass = false;
+      for (const segment of segments) {
+        if (
+          !isCollapsibleAt(segment, expandedDurationMs, durationThresholdRatio)
+        ) {
+          continue;
         }
+        const { key, startTimeMs, durationMs } = segment.timespan;
+        if (hasKey(collapsedSegmentKeys, key)) {
+          continue;
+        }
+        collapsedSegmentKeys.push({ key, startTimeMs });
+        expandedDurationMs -= durationMs;
+        collapsedInPass = true;
       }
+    }
+
+    if (collapsedSegmentKeys.length > this._collapsedSegmentKeys.length) {
+      this._collapsedSegmentKeys = collapsedSegmentKeys;
     }
   }
 }
