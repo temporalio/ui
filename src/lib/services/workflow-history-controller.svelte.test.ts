@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HistoryEvent } from '$lib/types/events';
 import type { WorkflowExecution } from '$lib/types/workflows';
+import { retryWithBackoff } from '$lib/utilities/retry-with-backoff';
 
 import {
   fetchBidirectional,
@@ -23,6 +24,9 @@ vi.mock('./fetch-bidirectional', () => ({
   fetchHistoryTail: vi.fn(),
 }));
 vi.mock('./live-poll', () => ({ runLivePoll: vi.fn() }));
+vi.mock('$lib/utilities/retry-with-backoff', () => ({
+  retryWithBackoff: vi.fn(),
+}));
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => {};
@@ -157,6 +161,9 @@ beforeEach(() => {
       tails.push({ options, result });
       return result.promise;
     });
+  vi.mocked(retryWithBackoff)
+    .mockReset()
+    .mockImplementation((request, signal) => request(signal));
   vi.mocked(fetchBidirectional)
     .mockReset()
     .mockImplementation((options) => {
@@ -578,6 +585,31 @@ describe('WorkflowHistoryController', () => {
       expect(poll(0).options.signal.aborted).toBe(false);
       expect(poll(1).options.signal.aborted).toBe(true);
       expect(poll(1).options.runId).toBe('run-2');
+    });
+
+    it('retries a failed tail request before failing the load', async () => {
+      vi.mocked(retryWithBackoff).mockImplementationOnce(
+        async (request, signal) => {
+          try {
+            return await request(signal);
+          } catch {
+            return request(signal);
+          }
+        },
+      );
+      const { controller } = createController();
+      const load = controller.load(workflow('run-1', true));
+      tail(0).result.reject(new Error('blip'));
+      await settle();
+      tail(1).result.resolve(tailEvents([1, 2, 3]));
+      await load;
+
+      expect(controller.error).toBeNull();
+      expect(controller.fetchComplete).toBe(true);
+      expect(poll(0).options.signal.aborted).toBe(false);
+      expect(tail(1).options.signal).toBe(
+        vi.mocked(retryWithBackoff).mock.calls[0][1],
+      );
     });
 
     it('stops polling and keeps the error after the tail fails', async () => {

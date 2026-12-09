@@ -127,16 +127,10 @@ export const fetchBidirectional = async ({
     resumePause = undefined;
   };
 
-  const isPaused = () => pauseLatch !== null;
-
-  const stopCursors = () => {
-    ascCtrl.abort();
-    descCtrl.abort();
-  };
-
   const onAbort = () => {
     rootCtrl.abort();
-    stopCursors();
+    ascCtrl.abort();
+    descCtrl.abort();
     releasePause();
   };
   signal?.addEventListener('abort', onAbort);
@@ -169,9 +163,6 @@ export const fetchBidirectional = async ({
         resumePause = resolve;
       });
       onPause({ resume: releasePause });
-      if (failure && isPaused()) {
-        stopCursors();
-      }
     }
   };
 
@@ -212,9 +203,6 @@ export const fetchBidirectional = async ({
         error instanceof Error || isNetworkError(error)
           ? error
           : new Error(getErrorMessage(error));
-      if (pauseLatch) {
-        stopCursors();
-      }
     }
   };
 

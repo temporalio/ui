@@ -8,6 +8,7 @@ import type {
   WorkflowExecutionIdentity,
 } from '$lib/types/workflows';
 import { isWorkflowCloseEvent } from '$lib/utilities/is-event-type';
+import { retryWithBackoff } from '$lib/utilities/retry-with-backoff';
 import { routeForApi } from '$lib/utilities/route-for-api';
 import { toError } from '$lib/utilities/to-error';
 
@@ -326,11 +327,15 @@ export class WorkflowHistoryController {
 
   private async _loadTail(session: HistoryLoadSession): Promise<void> {
     try {
-      const events = await fetchHistoryTail({
-        ...this.workflowExecutionIdentity,
-        signal: session.fetchAbortController.signal,
-        maximumPageSize: this._maximumPageSize,
-      });
+      const events = await retryWithBackoff(
+        (signal) =>
+          fetchHistoryTail({
+            ...this.workflowExecutionIdentity,
+            signal,
+            maximumPageSize: this._maximumPageSize,
+          }),
+        session.fetchAbortController.signal,
+      );
       if (!this._isCurrent(session)) {
         return;
       }

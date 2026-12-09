@@ -172,6 +172,12 @@ describe('fetchBidirectional progress', () => {
 // Abort
 // ---------------------------------------------------------------------------
 
+async function flush() {
+  for (let i = 0; i < 5; i++) {
+    await Promise.resolve();
+  }
+}
+
 function deferred<T>() {
   let resolve: (value: T) => void = () => {
     throw new Error('Deferred promise is not initialized.');
@@ -276,33 +282,48 @@ describe('fetchBidirectional failure recovery', () => {
     },
   );
 
-  it('stops the healthy cursor at the pause threshold after a failure', async () => {
-    const error = new Error('ascending failed');
+  it('keeps the healthy cursor paused after a failure and lets it finish on resume', async () => {
     let descendingCalls = 0;
+    const pages = [
+      [6, 5],
+      [4, 3],
+      [2, 1],
+    ];
     requestFromAPI.mockImplementation((url: string) => {
-      if (url === 'asc') return Promise.reject(error);
+      if (url === 'asc') return Promise.reject(new Error('ascending failed'));
+      const ids = pages[descendingCalls];
       descendingCalls++;
       return Promise.resolve(
         descPage(
-          descendingCalls === 1 ? [6, 5] : [4, 3],
-          `d${descendingCalls + 1}`,
+          ids,
+          descendingCalls < pages.length ? `d${descendingCalls + 1}` : '',
         ),
       );
     });
-    const onPause = vi.fn();
+    const paused = deferred<PauseHandle>();
+    const received: string[] = [];
+    let settled = false;
 
-    await expect(
-      fetchBidirectional({
-        namespace: 'ns',
-        workflowId: 'wf',
-        runId: 'run',
-        pauseAfterPages: 2,
-        onPause,
-        onRawPage: vi.fn(),
-      }),
-    ).rejects.toBe(error);
+    const done = fetchBidirectional({
+      namespace: 'ns',
+      workflowId: 'wf',
+      runId: 'run',
+      pauseAfterPages: 2,
+      onPause: (handle) => paused.resolve(handle),
+      onRawPage: (events) =>
+        received.push(...events.map((event) => event.eventId)),
+    }).finally(() => (settled = true));
+    const handle = await paused.promise;
+    await flush();
+
+    expect(settled).toBe(false);
     expect(descendingCalls).toBe(2);
-    expect(onPause).toHaveBeenCalledTimes(1);
+
+    handle.resume();
+    await done;
+
+    expect(descendingCalls).toBe(3);
+    expect(received).toEqual(['6', '5', '4', '3', '2', '1']);
   });
 
   it('lets the healthy cursor finish after a failure when the pause is released immediately', async () => {
@@ -465,10 +486,9 @@ describe('fetchBidirectional failure recovery', () => {
     ).rejects.toBe(error);
   });
 
-  it('stops a paused cursor and rejects when the other cursor fails', async () => {
+  it('lets a paused cursor finish after the other cursor fails', async () => {
     const failingPage = deferred<ReturnType<typeof ascPage>>();
-    const paused = deferred<void>();
-    const onPause = vi.fn(() => paused.resolve());
+    const paused = deferred<PauseHandle>();
     const onRawPage = vi.fn();
     let descendingCalls = 0;
     requestFromAPI.mockImplementation((url: string) => {
@@ -485,20 +505,22 @@ describe('fetchBidirectional failure recovery', () => {
       runId: 'run',
       onRawPage,
       pauseAfterPages: 1,
-      onPause,
+      onPause: (handle) => paused.resolve(handle),
     });
-    await paused.promise;
-    const error = new Error('ascending failed while descending paused');
-    failingPage.reject(error);
+    const handle = await paused.promise;
+    failingPage.reject(new Error('ascending failed while descending paused'));
+    await flush();
+    expect(descendingCalls).toBe(1);
 
-    await expect(done).rejects.toBe(error);
+    handle.resume();
+    await done;
+
     expect(
       onRawPage.mock.calls.flatMap(([events]) =>
         events.map((event: ReturnType<typeof makeEvent>) => event.eventId),
       ),
-    ).toEqual(['4', '3']);
-    expect(descendingCalls).toBe(1);
-    expect(onPause).toHaveBeenCalledTimes(1);
+    ).toEqual(['4', '3', '2', '1']);
+    expect(descendingCalls).toBe(2);
   });
 
   it.each(['onRawPage', 'onProgress', 'onPause'])(

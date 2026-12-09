@@ -5,7 +5,10 @@ import {
   lifecycleStatusOf,
 } from '$lib/services/grouped-event-buffer';
 import type { EventTypeCategory } from '$lib/types/events';
-import { isSucceededGroup } from '$lib/utilities/get-failed-or-pending';
+import {
+  isFailedGroup,
+  isSucceededGroup,
+} from '$lib/utilities/get-failed-or-pending';
 
 export type RunCounts = {
   activities: number;
@@ -56,8 +59,8 @@ export const countRunGroups = (groups: readonly LazyGroup[]): RunCounts => {
       counts[count]++;
     }
     counts.succeeded += Number(isSucceededGroup(group));
-    const { failed, timedOut, highestAttempt } = lifecycleStatusOf(group);
-    counts.failed += Number(failed) + Number(timedOut);
+    counts.failed += Number(isFailedGroup(group));
+    const { highestAttempt } = lifecycleStatusOf(group);
     counts.retried += lifecycleRetries(highestAttempt, group);
   }
 

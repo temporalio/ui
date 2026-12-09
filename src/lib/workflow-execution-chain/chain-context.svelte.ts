@@ -2,8 +2,8 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import type { HistoryEvent } from '$lib/types/events';
 import type { WorkflowExecution } from '$lib/types/workflows';
+import { retryWithBackoff } from '$lib/utilities/retry-with-backoff';
 
-import { retryWithBackoff } from './retry-with-backoff';
 import type {
   ChainClient,
   ChainEvent,

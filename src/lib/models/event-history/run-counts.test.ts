@@ -13,7 +13,10 @@ import {
   makeActivityTimeoutGroup,
   makeChildWorkflowGroup,
   makeLocalActivityGroup,
+  makeNexusOperationCompleted,
   makeNexusOperationGroup,
+  makeNexusOperationScheduled,
+  makeNexusOperationStarted,
   makeTimerGroup,
   makeWorkflowStarted,
   makeWorkflowTaskGroup,
@@ -69,6 +72,31 @@ const failedActivity = (startId: number): HistoryEvent[] => [
       failure: { message: 'boom' },
     },
   } as unknown as HistoryEvent,
+];
+
+const nexusEvent = (
+  eventId: number,
+  eventType: string,
+  scheduledEventId: number,
+): HistoryEvent =>
+  ({
+    ...makeWorkflowStarted(eventId),
+    eventType,
+    [`${eventType[0].toLowerCase()}${eventType.slice(1)}EventAttributes`]: {
+      scheduledEventId: String(scheduledEventId),
+    },
+  }) as unknown as HistoryEvent;
+
+const nexusWithFailedCancelRequest = (
+  startId: number,
+  outcome: 'Completed' | 'TimedOut',
+): HistoryEvent[] => [
+  makeNexusOperationScheduled(startId),
+  makeNexusOperationStarted(startId + 1, startId),
+  nexusEvent(startId + 2, 'NexusOperationCancelRequestFailed', startId),
+  outcome === 'Completed'
+    ? makeNexusOperationCompleted(startId + 3, startId)
+    : nexusEvent(startId + 3, 'NexusOperationTimedOut', startId),
 ];
 
 describe('countRunGroups', () => {
@@ -169,5 +197,23 @@ describe('countRunGroups', () => {
     ]);
 
     expect(countRunGroups(groups).failed).toBe(3);
+  });
+
+  it('counts a group that completes after a failed cancel request as succeeded only', () => {
+    const groups = groupsFor([
+      makeWorkflowStarted(1),
+      ...nexusWithFailedCancelRequest(2, 'Completed'),
+    ]);
+
+    expect(countRunGroups(groups)).toMatchObject({ succeeded: 1, failed: 0 });
+  });
+
+  it('counts a group that times out after a failed cancel request as failed once', () => {
+    const groups = groupsFor([
+      makeWorkflowStarted(1),
+      ...nexusWithFailedCancelRequest(2, 'TimedOut'),
+    ]);
+
+    expect(countRunGroups(groups)).toMatchObject({ succeeded: 0, failed: 1 });
   });
 });
