@@ -17,7 +17,7 @@
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getIdentity } from '$lib/utilities/core-context';
   import { isNetworkError } from '$lib/utilities/is-network-error';
-  import { minimumVersionRequired } from '$lib/utilities/version-check';
+  import { meetsMinimumVersion } from '$lib/utilities/version-check';
 
   interface Props {
     open: boolean;
@@ -108,7 +108,7 @@
           <Option value={event.id}>{event.id} - {event.eventType}</Option>
         {/each}
       </Select>
-      {#if $isCloud || minimumVersionRequired('1.24.0', $temporalVersion)}
+      {#if $isCloud || meetsMinimumVersion('1.24.0', $temporalVersion)}
         <Checkbox
           id="reset-exclude-signals-checkbox"
           data-testid="reset-exclude-signals-checkbox"

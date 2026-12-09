@@ -10,7 +10,7 @@ import {
   type SearchAttributeType,
   type WorkflowExecution,
 } from '$lib/types/workflows';
-import { minimumVersionRequired } from '$lib/utilities/version-check';
+import { meetsMinimumVersion } from '$lib/utilities/version-check';
 
 type SearchAttributesStore = {
   customAttributes: SearchAttributes;
@@ -33,7 +33,7 @@ export const searchAttributes: Readable<SearchAttributes> = derived(
 export const scheduleSearchAttributes: Readable<SearchAttributes> = derived(
   [allSearchAttributes, isCloud, temporalVersion],
   ([$allSearchAttributes, $isCloud, $temporalVersion]) => ({
-    ...(($isCloud || minimumVersionRequired('1.25.0', $temporalVersion)) && {
+    ...(($isCloud || meetsMinimumVersion('1.25.0', $temporalVersion)) && {
       ScheduleId: SEARCH_ATTRIBUTE_TYPE.KEYWORD,
     }),
     TemporalSchedulePaused: SEARCH_ATTRIBUTE_TYPE.BOOL,

@@ -3,7 +3,7 @@
 
   import { isCloud } from '$lib/stores/advanced-visibility';
   import { temporalVersion } from '$lib/stores/versions';
-  import { minimumVersionRequired } from '$lib/utilities/version-check';
+  import { meetsMinimumVersion } from '$lib/utilities/version-check';
 
   let {
     minimumVersion,
@@ -16,7 +16,7 @@
   } = $props();
 </script>
 
-{#if $isCloud || minimumVersionRequired(minimumVersion, $temporalVersion)}
+{#if $isCloud || meetsMinimumVersion(minimumVersion, $temporalVersion)}
   {@render children?.()}
 {:else}
   {@render fallback?.()}

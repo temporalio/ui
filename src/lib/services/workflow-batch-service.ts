@@ -6,7 +6,7 @@ import { temporalVersion } from '$lib/stores/versions';
 import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
 import { routeForApi } from '$lib/utilities/route-for-api';
-import { isVersionNewer } from '$lib/utilities/version-check';
+import { meetsMinimumVersion } from '$lib/utilities/version-check';
 
 import type {
   StartBatchOperationRequest,
@@ -99,7 +99,7 @@ const createBatchOperationRequest = (
   };
 
   if (options.workflows) {
-    if (isVersionNewer(get(temporalVersion), '1.19')) {
+    if (meetsMinimumVersion('1.20', get(temporalVersion))) {
       return {
         ...body,
         executions: options.workflows.map(toWorkflowExecutionInput),

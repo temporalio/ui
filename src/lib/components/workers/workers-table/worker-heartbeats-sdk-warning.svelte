@@ -4,7 +4,7 @@
   import { translate } from '$lib/i18n/translate';
   import { IconHeartbeat } from '$lib/io/icon';
   import { sdkInfo } from '$lib/stores/events';
-  import { minimumVersionRequired } from '$lib/utilities/version-check';
+  import { meetsMinimumVersion } from '$lib/utilities/version-check';
 
   const supportedVersions = [
     {
@@ -62,7 +62,7 @@
     <h5>{translate('workers.no-worker-heartbeats')}</h5>
     {#if currentSdk}
       {@const { href, sdk, version } = currentSdk}
-      {#if !minimumVersionRequired(version, $sdkInfo.version)}
+      {#if !meetsMinimumVersion(version, $sdkInfo.version)}
         <p class="flex flex-row gap-1 text-secondary">
           {translate('workers.worker-heartbeats-sdk-link-preface')}
           <Link newTab {href}>
