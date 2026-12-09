@@ -99,17 +99,18 @@ const createBatchOperationRequest = (
   };
 
   if (options.workflows) {
-    if (meetsMinimumVersion('1.20', get(temporalVersion))) {
-      return {
-        ...body,
-        executions: options.workflows.map(toWorkflowExecutionInput),
-      };
-    } else {
+    const version = get(temporalVersion);
+    if (version && !meetsMinimumVersion('1.20', version)) {
       return {
         ...body,
         visibilityQuery: queryFromWorkflows(options.workflows),
       };
     }
+
+    return {
+      ...body,
+      executions: options.workflows.map(toWorkflowExecutionInput),
+    };
   } else if (options.query) {
     return {
       ...body,
