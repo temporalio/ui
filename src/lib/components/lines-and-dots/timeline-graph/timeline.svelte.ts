@@ -13,15 +13,15 @@ const DEFAULT_DURATION_THRESHOLD_RATIO = 0.1;
 
 // The start time lets lookups binary-search the segments instead of building
 // every segment's key.
-interface CollapsedSegmentKey {
+interface CollapsedSegment {
   key: TimeSegmentKey;
   startTimeMs: number;
 }
 
 const hasKey = (
-  collapsedSegmentKeys: readonly CollapsedSegmentKey[],
+  collapsedSegments: readonly CollapsedSegment[],
   key: TimeSegmentKey,
-): boolean => collapsedSegmentKeys.some((collapsed) => collapsed.key === key);
+): boolean => collapsedSegments.some((collapsed) => collapsed.key === key);
 
 function isCollapsibleAt(
   segment: TimeSegment,
@@ -68,9 +68,7 @@ interface TimelineInit {
 }
 
 export class Timeline {
-  private _collapsedSegmentKeys = $state.raw<readonly CollapsedSegmentKey[]>(
-    [],
-  );
+  private _collapsedSegments = $state.raw<readonly CollapsedSegment[]>([]);
   private _hasUserToggled = false;
 
   private _getFullEventHistory: () => WorkflowEvents;
@@ -186,7 +184,7 @@ export class Timeline {
     }
 
     let collapsedDurationMs = 0;
-    for (const { key, startTimeMs } of this._collapsedSegmentKeys) {
+    for (const { key, startTimeMs } of this._collapsedSegments) {
       const segment = findSegmentStartingAt(segments, startTimeMs);
       if (segment?.timespan.key === key) {
         collapsedDurationMs += segment.timespan.durationMs;
@@ -199,7 +197,9 @@ export class Timeline {
   });
 
   isTimeSegmentCollapsible(segment: TimeSegment): boolean {
-    if (this.segments.length <= 1) return false;
+    if (this.segments.length <= 1) {
+      return false;
+    }
 
     return isCollapsibleAt(
       segment,
@@ -208,9 +208,15 @@ export class Timeline {
     );
   }
 
+  // Ignores collapsibility: a segment toggled while collapsible stays marked
+  // after it drops below the threshold.
+  isTimeSegmentMarkedCollapsed(segment: TimeSegment): boolean {
+    return hasKey(this._collapsedSegments, segment.timespan.key);
+  }
+
   isTimeSegmentCollapsed(segment: TimeSegment): boolean {
     return (
-      hasKey(this._collapsedSegmentKeys, segment.timespan.key) &&
+      this.isTimeSegmentMarkedCollapsed(segment) &&
       this.isTimeSegmentCollapsible(segment)
     );
   }
@@ -252,17 +258,17 @@ export class Timeline {
   toggleTimeSegment(segment: TimeSegment): void {
     this._hasUserToggled = true;
     const { key, startTimeMs } = segment.timespan;
-    this._collapsedSegmentKeys = hasKey(this._collapsedSegmentKeys, key)
-      ? this._collapsedSegmentKeys.filter((collapsed) => collapsed.key !== key)
-      : [...this._collapsedSegmentKeys, { key, startTimeMs }];
+    this._collapsedSegments = hasKey(this._collapsedSegments, key)
+      ? this._collapsedSegments.filter((collapsed) => collapsed.key !== key)
+      : [...this._collapsedSegments, { key, startTimeMs }];
   }
 
   expandAllSegments(): void {
     this._hasUserToggled = true;
-    if (this._collapsedSegmentKeys.length === 0) {
+    if (this._collapsedSegments.length === 0) {
       return;
     }
-    this._collapsedSegmentKeys = [];
+    this._collapsedSegments = [];
   }
 
   collapseAllSegments(): void {
@@ -283,7 +289,7 @@ export class Timeline {
     }
 
     const durationThresholdRatio = this._getDurationThresholdRatio();
-    const collapsedSegmentKeys = [...this._collapsedSegmentKeys];
+    const collapsedSegments = [...this._collapsedSegments];
     let expandedDurationMs = this.expandedDurationMs;
 
     // Loops because collapsing shrinks expandedDurationMs, which can push more
@@ -298,17 +304,17 @@ export class Timeline {
           continue;
         }
         const { key, startTimeMs, durationMs } = segment.timespan;
-        if (hasKey(collapsedSegmentKeys, key)) {
+        if (hasKey(collapsedSegments, key)) {
           continue;
         }
-        collapsedSegmentKeys.push({ key, startTimeMs });
+        collapsedSegments.push({ key, startTimeMs });
         expandedDurationMs -= durationMs;
         collapsedInPass = true;
       }
     }
 
-    if (collapsedSegmentKeys.length > this._collapsedSegmentKeys.length) {
-      this._collapsedSegmentKeys = collapsedSegmentKeys;
+    if (collapsedSegments.length > this._collapsedSegments.length) {
+      this._collapsedSegments = collapsedSegments;
     }
   }
 }

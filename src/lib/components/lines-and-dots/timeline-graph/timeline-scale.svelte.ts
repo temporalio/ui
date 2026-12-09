@@ -39,7 +39,8 @@ export class TimelineScale {
     buildScaledSegments({
       segments: this._timeline.segments,
       collapsibleSegmentIndexes: this._timeline.collapsibleSegmentIndexes,
-      isCollapsed: (segment) => this._timeline.isTimeSegmentCollapsed(segment),
+      isMarkedCollapsed: (segment) =>
+        this._timeline.isTimeSegmentMarkedCollapsed(segment),
       widthPx: this._viewport.widthPx,
       collapsedPx: this._getCollapsedPx(),
     }),
@@ -123,7 +124,7 @@ type UnscaledSegment = Omit<ScaledSegment, 'startPx' | 'endPx'>;
 function mergeSegments(
   segments: TimeSegment[],
   collapsibleSegmentIndexes: number[],
-  isCollapsed: (segment: TimeSegment) => boolean,
+  isMarkedCollapsed: (segment: TimeSegment) => boolean,
 ): UnscaledSegment[] {
   const merged: UnscaledSegment[] = [];
   let runStartIndex = 0;
@@ -149,7 +150,7 @@ function mergeSegments(
       key: segment.timespan.key,
       startTimeMs: segment.timespan.startTimeMs,
       endTimeMs: segment.timespan.endTimeMs,
-      isCollapsed: isCollapsed(segment),
+      isCollapsed: isMarkedCollapsed(segment),
       isCollapsible: true,
     });
     runStartIndex = index + 1;
@@ -162,20 +163,20 @@ function mergeSegments(
 function buildScaledSegments({
   segments,
   collapsibleSegmentIndexes,
-  isCollapsed,
+  isMarkedCollapsed,
   widthPx,
   collapsedPx,
 }: {
   segments: TimeSegment[];
   collapsibleSegmentIndexes: number[];
-  isCollapsed: (segment: TimeSegment) => boolean;
+  isMarkedCollapsed: (segment: TimeSegment) => boolean;
   widthPx: number;
   collapsedPx: number;
 }): ScaledSegment[] {
   const merged = mergeSegments(
     segments,
     collapsibleSegmentIndexes,
-    isCollapsed,
+    isMarkedCollapsed,
   );
 
   let collapsedTotalPx = 0;
