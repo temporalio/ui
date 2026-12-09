@@ -53,7 +53,7 @@ import type {
 } from '$lib/types/api';
 
 import { getApiOrigin } from './get-api-origin';
-import { minimumVersionRequired } from './version-check';
+import { meetsMinimumVersion } from './version-check';
 
 const replaceNamespaceInApiUrl = (
   apiUrl: string,
@@ -110,7 +110,7 @@ const encode = (
     (acc, key) => {
       const k = key as keyof typeof acc;
       const v = (parameters as Record<string, string>)[key];
-      if (version && minimumVersionRequired('2.23.0', version)) {
+      if (version && meetsMinimumVersion('2.23.0', version)) {
         acc[k] = encodeURIComponent(v);
       } else {
         acc[k] = encodeURIComponent(encodeURIComponent(v));

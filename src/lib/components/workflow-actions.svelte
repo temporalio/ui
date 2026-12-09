@@ -23,7 +23,7 @@
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import { routeForWorkflowStart } from '$lib/utilities/route-for';
-  import { minimumVersionRequired } from '$lib/utilities/version-check';
+  import { meetsMinimumVersion } from '$lib/utilities/version-check';
   import { workflowCancelEnabled } from '$lib/utilities/workflow-cancel-enabled';
   import { workflowCreateDisabled } from '$lib/utilities/workflow-create-disabled';
   import { workflowPauseEnabled } from '$lib/utilities/workflow-pause-enabled';
@@ -73,7 +73,7 @@
 
   // https://github.com/temporalio/temporal/releases/tag/v1.27.1
   let canResetWithPendingChildWorkflows = $derived(
-    minimumVersionRequired('1.27.1', $temporalVersion) ||
+    meetsMinimumVersion('1.27.1', $temporalVersion) ||
       $isCloud ||
       workflow.pendingChildren.length === 0,
   );

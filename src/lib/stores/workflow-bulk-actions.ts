@@ -1,6 +1,6 @@
 import { derived } from 'svelte/store';
 
-import { isVersionNewer } from '$lib/utilities/version-check';
+import { meetsMinimumVersion } from '$lib/utilities/version-check';
 import { workflowBulkActionsEnabled } from '$lib/utilities/workflow-bulk-actions-enabled';
 
 import { isCloud, supportsAdvancedVisibility } from './advanced-visibility';
@@ -10,7 +10,7 @@ import { temporalVersion } from './versions';
 export const supportsWorkflowBulkActions = derived(
   [temporalVersion, supportsAdvancedVisibility, settings, isCloud],
   ([$temporalVersion, $supportsAdvancedVisibility, $settings, $isCloud]) =>
-    ($isCloud ? true : isVersionNewer($temporalVersion, '1.18.0')) &&
+    ($isCloud || meetsMinimumVersion('1.18.1', $temporalVersion)) &&
     $supportsAdvancedVisibility &&
     workflowBulkActionsEnabled($settings),
 );

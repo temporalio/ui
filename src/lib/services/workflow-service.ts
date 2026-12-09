@@ -69,10 +69,7 @@ import { toListWorkflowQuery } from '$lib/utilities/query/list-workflow-query';
 import type { ErrorCallback } from '$lib/utilities/request-from-api';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
 import { base, pathForApi, routeForApi } from '$lib/utilities/route-for-api';
-import {
-  isVersionNewer,
-  minimumVersionRequired,
-} from '$lib/utilities/version-check';
+import { meetsMinimumVersion } from '$lib/utilities/version-check';
 
 import { fetchInitialEvent } from './events-service';
 import { fetchWorkflowCountByExecutionStatus } from './workflow-counts';
@@ -460,7 +457,7 @@ export async function signalWorkflow({
   const payloads = await encodePayloads({ input, encoding, messageType });
   const settings = get(page).data.settings;
   const version = settings?.version ?? '';
-  const newVersion = isVersionNewer(version, '2.22');
+  const newVersion = meetsMinimumVersion('2.23', version);
   const body = {
     signalName: name,
     input: {
@@ -562,7 +559,7 @@ export async function resetWorkflow({
     ...(identity && { identity }),
   };
 
-  if (get(isCloud) || minimumVersionRequired('1.24.0', get(temporalVersion))) {
+  if (get(isCloud) || meetsMinimumVersion('1.24.0', get(temporalVersion))) {
     const resetReapplyExcludeTypes: ResetWorkflowRequest['resetReapplyExcludeTypes'] =
       [];
 

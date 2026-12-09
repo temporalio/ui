@@ -5,7 +5,6 @@ import {
   combineFilters,
   toListWorkflowFilters,
 } from './to-list-workflow-filters';
-import { isVersionNewer } from '../version-check';
 
 describe('toListWorkflowQueryFromFilters', () => {
   beforeEach(() => {
@@ -167,12 +166,7 @@ describe('toListWorkflowQueryFromFilters', () => {
         value: '2 days',
       },
     ];
-
-    const supportsAdvancedVisibility = isVersionNewer('1.20', '1.19');
-    const query = toListWorkflowQueryFromFilters(
-      filters,
-      supportsAdvancedVisibility,
-    );
+    const query = toListWorkflowQueryFromFilters(filters, true);
     expect(query).toBe('StartTime > "2019-12-30T00:00:00.000Z"');
   });
 
@@ -195,11 +189,7 @@ describe('toListWorkflowQueryFromFilters', () => {
         value: '2 days',
       },
     ];
-    const supportsAdvancedVisibility = isVersionNewer('1.20', '1.19');
-    const query = toListWorkflowQueryFromFilters(
-      combineFilters(filters),
-      supportsAdvancedVisibility,
-    );
+    const query = toListWorkflowQueryFromFilters(combineFilters(filters), true);
     expect(query).toBe(
       '`WorkflowType`="cronWorkflow" AND StartTime > "2019-12-30T00:00:00.000Z"',
     );

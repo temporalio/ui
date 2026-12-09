@@ -14,7 +14,7 @@
   import { temporalVersion } from '$lib/stores/versions';
   import { workflowCount, workflowsQuery } from '$lib/stores/workflows';
   import type { WorkflowExecution } from '$lib/types/workflows';
-  import { minimumVersionRequired } from '$lib/utilities/version-check';
+  import { meetsMinimumVersion } from '$lib/utilities/version-check';
   import { workflowCancelEnabled } from '$lib/utilities/workflow-cancel-enabled';
   import { workflowResetEnabled } from '$lib/utilities/workflow-reset-enabled';
   import { workflowTerminateEnabled } from '$lib/utilities/workflow-terminate-enabled';
@@ -46,7 +46,7 @@
   );
 
   const resetSupported = $derived(
-    $isCloud || minimumVersionRequired('1.23.0', $temporalVersion),
+    $isCloud || meetsMinimumVersion('1.23.0', $temporalVersion),
   );
 
   const resetEnabled = $derived(
