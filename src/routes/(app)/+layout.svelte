@@ -110,9 +110,11 @@
   );
 
   const nexusOperationsLinkHidden = $derived.by(() => {
-    const namespace = $namespaces.find(
-      (namespace) => namespace.namespaceInfo?.name === activeNamespaceName,
-    );
+    const namespace: Namespace | undefined =
+      page.data?.namespace ??
+      $namespaces.find(
+        (namespace) => namespace.namespaceInfo?.name === activeNamespaceName,
+      );
     const capabilityState = namespaceCapabilityState(
       namespace?.namespaceInfo?.capabilities ?? undefined,
       'standaloneNexusOperation',
