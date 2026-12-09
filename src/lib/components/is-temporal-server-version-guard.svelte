@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  import { isCloud } from '$lib/stores/advanced-visibility';
   import { temporalVersion } from '$lib/stores/versions';
-  import { meetsMinimumVersion } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   let {
     minimumVersion,
@@ -16,7 +15,7 @@
   } = $props();
 </script>
 
-{#if $isCloud || meetsMinimumVersion(minimumVersion, $temporalVersion)}
+{#if serverMeetsMinimumVersion(minimumVersion, $temporalVersion)}
   {@render children?.()}
 {:else}
   {@render fallback?.()}

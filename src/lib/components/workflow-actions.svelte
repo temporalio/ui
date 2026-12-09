@@ -16,14 +16,13 @@
   import MenuContainer from '$lib/holocene/menu/menu-container.svelte';
   import Menu from '$lib/holocene/menu/menu.svelte';
   import { translate } from '$lib/i18n/translate';
-  import { isCloud } from '$lib/stores/advanced-visibility';
   import { resetEvents } from '$lib/stores/events';
   import { temporalVersion } from '$lib/stores/versions';
   import type { WorkflowEvent } from '$lib/types/events';
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import { routeForWorkflowStart } from '$lib/utilities/route-for';
-  import { meetsMinimumVersion } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
   import { workflowCancelEnabled } from '$lib/utilities/workflow-cancel-enabled';
   import { workflowCreateDisabled } from '$lib/utilities/workflow-create-disabled';
   import { workflowPauseEnabled } from '$lib/utilities/workflow-pause-enabled';
@@ -73,8 +72,7 @@
 
   // https://github.com/temporalio/temporal/releases/tag/v1.27.1
   let canResetWithPendingChildWorkflows = $derived(
-    meetsMinimumVersion('1.27.1', $temporalVersion) ||
-      $isCloud ||
+    serverMeetsMinimumVersion('1.27.1', $temporalVersion) ||
       workflow.pendingChildren.length === 0,
   );
 

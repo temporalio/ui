@@ -8,10 +8,6 @@ export const meetsMinimumVersion = (
     return false;
   }
 
-  if (currentVersion === CLOUD_SERVER_VERSION) {
-    return true;
-  }
-
   const [major1, minor1, patch1] = minimumVersion.split('.').map(Number);
   const [major2, minor2, patch2] = currentVersion.split('.').map(Number);
 
@@ -25,3 +21,10 @@ export const meetsMinimumVersion = (
 
   return patch1 === undefined || patch2 >= patch1;
 };
+
+export const serverMeetsMinimumVersion = (
+  minimumVersion: string,
+  serverVersion: string | undefined,
+): boolean =>
+  serverVersion === CLOUD_SERVER_VERSION ||
+  meetsMinimumVersion(minimumVersion, serverVersion);

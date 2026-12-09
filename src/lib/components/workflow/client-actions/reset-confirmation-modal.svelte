@@ -9,7 +9,6 @@
   import { translate } from '$lib/i18n/translate';
   import { Action } from '$lib/models/workflow-actions';
   import { resetWorkflow } from '$lib/services/workflow-service';
-  import { isCloud } from '$lib/stores/advanced-visibility';
   import { resetEvents } from '$lib/stores/events';
   import { resetWorkflows } from '$lib/stores/reset-workflows';
   import { temporalVersion } from '$lib/stores/versions';
@@ -17,7 +16,7 @@
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getIdentity } from '$lib/utilities/core-context';
   import { isNetworkError } from '$lib/utilities/is-network-error';
-  import { meetsMinimumVersion } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   interface Props {
     open: boolean;
@@ -108,7 +107,7 @@
           <Option value={event.id}>{event.id} - {event.eventType}</Option>
         {/each}
       </Select>
-      {#if $isCloud || meetsMinimumVersion('1.24.0', $temporalVersion)}
+      {#if serverMeetsMinimumVersion('1.24.0', $temporalVersion)}
         <Checkbox
           id="reset-exclude-signals-checkbox"
           data-testid="reset-exclude-signals-checkbox"

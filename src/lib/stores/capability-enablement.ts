@@ -2,14 +2,14 @@ import { derived } from 'svelte/store';
 
 import { page } from '$app/stores';
 
-import { meetsMinimumVersion } from '$lib/utilities/version-check';
+import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
 import { temporalVersion } from './versions';
 
 export const prefixSearchEnabled = derived(
   [page, temporalVersion],
   ([$page, $temporalVersion]) => {
-    const serverVersionEnabled = meetsMinimumVersion(
+    const serverVersionEnabled = serverMeetsMinimumVersion(
       '1.23.0',
       $temporalVersion,
     );

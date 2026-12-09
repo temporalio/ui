@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { CLOUD_SERVER_VERSION, meetsMinimumVersion } from './version-check';
+import {
+  CLOUD_SERVER_VERSION,
+  meetsMinimumVersion,
+  serverMeetsMinimumVersion,
+} from './version-check';
 
 describe('meetsMinimumVersion', () => {
   it('should return true when current version is equal to or higher than minimum', () => {
@@ -76,15 +80,29 @@ describe('meetsMinimumVersion', () => {
   });
 });
 
-describe('Temporal Cloud server version', () => {
-  it('should treat "cloud" as meeting any minimum version', () => {
-    expect(meetsMinimumVersion('1.23.0', CLOUD_SERVER_VERSION)).toBe(true);
-    expect(meetsMinimumVersion('1.32.0', CLOUD_SERVER_VERSION)).toBe(true);
-    expect(meetsMinimumVersion('99', CLOUD_SERVER_VERSION)).toBe(true);
+describe('serverMeetsMinimumVersion', () => {
+  it('should compare known server versions against the minimum', () => {
+    expect(serverMeetsMinimumVersion('1.20', '1.20.0')).toBe(true);
+    expect(serverMeetsMinimumVersion('1.20', '1.29.1')).toBe(true);
+    expect(serverMeetsMinimumVersion('1.20', '1.19.3')).toBe(false);
+    expect(serverMeetsMinimumVersion('1.30.0', '1.29.9')).toBe(false);
   });
 
-  it('should still return false when the minimum is missing', () => {
-    expect(meetsMinimumVersion('', CLOUD_SERVER_VERSION)).toBe(false);
-    expect(meetsMinimumVersion(undefined, CLOUD_SERVER_VERSION)).toBe(false);
+  it('should treat "cloud" as meeting any minimum version', () => {
+    expect(serverMeetsMinimumVersion('1.23.0', CLOUD_SERVER_VERSION)).toBe(
+      true,
+    );
+    expect(serverMeetsMinimumVersion('99', CLOUD_SERVER_VERSION)).toBe(true);
+  });
+
+  it('should treat an unknown server version as not meeting the minimum', () => {
+    expect(serverMeetsMinimumVersion('1.30.0', undefined)).toBe(false);
+    expect(serverMeetsMinimumVersion('1.30.0', '')).toBe(false);
+  });
+});
+
+describe('meetsMinimumVersion with the cloud server version', () => {
+  it('should not treat "cloud" as a version', () => {
+    expect(meetsMinimumVersion('1.23.0', CLOUD_SERVER_VERSION)).toBe(false);
   });
 });

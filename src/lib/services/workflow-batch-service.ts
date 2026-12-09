@@ -6,7 +6,7 @@ import { temporalVersion } from '$lib/stores/versions';
 import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
 import { routeForApi } from '$lib/utilities/route-for-api';
-import { meetsMinimumVersion } from '$lib/utilities/version-check';
+import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
 import type {
   StartBatchOperationRequest,
@@ -100,7 +100,7 @@ const createBatchOperationRequest = (
 
   if (options.workflows) {
     const version = get(temporalVersion);
-    if (version && !meetsMinimumVersion('1.20', version)) {
+    if (version && !serverMeetsMinimumVersion('1.20', version)) {
       return {
         ...body,
         visibilityQuery: queryFromWorkflows(options.workflows),
