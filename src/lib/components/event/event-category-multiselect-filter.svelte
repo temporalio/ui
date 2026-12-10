@@ -13,7 +13,7 @@
   import { eventCategoryFilter } from '$lib/stores/filters';
   import { temporalVersion } from '$lib/stores/versions';
   import { updateQueryParameters } from '$lib/utilities/update-query-parameters';
-  import { meetsMinimumVersion } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   let { compact = false }: { compact?: boolean } = $props();
 
@@ -31,9 +31,9 @@
     })),
   );
   const options = $derived(
-    $temporalVersion && !meetsMinimumVersion('1.21', $temporalVersion)
-      ? baseOptions.filter(({ value }) => value !== 'update')
-      : baseOptions,
+    serverMeetsMinimumVersion('1.21', $temporalVersion)
+      ? baseOptions
+      : baseOptions.filter(({ value }) => value !== 'update'),
   );
   const initialSelected = $derived(
     $eventCategoryFilter

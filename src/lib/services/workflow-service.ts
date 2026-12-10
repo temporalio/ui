@@ -13,7 +13,6 @@ import {
   toWorkflowExecution,
   toWorkflowExecutions,
 } from '$lib/models/workflow-execution';
-import { isCloud } from '$lib/stores/advanced-visibility';
 import type {
   SearchAttributeInput,
   SearchAttributesSchema,
@@ -69,7 +68,10 @@ import { toListWorkflowQuery } from '$lib/utilities/query/list-workflow-query';
 import type { ErrorCallback } from '$lib/utilities/request-from-api';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
 import { base, pathForApi, routeForApi } from '$lib/utilities/route-for-api';
-import { meetsMinimumVersion } from '$lib/utilities/version-check';
+import {
+  meetsMinimumVersion,
+  serverMeetsMinimumVersion,
+} from '$lib/utilities/version-check';
 
 import { fetchInitialEvent } from './events-service';
 import { fetchWorkflowCountByExecutionStatus } from './workflow-counts';
@@ -559,7 +561,7 @@ export async function resetWorkflow({
     ...(identity && { identity }),
   };
 
-  if (get(isCloud) || meetsMinimumVersion('1.24.0', get(temporalVersion))) {
+  if (serverMeetsMinimumVersion('1.24.0', get(temporalVersion))) {
     const resetReapplyExcludeTypes: ResetWorkflowRequest['resetReapplyExcludeTypes'] =
       [];
 

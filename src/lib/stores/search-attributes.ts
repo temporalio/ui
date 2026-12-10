@@ -2,7 +2,6 @@ import { derived, readable, type Readable, writable } from 'svelte/store';
 
 import { z } from 'zod/v3';
 
-import { isCloud } from '$lib/stores/advanced-visibility';
 import { temporalVersion } from '$lib/stores/versions';
 import {
   SEARCH_ATTRIBUTE_TYPE,
@@ -10,7 +9,7 @@ import {
   type SearchAttributeType,
   type WorkflowExecution,
 } from '$lib/types/workflows';
-import { meetsMinimumVersion } from '$lib/utilities/version-check';
+import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
 type SearchAttributesStore = {
   customAttributes: SearchAttributes;
@@ -31,9 +30,9 @@ export const searchAttributes: Readable<SearchAttributes> = derived(
 );
 
 export const scheduleSearchAttributes: Readable<SearchAttributes> = derived(
-  [allSearchAttributes, isCloud, temporalVersion],
-  ([$allSearchAttributes, $isCloud, $temporalVersion]) => ({
-    ...(($isCloud || meetsMinimumVersion('1.25.0', $temporalVersion)) && {
+  [allSearchAttributes, temporalVersion],
+  ([$allSearchAttributes, $temporalVersion]) => ({
+    ...(serverMeetsMinimumVersion('1.25.0', $temporalVersion) && {
       ScheduleId: SEARCH_ATTRIBUTE_TYPE.KEYWORD,
     }),
     TemporalSchedulePaused: SEARCH_ATTRIBUTE_TYPE.BOOL,
