@@ -32,7 +32,7 @@ describe('retentionInSeconds', () => {
       retentionInSeconds(
         namespace({
           config: { workflowExecutionRetentionTtl: { seconds: 3600 } },
-        } as Partial<DescribeNamespaceResponse>),
+        } as unknown as Partial<DescribeNamespaceResponse>),
       ),
     ).toBe(3600);
   });

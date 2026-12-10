@@ -1,4 +1,4 @@
-import { flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import '$lib/test-utilities/jsdom-browser-apis';
@@ -12,7 +12,9 @@ const renderTooltip = (props: Record<string, unknown> = {}) => {
   document.body.appendChild(target);
   component = mount(Tooltip, {
     target,
-    props: { text: 'Tooltip text', show: true, ...props },
+    props: { text: 'Tooltip text', show: true, ...props } as ComponentProps<
+      typeof Tooltip
+    >,
   });
   flushSync();
   return target.querySelector<HTMLElement>('[data-testid="tooltip-caret"]');
