@@ -15,7 +15,7 @@ import { isNotFound, isNotImplemented } from '$lib/utilities/handle-error';
 import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
 import { routeForApi } from '$lib/utilities/route-for-api';
-import { minimumVersionRequired } from '$lib/utilities/version-check';
+import { meetsMinimumVersion } from '$lib/utilities/version-check';
 
 const requestWithActivityFallback = async <T>(
   route: string,
@@ -27,7 +27,7 @@ const requestWithActivityFallback = async <T>(
   );
   const version = page.data?.settings?.version;
 
-  if (version && !minimumVersionRequired('2.45.3', version)) {
+  if (version && !meetsMinimumVersion('2.45.3', version)) {
     return requestFromAPI<T>(fallbackRoute, init);
   }
 

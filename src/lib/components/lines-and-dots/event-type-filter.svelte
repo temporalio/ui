@@ -21,7 +21,7 @@
     EventTypeFilterChange,
   } from '$lib/types/events';
   import { nexusEnabled } from '$lib/utilities/nexus-enabled';
-  import { isVersionNewer } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   import { CategoryIcon } from './constants';
 
@@ -60,7 +60,7 @@
         description: o.description ? translate(o.description) : '',
       }),
     );
-    if (isVersionNewer('1.21.0', $temporalVersion)) {
+    if (!serverMeetsMinimumVersion('1.21', $temporalVersion)) {
       list = list.filter(({ value }) => value !== 'update');
     }
     if (!nexusEnabled(page.data.systemInfo?.capabilities)) {

@@ -1,26 +1,8 @@
-export const isVersionNewer = (
-  recommendedVersion: string,
-  currentVersion: string,
-): boolean => {
-  if (!recommendedVersion || !currentVersion) {
-    return false;
-  }
+export const CLOUD_SERVER_VERSION = 'cloud';
 
-  const [major1, minor1, patch1] = recommendedVersion.split('.').map(Number);
-  const [major2, minor2, patch2] = currentVersion.split('.').map(Number);
-
-  if (major1 !== major2) {
-    return major1 > major2;
-  } else if (minor1 !== minor2) {
-    return minor1 > minor2;
-  } else {
-    return patch1 > patch2;
-  }
-};
-
-export const minimumVersionRequired = (
-  minimumVersion: string,
-  currentVersion: string,
+export const meetsMinimumVersion = (
+  minimumVersion: string | undefined,
+  currentVersion: string | undefined,
 ): boolean => {
   if (!minimumVersion || !currentVersion) {
     return false;
@@ -31,14 +13,18 @@ export const minimumVersionRequired = (
 
   if (major1 !== major2) {
     return major2 > major1;
-  } else if (minor1 !== minor2) {
-    if (minor1 === undefined && !!minor2) return true;
-    if (minor1 === undefined && minor2 === undefined) return true;
-    return minor2 > minor1;
-  } else {
-    if (patch1 === undefined && !!patch2) return true;
-    if (patch1 === undefined && (patch2 === undefined || isNaN(patch2)))
-      return true;
-    return patch2 >= patch1;
   }
+
+  if (minor1 !== minor2) {
+    return minor1 === undefined || minor2 > minor1;
+  }
+
+  return patch1 === undefined || patch2 >= patch1;
 };
+
+export const serverMeetsMinimumVersion = (
+  minimumVersion: string,
+  serverVersion: string | undefined,
+): boolean =>
+  serverVersion === CLOUD_SERVER_VERSION ||
+  meetsMinimumVersion(minimumVersion, serverVersion);

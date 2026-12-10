@@ -22,14 +22,30 @@ vi.mock('$app/stores', () => ({
 
 describe('supportsWorkflowBulkActions store', () => {
   describe('for Cloud', () => {
-    test('returns true when batch actions are enabled, and visibility store is elasticsearch regardless of server version', () => {
+    test('returns true when batch actions are enabled and the server version is reported as "cloud"', () => {
       mockedPageStore.mockSetSubscribeValue({
         data: {
           settings: {
             runtimeEnvironment: { isCloud: true },
             batchActionsDisabled: false,
           },
-          cluster: { serverVersion: '1.0.0', visibilityStore: 'elasticsearch' },
+          cluster: { serverVersion: 'cloud' },
+        },
+      });
+
+      expect(get(supportsWorkflowBulkActions)).toBe(true);
+    });
+  });
+
+  describe('for a self-hosted UI connected to Temporal Cloud', () => {
+    test('returns true when the server version is reported as "cloud"', () => {
+      mockedPageStore.mockSetSubscribeValue({
+        data: {
+          settings: {
+            runtimeEnvironment: { isCloud: false },
+            batchActionsDisabled: false,
+          },
+          cluster: { serverVersion: 'cloud' },
         },
       });
 

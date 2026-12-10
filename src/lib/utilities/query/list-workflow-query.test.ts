@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isFilterKey, toListWorkflowQuery } from './list-workflow-query';
-import { isVersionNewer } from '../version-check';
 
 describe('toListWorkflowQuery', () => {
   beforeEach(() => {
@@ -41,12 +40,7 @@ describe('toListWorkflowQuery', () => {
 
   it('should convert an timeRange with a Duration as a value', () => {
     const twentyFourHoursEarlier = '2019-12-31T00:00:00.000Z';
-
-    const supportsAdvancedVisibility = isVersionNewer('1.20', '1.19');
-    const query = toListWorkflowQuery(
-      { timeRange: { hours: 24 } },
-      supportsAdvancedVisibility,
-    );
+    const query = toListWorkflowQuery({ timeRange: { hours: 24 } }, true);
     expect(query).toBe(`StartTime > "${twentyFourHoursEarlier}"`);
   });
 

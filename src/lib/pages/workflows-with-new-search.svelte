@@ -85,13 +85,26 @@
   $effect(() => {
     void refreshTime;
     if (!hasTaskFailureAttribute) return;
-    fetchWorkflowTaskFailures(namespace).then(
-      (count) => ($taskFailuresCount = count ?? 0),
+    let stale = false;
+    fetchWorkflowTaskFailures(namespace, taskFailuresBaseQuery).then(
+      (count) => {
+        if (stale) {
+          return;
+        }
+        $taskFailuresCount = count ?? 0;
+      },
     );
+    return () => {
+      stale = true;
+    };
   });
 
   const systemViews = $derived(
     getSystemWorkflowViews(hasTaskFailureAttribute, $taskFailuresCount),
+  );
+
+  const taskFailuresBaseQuery = $derived(
+    systemViews.some((view) => view.query === query) ? '' : query,
   );
 
   const availableColumns = $derived(

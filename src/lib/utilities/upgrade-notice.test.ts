@@ -77,6 +77,18 @@ describe('getUpgradeNotice', () => {
     });
   });
 
+  it('ignores a latest release that is not a plain release version', () => {
+    for (const latest of ['1.9.1-rc.1', 'v1.9.1', 'latest']) {
+      expect(
+        getUpgradeNotice({
+          distribution: 'cli',
+          installed: { cli: '1.4.1' },
+          latest: { cli: latest },
+        }),
+      ).toBeNull();
+    }
+  });
+
   it('returns null without a latest release', () => {
     expect(
       getUpgradeNotice({
