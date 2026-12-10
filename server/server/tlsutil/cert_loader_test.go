@@ -112,3 +112,45 @@ func generateCertForKey(t *testing.T, commonName string, existingKeyPEM []byte) 
 	assert.NoError(t, err)
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: derBytes})
 }
+
+func TestCertLoader_InitialLoadFailureReturnsError(t *testing.T) {
+	dir := t.TempDir()
+	certPath := filepath.Join(dir, "cert.pem")
+	keyPath := filepath.Join(dir, "key.pem")
+
+	certPEM, _ := generateCertKeyPair(t, "initial")
+	_, otherKeyPEM := generateCertKeyPair(t, "other")
+	assert.NoError(t, os.WriteFile(certPath, certPEM, 0644))
+	assert.NoError(t, os.WriteFile(keyPath, otherKeyPEM, 0644))
+
+	loader := NewCertLoader(certPath, keyPath)
+
+	serverCert, err := loader.GetCertificate(nil)
+	assert.ErrorContains(t, err, "private key does not match public key")
+	assert.Nil(t, serverCert)
+
+	clientCert, err := loader.GetClientCertificate(nil)
+	assert.ErrorContains(t, err, "private key does not match public key")
+	assert.Nil(t, clientCert)
+}
+
+func TestCertLoader_ReloadFailureReturnsCachedCert(t *testing.T) {
+	dir := t.TempDir()
+	certPath := filepath.Join(dir, "cert.pem")
+	keyPath := filepath.Join(dir, "key.pem")
+
+	certPEM, keyPEM := generateCertKeyPair(t, "initial")
+	assert.NoError(t, os.WriteFile(certPath, certPEM, 0644))
+	assert.NoError(t, os.WriteFile(keyPath, keyPEM, 0644))
+
+	loader := NewCertLoader(certPath, keyPath)
+	loaded, err := loader.GetCertificate(nil)
+	assert.NoError(t, err)
+
+	assert.NoError(t, os.WriteFile(certPath, []byte("not a cert"), 0644))
+	assert.NoError(t, os.Chtimes(certPath, time.Now(), time.Now().Add(time.Minute)))
+
+	reloaded, err := loader.GetCertificate(nil)
+	assert.NoError(t, err)
+	assert.Equal(t, loaded, reloaded)
+}
