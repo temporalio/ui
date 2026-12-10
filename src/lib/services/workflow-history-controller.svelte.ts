@@ -39,7 +39,9 @@ export const [getWorkflowHistoryController, setWorkflowHistoryController] =
  *   is set while the fetch waits at `pauseAfterPages` for `resume()`.
  * - `loadingOpenRun`: the Run is open. The newest page (starting at
  *   `tailStartId`, 0 until it arrives) is fetched once while a long-poll reads
- *   forward from the first event. Loading ends when the poll reaches that page.
+ *   forward from the first event. Loading ends when the poll reaches that page,
+ *   or, if the newest page can't be fetched, the last event the Run's
+ *   description reported.
  * - `live`: all history so far is loaded; the long-poll adds new events as
  *   they happen.
  * - `liveUpdatesPaused`: all history so far is loaded, but polling is stopped
@@ -64,6 +66,7 @@ type HistoryLoadSession = {
   livePollTask: Promise<void> | null;
   lastPollToken: string;
   lastPollEventId: number;
+  describedLastEventId: number;
   finishCatchUp: () => void;
 };
 
@@ -242,6 +245,7 @@ export class WorkflowHistoryController {
       livePollTask: null,
       lastPollToken,
       lastPollEventId,
+      describedLastEventId: parseInt(workflow.historyEvents ?? '0') || 0,
       finishCatchUp: () => {},
     };
     this._session = session;
@@ -360,11 +364,31 @@ export class WorkflowHistoryController {
       if (!this._isCurrent(session)) {
         return;
       }
+      if (this._catchUpWithoutTail(session)) {
+        return;
+      }
       this.phase = { kind: 'failed', error: toError(error) };
       session.fetchAbortController.abort();
       session.livePollAbortController?.abort();
       session.finishCatchUp();
     }
+  }
+
+  private _catchUpWithoutTail(session: HistoryLoadSession): boolean {
+    const { describedLastEventId } = session;
+    if (this.phase.kind !== 'loadingOpenRun' || !describedLastEventId) {
+      return false;
+    }
+    this.totalExpectedEvents = Math.max(
+      this.totalExpectedEvents,
+      describedLastEventId,
+    );
+    this.phase = {
+      kind: 'loadingOpenRun',
+      tailStartId: describedLastEventId + 1,
+    };
+    this._finishCatchUpIfCaughtUp(session);
+    return true;
   }
 
   private _finishCatchUpIfCaughtUp(session: HistoryLoadSession): void {

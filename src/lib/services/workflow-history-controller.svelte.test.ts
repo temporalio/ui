@@ -7,8 +7,8 @@ import { retryWithBackoff } from '$lib/utilities/retry-with-backoff';
 import {
   fetchBidirectional,
   type FetchBidirectionalParams,
+  type FetchHistoryEdgeParams,
   fetchHistoryTail,
-  type FetchHistoryTailParams,
 } from './fetch-bidirectional';
 import { createGroupedEventBuffer } from './grouped-event-buffer';
 import { type LivePollOptions, runLivePoll } from './live-poll';
@@ -72,7 +72,7 @@ const requests: {
   >;
 }[] = [];
 const tails: {
-  options: FetchHistoryTailParams;
+  options: FetchHistoryEdgeParams;
   result: ReturnType<typeof deferred<HistoryEvent[]>>;
 }[] = [];
 const polls: {
@@ -567,7 +567,10 @@ describe('WorkflowHistoryController', () => {
       const first = createController();
       const second = createController('run-2');
       const firstLoad = first.controller.load(workflow('run-1', true));
-      const secondLoad = second.controller.load(workflow('run-2', true));
+      const secondLoad = second.controller.load({
+        ...workflow('run-2', true),
+        historyEvents: '0',
+      });
 
       tail(0).result.resolve(tailEvents([8, 9, 10]));
       tail(1).result.reject(new Error('history failed'));
@@ -612,9 +615,52 @@ describe('WorkflowHistoryController', () => {
       );
     });
 
-    it('stops polling and keeps the error after the tail fails', async () => {
-      const { controller } = createController();
+    it('completes from the poll when the tail fails after the poll caught up', async () => {
+      const { controller, buffer } = createController();
       const load = controller.load(workflow('run-1', true));
+      pollEvents(0, range(1, 10), '');
+      expect(controller.fetchComplete).toBe(false);
+
+      tail(0).result.reject(new Error('history failed'));
+      await load;
+
+      expect(controller.error).toBeNull();
+      expect(controller.fetchComplete).toBe(true);
+      expect(controller.phase).toEqual({ kind: 'live' });
+      expect(poll(0).options.signal.aborted).toBe(false);
+      expect(buffer.getEventArray()).toHaveLength(10);
+    });
+
+    it('keeps catching up from the poll when the tail fails first', async () => {
+      const { controller } = createController();
+      let loaded = false;
+      const load = controller
+        .load(workflow('run-1', true))
+        .then(() => (loaded = true));
+      tail(0).result.reject(new Error('history failed'));
+      await settle();
+
+      expect(controller.error).toBeNull();
+      expect(controller.loading).toBe(true);
+      expect(controller.totalExpectedEvents).toBe(10);
+      expect(poll(0).options.signal.aborted).toBe(false);
+
+      pollEvents(0, range(1, 9));
+      await settle();
+      expect(loaded).toBe(false);
+      pollEvents(0, [10]);
+      await load;
+
+      expect(controller.fetchComplete).toBe(true);
+      expect(controller.phase).toEqual({ kind: 'live' });
+    });
+
+    it('stops polling and keeps the error after the tail fails without a described event count', async () => {
+      const { controller } = createController();
+      const load = controller.load({
+        ...workflow('run-1', true),
+        historyEvents: '0',
+      });
       const failure = new Error('history failed');
       tail(0).result.reject(failure);
       await load;
@@ -881,7 +927,10 @@ describe('WorkflowHistoryController', () => {
 
     it('retries from failed into loading the open Run', async () => {
       const { controller } = createController();
-      const load = controller.load(workflow('run-1', true));
+      const load = controller.load({
+        ...workflow('run-1', true),
+        historyEvents: '0',
+      });
       tail(0).result.reject(new Error('history failed'));
       await load;
       expect(controller.phase.kind).toBe('failed');

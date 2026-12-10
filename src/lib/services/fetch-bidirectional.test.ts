@@ -8,6 +8,7 @@ import type { ErrorCallback } from '$lib/utilities/request-from-api';
 
 import {
   fetchBidirectional,
+  fetchHistoryHead,
   fetchHistoryTail,
   type PauseHandle,
 } from './fetch-bidirectional';
@@ -816,5 +817,26 @@ describe('fetchHistoryTail', () => {
 
     expect(events).toEqual([]);
     expect(requestFromAPI).toHaveBeenCalledOnce();
+  });
+});
+
+describe('fetchHistoryHead', () => {
+  it('follows the token past empty pages to the oldest events', async () => {
+    requestFromAPI
+      .mockResolvedValueOnce({ history: { events: [] }, nextPageToken: 't1' })
+      .mockResolvedValueOnce(ascPage([1], 't2'));
+
+    const events = await fetchHistoryHead({
+      namespace: 'ns',
+      workflowId: 'wf',
+      runId: 'r',
+      maximumPageSize: 1,
+    });
+
+    expect(events.map((event) => event.eventId)).toEqual(['1']);
+    expect(requestFromAPI).toHaveBeenCalledTimes(2);
+    expect(requestFromAPI.mock.calls[0][0]).toBe('asc');
+    expect(requestFromAPI.mock.calls[1][1].token).toBe('t1');
+    expect(requestFromAPI.mock.calls[1][1].params.maximumPageSize).toBe('1');
   });
 });

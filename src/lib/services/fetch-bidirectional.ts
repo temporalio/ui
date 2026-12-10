@@ -42,7 +42,7 @@ const handlePageError: ErrorCallback = (error) => {
   throw error;
 };
 
-export type FetchHistoryTailParams = {
+export type FetchHistoryEdgeParams = {
   namespace: string;
   workflowId: string;
   runId: string;
@@ -50,14 +50,17 @@ export type FetchHistoryTailParams = {
   maximumPageSize?: number;
 };
 
-export const fetchHistoryTail = async ({
-  namespace,
-  workflowId,
-  runId,
-  signal,
-  maximumPageSize,
-}: FetchHistoryTailParams): Promise<HistoryEvent[]> => {
-  const route = routeForApi('events.descending', { namespace, workflowId });
+const fetchFirstNonEmptyPage = async (
+  direction: 'ascending' | 'descending',
+  {
+    namespace,
+    workflowId,
+    runId,
+    signal,
+    maximumPageSize,
+  }: FetchHistoryEdgeParams,
+): Promise<HistoryEvent[]> => {
+  const route = routeForApi(`events.${direction}`, { namespace, workflowId });
   let token: string | undefined;
   while (true) {
     const response = await requestFromAPI<GetWorkflowExecutionHistoryResponse>(
@@ -83,6 +86,14 @@ export const fetchHistoryTail = async ({
     token = String(response.nextPageToken);
   }
 };
+
+export const fetchHistoryHead = (
+  params: FetchHistoryEdgeParams,
+): Promise<HistoryEvent[]> => fetchFirstNonEmptyPage('ascending', params);
+
+export const fetchHistoryTail = (
+  params: FetchHistoryEdgeParams,
+): Promise<HistoryEvent[]> => fetchFirstNonEmptyPage('descending', params);
 
 export const fetchBidirectional = async ({
   namespace,
