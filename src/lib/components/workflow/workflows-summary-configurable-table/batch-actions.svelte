@@ -10,11 +10,10 @@
     BATCH_OPERATION_CONTEXT,
     type BatchOperationContext,
   } from '$lib/pages/workflows-with-new-search.svelte';
-  import { isCloud } from '$lib/stores/advanced-visibility';
   import { temporalVersion } from '$lib/stores/versions';
   import { workflowCount, workflowsQuery } from '$lib/stores/workflows';
   import type { WorkflowExecution } from '$lib/types/workflows';
-  import { meetsMinimumVersion } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
   import { workflowCancelEnabled } from '$lib/utilities/workflow-cancel-enabled';
   import { workflowResetEnabled } from '$lib/utilities/workflow-reset-enabled';
   import { workflowTerminateEnabled } from '$lib/utilities/workflow-terminate-enabled';
@@ -46,7 +45,7 @@
   );
 
   const resetSupported = $derived(
-    $isCloud || meetsMinimumVersion('1.23.0', $temporalVersion),
+    serverMeetsMinimumVersion('1.23.0', $temporalVersion),
   );
 
   const resetEnabled = $derived(

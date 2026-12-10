@@ -66,7 +66,7 @@
     routeForWorkers,
     routeForWorkflows,
   } from '$lib/utilities/route-for';
-  import { meetsMinimumVersion } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   import type { DescribeNamespaceResponse as Namespace } from '$types';
 
@@ -202,7 +202,7 @@
         testId: 'activity-button',
         label: translate('standalone-activities.standalone-activities'),
         isActive: (path) => path.includes(standaloneActivitiesRoute),
-        hidden: !meetsMinimumVersion('1.30.0', $temporalVersion),
+        hidden: !serverMeetsMinimumVersion('1.30.0', $temporalVersion),
       },
       {
         href: standaloneNexusOperationsRoute,

@@ -21,7 +21,7 @@
   import { temporalVersion } from '$lib/stores/versions';
   import { updateEventFilterParams } from '$lib/utilities/event-filter-params';
   import { nexusEnabled } from '$lib/utilities/nexus-enabled';
-  import { meetsMinimumVersion } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   import { CategoryIcon } from './constants';
 
@@ -49,7 +49,7 @@
         description: o.description ? translate(o.description) : '',
       }),
     );
-    if ($temporalVersion && !meetsMinimumVersion('1.21', $temporalVersion)) {
+    if (!serverMeetsMinimumVersion('1.21', $temporalVersion)) {
       list = list.filter(({ value }) => value !== 'update');
     }
     if (!nexusEnabled(page.data.systemInfo?.capabilities)) {
