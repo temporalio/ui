@@ -6,6 +6,7 @@
   import DrawerContent from '$lib/holocene/drawer-content.svelte';
   import Drawer from '$lib/holocene/drawer.svelte';
   import Input from '$lib/holocene/input/input.svelte';
+  import NumberInput from '$lib/holocene/input/number-input.svelte';
   import { Button } from '$lib/io/button';
 
   const schema = z.object({
@@ -78,15 +79,12 @@
         error={!!$errors.taskQueue?.[0]}
         hintText={$errors.taskQueue?.[0]}
       />
-      <Input
+      <NumberInput
         id="guide-worker-count"
         label="Workers"
-        type="number"
-        bind:value={
-          () => $form.workerCount as unknown as string,
-          (value) => ($form.workerCount = value as unknown as number)
-        }
-        error={!!$errors.workerCount?.[0]}
+        bind:value={$form.workerCount}
+        min={1}
+        invalid={!!$errors.workerCount?.[0]}
         hintText={$errors.workerCount?.[0]}
       />
       <div class="flex justify-end gap-2">
