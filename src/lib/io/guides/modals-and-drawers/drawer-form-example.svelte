@@ -82,7 +82,10 @@
         id="guide-worker-count"
         label="Workers"
         type="number"
-        bind:value={$form.workerCount as unknown as string}
+        bind:value={
+          () => $form.workerCount as unknown as string,
+          (value) => ($form.workerCount = value as unknown as number)
+        }
         error={!!$errors.workerCount?.[0]}
         hintText={$errors.workerCount?.[0]}
       />
