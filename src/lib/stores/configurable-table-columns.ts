@@ -134,13 +134,16 @@ const DEFAULT_AVAILABLE_WORKFLOWS_COLUMNS_CORE: ConfigurableTableHeader[] = [
   { label: 'Parent Namespace' },
 ];
 
-const DEFAULT_SCHEDULES_COLUMNS: ConfigurableTableHeader[] = [
+export const DEFAULT_SCHEDULES_COLUMNS: ConfigurableTableHeader[] = [
   { label: 'Status' },
   { label: 'Schedule ID' },
   { label: 'Workflow Type' },
+  { label: 'Schedule Spec' },
+];
+
+const DEFAULT_AVAILABLE_SCHEDULES_COLUMNS: ConfigurableTableHeader[] = [
   { label: 'Recent Runs' },
   { label: 'Upcoming Runs' },
-  { label: 'Schedule Spec' },
 ];
 
 export const ActivityHeaderLabels = [
@@ -429,7 +432,10 @@ export const availableScheduleColumns: (
   namespace: string,
 ) => Readable<ConfigurableTableHeader[]> = (namespace) =>
   derived(configurableTableColumns, ($configurableTableColumns) =>
-    [...DEFAULT_SCHEDULES_COLUMNS].filter(
+    [
+      ...DEFAULT_SCHEDULES_COLUMNS,
+      ...DEFAULT_AVAILABLE_SCHEDULES_COLUMNS,
+    ].filter(
       (header) =>
         !$configurableTableColumns[namespace]?.schedules?.some(
           (column) => column.label === header.label,
