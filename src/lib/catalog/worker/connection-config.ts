@@ -4,7 +4,7 @@ export type CatalogConnectionConfig = {
   tls?: {
     serverRootCACertificate?: Uint8Array;
     serverNameOverride?: string;
-    clientCertPair: {
+    clientCertPair?: {
       crt: Uint8Array;
       key: Uint8Array;
     };
@@ -34,13 +34,13 @@ export const parseCatalogConnectionConfig = (
     );
   }
 
+  // An API key is a credential, and so is a client certificate pair: only one
+  // may be set. The server root CA and server name override only decide which
+  // server to trust, so an API key may use them. Staging needs this: its API key
+  // endpoint serves a Let's Encrypt staging certificate that no system trusts.
   if (
     apiKey &&
-    (certificate ||
-      privateKey ||
-      clientCertificate ||
-      clientPrivateKey ||
-      serverRootCACertificate)
+    (certificate || privateKey || clientCertificate || clientPrivateKey)
   ) {
     throw new Error('Catalog connection credentials cannot be mixed');
   }
@@ -57,19 +57,47 @@ export const parseCatalogConnectionConfig = (
     );
   }
 
-  if (serverRootCACertificate && !(clientCertificate && clientPrivateKey)) {
+  if (
+    serverRootCACertificate &&
+    !apiKey &&
+    !(clientCertificate && clientPrivateKey)
+  ) {
     throw new Error(
       'TEMPORAL_TLS_CLIENT_CERT_BASE64 and TEMPORAL_TLS_CLIENT_KEY_BASE64 are required when TEMPORAL_TLS_SERVER_ROOT_CA_CERT_BASE64 is provided',
     );
   }
 
-  if (serverNameOverride && !(clientCertificate && clientPrivateKey)) {
+  if (
+    serverNameOverride &&
+    !apiKey &&
+    !(clientCertificate && clientPrivateKey)
+  ) {
     throw new Error(
       'TEMPORAL_TLS_CLIENT_CERT_BASE64 and TEMPORAL_TLS_CLIENT_KEY_BASE64 are required when TEMPORAL_TLS_SERVER_NAME_OVERRIDE is provided',
     );
   }
 
-  if (apiKey) return { address, apiKey };
+  if (apiKey) {
+    if (!serverRootCACertificate && !serverNameOverride) {
+      return { address, apiKey };
+    }
+
+    return {
+      address,
+      apiKey,
+      tls: {
+        ...(serverNameOverride ? { serverNameOverride } : {}),
+        ...(serverRootCACertificate
+          ? {
+              serverRootCACertificate: Buffer.from(
+                serverRootCACertificate,
+                'base64',
+              ),
+            }
+          : {}),
+      },
+    };
+  }
   if (clientCertificate && clientPrivateKey) {
     return {
       address,

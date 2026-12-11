@@ -46,6 +46,25 @@ TEMPORAL_NAMESPACE=<namespace>.<account-id>
 TEMPORAL_API_KEY=<api-key>
 ```
 
+**API key on staging**
+
+Staging's API key endpoint serves a Let's Encrypt staging certificate, which no system trusts, so the worker has to be given that root. Use the namespace's regional endpoint, not its namespace endpoint: the namespace endpoint accepts only client certificates. The namespace must allow API key authentication, and the key's owner needs Write on it.
+
+```
+TEMPORAL_ADDRESS=<region>.<cloud-provider>.api.tmprl-test.cloud:7233
+TEMPORAL_NAMESPACE=<namespace>.<account-id>
+TEMPORAL_API_KEY=<api-key>
+TEMPORAL_TLS_SERVER_ROOT_CA_CERT_BASE64=<base64 Let's Encrypt staging root>
+```
+
+Make the root value with:
+
+```bash
+curl -fsSL https://letsencrypt.org/certs/staging/letsencrypt-stg-root-x1.pem | base64 | tr -d '\n'
+```
+
+A new key can take up to a minute to work everywhere, so a worker started right after the key is created may fail authentication at first.
+
 **Client certificate pair**
 
 ```
@@ -62,7 +81,7 @@ TEMPORAL_TLS_SERVER_ROOT_CA_CERT_BASE64=<base64 CA certificate>
 TEMPORAL_TLS_SERVER_NAME_OVERRIDE=<server name>
 ```
 
-An API key cannot be combined with any TLS variable. The CA certificate and server name override each require the client pair.
+An API key cannot be combined with a client certificate pair. The CA certificate and server name override only choose which server to trust, so they work with either an API key or the client pair.
 
 ## The worker
 
