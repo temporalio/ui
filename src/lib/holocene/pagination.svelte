@@ -10,6 +10,7 @@
   import Skeleton from '$lib/holocene/skeleton/index.svelte';
   import {
     defaultItemsPerPage,
+    getValidPage,
     MAX_PAGE_SIZE,
     options,
     pagination,
@@ -97,7 +98,12 @@
   );
 
   $effect(() => {
-    store.jumpToPage(currentPage);
+    const validPage = getValidPage(
+      Number(currentPage),
+      perPageFromSearchParameter(perPage),
+      items,
+    );
+    store.jumpToPage(validPage);
   });
 
   let screenWidth = $state<number>(0);
