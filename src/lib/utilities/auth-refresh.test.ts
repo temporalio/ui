@@ -4,15 +4,21 @@ vi.mock('$lib/utilities/auth-user-cookie', () => ({
   consumeAuthCookies: vi.fn(),
 }));
 
+vi.mock('$lib/stores/auth-user', () => ({
+  clearAuthUser: vi.fn(),
+}));
+
 vi.mock('$lib/utilities/get-api-origin', () => ({
   getApiOrigin: vi.fn().mockReturnValue('http://localhost:8080'),
 }));
 
+import { clearAuthUser } from '$lib/stores/auth-user';
 import { consumeAuthCookies } from '$lib/utilities/auth-user-cookie';
 
 import { refreshTokens } from './auth-refresh';
 
 const mockConsumeAuthCookies = vi.mocked(consumeAuthCookies);
+const mockClearAuthUser = vi.mocked(clearAuthUser);
 
 describe('refreshTokens', () => {
   let fetchSpy: ReturnType<typeof vi.fn>;
@@ -65,6 +71,30 @@ describe('refreshTokens', () => {
     expect(mockConsumeAuthCookies).not.toHaveBeenCalled();
   });
 
+  it('should clear the stored user when the server rejects the refresh with 401', async () => {
+    fetchSpy.mockResolvedValue({
+      ok: false,
+      status: 401,
+      statusText: 'Unauthorized',
+    });
+
+    await refreshTokens();
+
+    expect(mockClearAuthUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep the stored user when the refresh fails with a server error', async () => {
+    fetchSpy.mockResolvedValue({
+      ok: false,
+      status: 500,
+      statusText: 'Internal Server Error',
+    });
+
+    await refreshTokens();
+
+    expect(mockClearAuthUser).not.toHaveBeenCalled();
+  });
+
   it('should return false when cookies have no access token after refresh', async () => {
     fetchSpy.mockResolvedValue({ ok: true });
     mockConsumeAuthCookies.mockReturnValue(false);
@@ -81,6 +111,7 @@ describe('refreshTokens', () => {
 
     expect(result).toBe(false);
     expect(mockConsumeAuthCookies).not.toHaveBeenCalled();
+    expect(mockClearAuthUser).not.toHaveBeenCalled();
   });
 
   it('should deduplicate concurrent refresh calls', async () => {
