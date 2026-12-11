@@ -128,7 +128,9 @@ Environment files layer, with real environment variables winning over both:
 | `.env.catalog.local`         | no        | Your overrides and all credentials                   |
 | `.env.catalog.local.example` | yes       | Commented template for every credential mode         |
 
-Exactly one credential mode may be set: an API key, or a client certificate pair, optionally with a private CA certificate and server name override. Mixing them, or providing half a certificate pair, fails at startup with a message naming the problem.
+Exactly one credential mode may be set: an API key, or a client certificate pair. Either may add a private CA certificate and server name override. Mixing the two modes, or providing half a certificate pair, fails at startup with a message naming the problem.
+
+On staging, use an API key with the namespace's regional endpoint (`<region>.<cloud-provider>.api.tmprl-test.cloud:7233`) and set `TEMPORAL_TLS_SERVER_ROOT_CA_CERT_BASE64` to the base64 Let's Encrypt staging root (`letsencrypt-stg-root-x1.pem`). The README's "API key on staging" section has the steps.
 
 Prefer `127.0.0.1` over `localhost` in addresses. `localhost` can resolve to IPv6 and reach a different Temporal server than the UI is reading, which shows up as a healthy worker that the catalog cannot see.
 

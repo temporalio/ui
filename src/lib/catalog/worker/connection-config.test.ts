@@ -108,6 +108,35 @@ describe('parseCatalogConnectionConfig', () => {
     );
   });
 
+  it('trusts a server root CA for an API key, as staging needs', () => {
+    expect(
+      parseCatalogConnectionConfig({
+        TEMPORAL_ADDRESS: 'us-west-2.aws.api.tmprl-test.cloud:7233',
+        TEMPORAL_API_KEY: 'api-key',
+        TEMPORAL_TLS_SERVER_ROOT_CA_CERT_BASE64:
+          Buffer.from('staging-root-ca').toString('base64'),
+      }),
+    ).toEqual({
+      address: 'us-west-2.aws.api.tmprl-test.cloud:7233',
+      apiKey: 'api-key',
+      tls: { serverRootCACertificate: Buffer.from('staging-root-ca') },
+    });
+  });
+
+  it('passes a TLS server name override with an API key', () => {
+    expect(
+      parseCatalogConnectionConfig({
+        TEMPORAL_ADDRESS: 'cloud.example:7233',
+        TEMPORAL_API_KEY: 'api-key',
+        TEMPORAL_TLS_SERVER_NAME_OVERRIDE: 'temporal.internal',
+      }),
+    ).toEqual({
+      address: 'cloud.example:7233',
+      apiKey: 'api-key',
+      tls: { serverNameOverride: 'temporal.internal' },
+    });
+  });
+
   it('rejects staging mTLS credentials combined with an API key', () => {
     expect(() =>
       parseCatalogConnectionConfig({
