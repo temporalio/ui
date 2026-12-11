@@ -126,6 +126,37 @@ func TestGetSettingsIncludesBanner(t *testing.T) {
 	}
 }
 
+func TestGetSettingsIncludesDefaultWorkflowColumns(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		columns []string
+		want    any
+	}{
+		{name: "unset"},
+		{name: "empty", columns: []string{}, want: []any{}},
+		{name: "ordered", columns: []string{"Type", "Status", "CustomerId"}, want: []any{"Type", "Status", "CustomerId"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfgProvider, err := config.NewConfigProviderWithRefresh(&mockConfigProvider{
+				cfg: &config.Config{DefaultWorkflowColumns: test.columns},
+			})
+			require.NoError(t, err)
+			defer cfgProvider.Close()
+
+			e := echo.New()
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/settings", nil)
+			rec := httptest.NewRecorder()
+
+			require.NoError(t, GetSettings(cfgProvider)(e.NewContext(req, rec)))
+			require.Equal(t, http.StatusOK, rec.Code)
+
+			var payload map[string]any
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+			assert.Equal(t, test.want, payload["DefaultWorkflowColumns"])
+		})
+	}
+}
+
 func TestGetSettingsIncludesAuthRedirectToProvider(t *testing.T) {
 	cfg := &config.Config{}
 	cfg.Auth.Enabled = true

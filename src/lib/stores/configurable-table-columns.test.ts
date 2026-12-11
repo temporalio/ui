@@ -1,26 +1,37 @@
 import { get } from 'svelte/store';
 
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
+import type { DescribeNamespaceResponse } from '$lib/types';
+import type { Settings } from '$lib/types/global';
 import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
 
 import {
   addColumn,
   availableNamespaceColumns,
+  availableWorkflowSystemSearchAttributeColumns,
+  configurableTableColumns,
+  DEFAULT_ACTIVITIES_COLUMNS,
   DEFAULT_DEPLOYMENTS_COLUMNS,
   DEFAULT_NAMESPACES_COLUMNS,
   DEFAULT_WORKFLOWS_COLUMNS,
+  defaultWorkflowColumns,
+  initializeWorkflowColumnDefaults,
   migrateColumnLabels,
   moveColumn,
   NAMESPACES_TABLE_KEY,
   namespacesTableColumns,
+  persistedActivitiesTableColumns,
   persistedDeploymentsTableColumns,
   persistedNamespacesTableColumns,
   persistedWorkflowTableColumns,
   removeColumn,
+  resetColumns,
   resizeColumn,
   TABLE_TYPE,
 } from './configurable-table-columns';
+import { namespaces } from './namespaces';
+import { allSearchAttributes } from './search-attributes';
 
 describe('Workflow Table Columns store', () => {
   describe('addColumn', () => {
@@ -294,5 +305,156 @@ describe('Namespaces Table Columns store', () => {
     expect(available).not.toContain('Name');
     expect(available).not.toContain('ID');
     expect(available).toContain('Owner');
+  });
+});
+
+describe('Workflow default columns from server settings', () => {
+  const workflowColumns = (namespace = 'default') =>
+    get(configurableTableColumns)[namespace]?.workflows;
+
+  beforeEach(() => {
+    persistedWorkflowTableColumns.set({});
+    persistedActivitiesTableColumns.set({});
+    namespaces.set([]);
+    allSearchAttributes.set({ customAttributes: {}, systemAttributes: {} });
+  });
+
+  afterEach(() => {
+    initializeWorkflowColumnDefaults([]);
+  });
+
+  test('uses the server default columns in order without saving them', () => {
+    initializeWorkflowColumnDefaults(['Type', 'Status', 'Task Queue']);
+
+    expect(workflowColumns()).toEqual([
+      { label: 'Type' },
+      { label: 'Status' },
+      { label: 'Task Queue' },
+    ]);
+    expect(get(persistedWorkflowTableColumns)).toEqual({});
+  });
+
+  test('prefers the saved columns over the server default', () => {
+    persistedWorkflowTableColumns.set({ default: [{ label: 'Run ID' }] });
+    initializeWorkflowColumnDefaults(['Type', 'Status']);
+
+    expect(workflowColumns()).toEqual([{ label: 'Run ID' }]);
+  });
+
+  test('uses the server default when the saved list is empty', () => {
+    persistedWorkflowTableColumns.set({ default: [] });
+    initializeWorkflowColumnDefaults(['Type', 'Status']);
+
+    expect(workflowColumns()).toEqual([{ label: 'Type' }, { label: 'Status' }]);
+  });
+
+  test('uses the built-in default when there is no server default', () => {
+    initializeWorkflowColumnDefaults([]);
+
+    expect(workflowColumns()).toEqual(DEFAULT_WORKFLOWS_COLUMNS);
+  });
+
+  test('drops labels that are not system columns or custom search attributes of the namespace', () => {
+    allSearchAttributes.set({
+      customAttributes: { CustomerId: 'Keyword' },
+      systemAttributes: {},
+    });
+    initializeWorkflowColumnDefaults([
+      'Status',
+      'CustomerId',
+      'Typo',
+      'status',
+      'constructor',
+      'Parent Namespace',
+    ]);
+
+    expect(get(defaultWorkflowColumns)).toEqual([
+      { label: 'Status' },
+      { label: 'CustomerId' },
+      { label: 'Parent Namespace' },
+    ]);
+  });
+
+  test('uses the built-in default when no server label is valid', () => {
+    initializeWorkflowColumnDefaults(['Typo', 'constructor', 'CustomerId']);
+
+    expect(get(defaultWorkflowColumns)).toEqual(DEFAULT_WORKFLOWS_COLUMNS);
+  });
+
+  test('adds and moves columns starting from the server default', () => {
+    initializeWorkflowColumnDefaults(['Type', 'Status']);
+
+    addColumn('Task Queue', 'default', TABLE_TYPE.WORKFLOWS);
+    expect(get(persistedWorkflowTableColumns)).toEqual({
+      default: [
+        { label: 'Type' },
+        { label: 'Status' },
+        { label: 'Task Queue' },
+      ],
+    });
+
+    persistedWorkflowTableColumns.set({});
+    moveColumn(0, 1, 'default', TABLE_TYPE.WORKFLOWS);
+    expect(get(persistedWorkflowTableColumns)).toEqual({
+      default: [{ label: 'Status' }, { label: 'Type' }],
+    });
+  });
+
+  test('keeps columns left out of the server default available to add', () => {
+    initializeWorkflowColumnDefaults(['Status', 'Type']);
+
+    const available = get(
+      availableWorkflowSystemSearchAttributeColumns('default', {
+        runtimeEnvironment: { isCloud: false },
+      } as Settings),
+    ).map(({ label }) => label);
+
+    expect(available).toContain('Run ID');
+    expect(available).not.toContain('Status');
+  });
+
+  test('does not save the defaults of other namespaces when one namespace changes', () => {
+    namespaces.set([
+      { namespaceInfo: { name: 'default' } },
+      { namespaceInfo: { name: 'other' } },
+    ] as DescribeNamespaceResponse[]);
+    const unsubscribe = configurableTableColumns.subscribe(() => {});
+
+    addColumn('Task Queue', 'default', TABLE_TYPE.WORKFLOWS);
+
+    expect(get(persistedWorkflowTableColumns)).toEqual({
+      default: [...DEFAULT_WORKFLOWS_COLUMNS, { label: 'Task Queue' }],
+    });
+    expect(get(persistedActivitiesTableColumns)).toEqual({});
+    expect(workflowColumns('other')).toEqual(DEFAULT_WORKFLOWS_COLUMNS);
+    expect(get(configurableTableColumns).other?.activities).toEqual(
+      DEFAULT_ACTIVITIES_COLUMNS,
+    );
+
+    initializeWorkflowColumnDefaults(['Type']);
+    expect(workflowColumns('other')).toEqual([{ label: 'Type' }]);
+
+    unsubscribe();
+  });
+
+  test('resetColumns clears only the saved columns of the given namespace', () => {
+    persistedWorkflowTableColumns.set({
+      default: [{ label: 'Run ID' }],
+      other: [{ label: 'Type' }],
+    });
+    initializeWorkflowColumnDefaults(['Status', 'Task Queue']);
+
+    resetColumns('default', TABLE_TYPE.WORKFLOWS);
+
+    expect(get(persistedWorkflowTableColumns)).toEqual({
+      other: [{ label: 'Type' }],
+    });
+    expect(
+      JSON.parse(localStorage.getItem('namespace-workflow-table-columns')!),
+    ).toEqual({ other: [{ label: 'Type' }] });
+    expect(workflowColumns()).toEqual([
+      { label: 'Status' },
+      { label: 'Task Queue' },
+    ]);
   });
 });

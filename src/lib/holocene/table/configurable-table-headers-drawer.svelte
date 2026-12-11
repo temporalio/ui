@@ -2,10 +2,12 @@
   import DrawerContent from '$lib/holocene/drawer-content.svelte';
   import Drawer from '$lib/holocene/drawer.svelte';
   import { translate } from '$lib/i18n/translate';
+  import { Button } from '$lib/io/button';
   import {
     IconAdd,
     IconChevronSelectorVertical,
     IconHyphen,
+    IconRetry,
   } from '$lib/io/icon';
 
   import type { ConfigurableTableHeadersModel } from './configurable-table-headers-model';
@@ -71,6 +73,21 @@
       {/each}
     {/snippet}
 
+    {#if model.onReset}
+      <Button
+        class="mb-4"
+        colorScheme="secondary"
+        size="sm"
+        LeadingIcon={IconRetry}
+        disabled={model.resetDisabled}
+        onclick={model.onReset}
+        data-testid="reset-columns-button"
+        data-track-name="table-control"
+        data-track-intent="reset-columns"
+      >
+        {translate('workflows.reset-to-default-columns')}
+      </Button>
+    {/if}
     <OrderableList {model} {type} />
   </DrawerContent>
 </Drawer>

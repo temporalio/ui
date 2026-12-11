@@ -64,6 +64,45 @@ banner values cannot break YAML parsing.
 Restart the UI server after changing the environment variable and reload
 open browser tabs.
 
+### Default workflow columns
+
+Set `TEMPORAL_DEFAULT_WORKFLOW_COLUMNS` to a comma-separated list to choose the
+columns the Workflows list shows by default:
+
+```bash
+export TEMPORAL_DEFAULT_WORKFLOW_COLUMNS="Status,Workflow ID,Type,Task Queue,CustomerId"
+```
+
+For a custom YAML configuration or `server/config/development.yaml`, set:
+
+```yaml
+defaultWorkflowColumns:
+  - Status
+  - Workflow ID
+  - Type
+  - Task Queue
+  - CustomerId
+```
+
+Use the column names shown in the UI, such as `Workflow ID` or `Task Queue`, or
+the names of custom search attributes. Names are case-sensitive. The list applies
+to every namespace. Names a namespace cannot show, such as a custom search
+attribute it does not have, are skipped there. If no name is left, the UI uses
+its built-in default columns.
+
+The default applies to users who have not changed the Workflows columns of a
+namespace. Column changes are saved in the browser and take precedence. Users
+can choose **Reset to default columns** in the column configuration drawer to
+go back to the default.
+
+Earlier versions saved the built-in default columns for every namespace the
+first time a user changed the Workflows columns in any namespace. Those users
+see the server default only after they choose **Reset to default columns** in
+each namespace.
+
+Restart the UI server after changing the environment variable and reload
+open browser tabs.
+
 ### CORS Settings
 
 The server supports flexible CORS configuration through YAML config files:

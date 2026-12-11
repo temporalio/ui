@@ -38,6 +38,7 @@
   } from '$lib/io/icon';
   import { authUser, logout as logoutAuthUser } from '$lib/stores/auth-user';
   import { inProgressBatchOperation } from '$lib/stores/batch-operations';
+  import { initializeWorkflowColumnDefaults } from '$lib/stores/configurable-table-columns';
   import {
     lastUsedNamespace,
     namespaces,
@@ -79,6 +80,7 @@
   const banner = $derived(page.data?.settings?.banner);
 
   initializeNavDefaults(page.data?.settings?.navCollapsedByDefault);
+  initializeWorkflowColumnDefaults(page.data?.settings?.defaultWorkflowColumns);
 
   let isCloud = $derived(page.data?.settings?.runtimeEnvironment?.isCloud);
   let newsFeedClusterId = $derived(page.data?.cluster?.clusterId ?? '');
