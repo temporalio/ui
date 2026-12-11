@@ -4,6 +4,13 @@ import type {
   ActivityTaskScheduledEventAttributes,
 } from '$lib/types';
 
+import {
+  type DurationLike,
+  durationSeconds,
+  hasPopulatedActivityOptions,
+  normalizeTaskQueue,
+  type TaskQueueLike,
+} from './activity-options';
 import { formatMaximumAttempts } from './format-event-attributes';
 import { formatDuration } from './format-time';
 
@@ -17,35 +24,7 @@ export type ActivityOptionChange = {
   current: string;
 };
 
-type DurationLike =
-  | string
-  | { seconds?: string | number | null; nanos?: number | null }
-  | null
-  | undefined;
-
-type TaskQueueLike = string | { name?: string | null } | null | undefined;
-
 type NormalizedValue = string | number | undefined;
-
-/**
- * The HTTP API sends durations as protojson seconds strings ('10s'); the proto
- * types describe them as `{seconds, nanos}`. Accept both.
- */
-const durationSeconds = (duration: DurationLike): number | undefined => {
-  if (duration === null || duration === undefined || duration === '') {
-    return undefined;
-  }
-
-  if (typeof duration === 'object') {
-    const seconds = Number(duration.seconds ?? 0);
-    const nanos = Number(duration.nanos ?? 0);
-    if (!Number.isFinite(seconds) || !Number.isFinite(nanos)) return undefined;
-    return seconds + nanos / 1e9;
-  }
-
-  const seconds = Number(String(duration).replace(/s$/, ''));
-  return Number.isFinite(seconds) ? seconds : undefined;
-};
 
 /** A zero duration is the proto default, indistinguishable from unset. */
 const normalizeDuration = (duration: DurationLike): number | undefined =>
@@ -53,16 +32,6 @@ const normalizeDuration = (duration: DurationLike): number | undefined =>
 
 const formatSeconds = (seconds: NormalizedValue): string =>
   seconds === undefined ? '' : formatDuration(`${seconds}s`);
-
-/**
- * Options carry `{name}`, the scheduled event carries `{name, kind}`, and
- * `simplifyAttributes` collapses a name-only queue to a bare string. Accept all
- * three so a caller passing either shape compares correctly.
- */
-const normalizeTaskQueue = (taskQueue: TaskQueueLike): string | undefined => {
-  const name = typeof taskQueue === 'string' ? taskQueue : taskQueue?.name;
-  return name ? String(name) : undefined;
-};
 
 /** 0 attempts means unlimited, which is also what unset means. */
 const normalizeMaximumAttempts = (
@@ -194,11 +163,8 @@ export const getUpdatedActivityOptions = (
 ): ActivityOptionChange[] => {
   if (!activityOptions || !scheduledAttributes) return [];
 
-  // The server returns the complete current options, so an options blob with no
-  // task queue is an unpopulated stub. Diffing it would report every field as
-  // cleared.
-  if (!normalizeTaskQueue(activityOptions.taskQueue as TaskQueueLike))
-    return [];
+  // Diffing an unpopulated stub would report every field as cleared.
+  if (!hasPopulatedActivityOptions(activityOptions)) return [];
 
   const current = activityOptions as OptionSource;
   const previous = scheduledAttributes as OptionSource;
