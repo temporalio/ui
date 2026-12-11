@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('$app/paths', () => ({
+  resolve: vi.fn((route: string) => route),
+}));
+
 vi.mock('$lib/utilities/auth-user-cookie', () => ({
   consumeAuthCookies: vi.fn(),
 }));
@@ -7,6 +11,8 @@ vi.mock('$lib/utilities/auth-user-cookie', () => ({
 vi.mock('$lib/utilities/get-api-origin', () => ({
   getApiOrigin: vi.fn().mockReturnValue('http://localhost:8080'),
 }));
+
+import { resolve } from '$app/paths';
 
 import { consumeAuthCookies } from '$lib/utilities/auth-user-cookie';
 
@@ -19,6 +25,7 @@ describe('refreshTokens', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(resolve).mockImplementation((route) => route);
     fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
   });
@@ -39,6 +46,20 @@ describe('refreshTokens', () => {
         method: 'GET',
         credentials: 'include',
       },
+    );
+  });
+
+  it('should refresh under the configured UI base path', async () => {
+    vi.mocked(resolve).mockImplementation(
+      (route) => `/temporal-console${route}`,
+    );
+    fetchSpy.mockResolvedValue({ ok: true });
+    mockConsumeAuthCookies.mockReturnValue(true);
+
+    expect(await refreshTokens()).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:8080/temporal-console/auth/refresh',
+      { method: 'GET', credentials: 'include' },
     );
   });
 
