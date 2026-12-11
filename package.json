@@ -46,7 +46,7 @@
     "codec-server": "esno ./scripts/start-codec-server.ts --port 8888",
     "oidc-server": "esno ./scripts/start-oidc-server.ts --port 8889",
     "serve:playwright:e2e": "vite build && vite preview --mode test.e2e",
-    "serve:playwright:integration": "vite build && vite preview --mode test.integration --port 3333",
+    "serve:playwright:integration": "VITE_EXECUTION_CHAIN_PAGE_ENABLED=true vite build && vite preview --mode test.integration --port 3333",
     "test": "TZ=UTC vitest",
     "perf:signals": "esno scripts/perf-signals.ts",
     "perf:events": "esno scripts/perf-events.ts",

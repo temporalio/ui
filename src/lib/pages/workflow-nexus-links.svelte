@@ -18,7 +18,7 @@
     getInboundNexusLinkEvents,
     getSystemNexusCallerOperations,
   } from '$lib/runes/inbound-nexus-links.svelte';
-  import { fullEventHistory } from '$lib/stores/events';
+  import { getWorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte.js';
   import type { EventLinkDisplay } from '$lib/utilities/event-link';
   import { toInboundLinkRow } from '$lib/utilities/inbound-link-row';
   import {
@@ -31,17 +31,18 @@
   import { routeForEventHistoryEvent } from '$lib/utilities/route-for';
   import { updateQueryParameters } from '$lib/utilities/update-query-parameters';
 
+  const historyController = getWorkflowHistoryController();
+  const events = $derived(historyController.history.events);
+
   const { namespace, workflow: workflowId, run } = $derived(page.params);
   const outboundRows = $derived(
-    outboundLinkRows($fullEventHistory, {
+    outboundLinkRows(events, {
       namespace,
       workflow: workflowId,
       run,
     }),
   );
-  const inboundLinkEvents = $derived(
-    getInboundNexusLinkEvents($fullEventHistory),
-  );
+  const inboundLinkEvents = $derived(getInboundNexusLinkEvents(events));
   const systemCallerOperations = getSystemNexusCallerOperations(
     () => inboundLinkEvents,
   );

@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { base } from '$app/paths';
 import { page } from '$app/state';
 
-import { fullEventHistory } from '$lib/stores/events';
 import { workflowRun } from '$lib/stores/workflow-run';
 import type { WorkflowEvent } from '$lib/types/events';
 
@@ -13,6 +12,14 @@ import WorkflowNexusLinks from './workflow-nexus-links.svelte';
 const systemCallerOperation = vi.hoisted(() =>
   vi.fn<() => Promise<string | null>>(() => Promise.resolve(null)),
 );
+
+const historyController = vi.hoisted(() => ({
+  history: { events: [] as unknown[] },
+}));
+
+vi.mock('$lib/services/workflow-history-controller.svelte.js', () => ({
+  getWorkflowHistoryController: () => historyController,
+}));
 
 vi.mock('$lib/services/system-nexus-caller-link', () => ({
   systemNexusCallerOperation: systemCallerOperation,
@@ -113,7 +120,7 @@ const renderLinks = (events: WorkflowEvent[], search = '') => {
   workflowRun.set({
     workflow: { pendingActivities: [], pendingNexusOperations: [] },
   } as never);
-  fullEventHistory.set(events as never);
+  historyController.history.events = events;
   const target = document.createElement('div');
   document.body.appendChild(target);
   component = mount(WorkflowNexusLinks, { target });
@@ -133,7 +140,7 @@ const cell = (row: Element, testId: string) =>
 afterEach(() => {
   if (component) unmount(component);
   component = undefined;
-  fullEventHistory.set([]);
+  historyController.history.events = [];
   document.body.innerHTML = '';
 });
 
