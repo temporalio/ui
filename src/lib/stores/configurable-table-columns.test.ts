@@ -9,6 +9,7 @@ import {
   availableNamespaceColumns,
   DEFAULT_DEPLOYMENTS_COLUMNS,
   DEFAULT_NAMESPACES_COLUMNS,
+  DEFAULT_SCHEDULES_COLUMNS,
   DEFAULT_WORKFLOWS_COLUMNS,
   migrateColumnLabels,
   moveColumn,
@@ -16,6 +17,7 @@ import {
   namespacesTableColumns,
   persistedDeploymentsTableColumns,
   persistedNamespacesTableColumns,
+  persistedSchedulesTableColumns,
   persistedWorkflowTableColumns,
   removeColumn,
   resizeColumn,
@@ -174,6 +176,39 @@ describe('Deployment Table Columns store', () => {
       expect(get(persistedWorkflowTableColumns)).toEqual({
         default: [{ label: 'Deployment' }],
       });
+    });
+  });
+});
+
+describe('Schedules Table Columns store', () => {
+  test.each(['Recent Runs', 'Upcoming Runs'])(
+    '%s is hidden by default',
+    (label) => {
+      expect(
+        DEFAULT_SCHEDULES_COLUMNS.some((column) => column.label === label),
+      ).toBe(false);
+    },
+  );
+
+  test('adds Recent Runs after the default columns when nothing is saved', () => {
+    persistedSchedulesTableColumns.set({});
+    addColumn('Recent Runs', 'default', TABLE_TYPE.SCHEDULES);
+    expect(get(persistedSchedulesTableColumns)).toEqual({
+      default: [...DEFAULT_SCHEDULES_COLUMNS, { label: 'Recent Runs' }],
+    });
+  });
+
+  test('keeps Recent Runs and Upcoming Runs in a saved list', () => {
+    persistedSchedulesTableColumns.set({
+      default: [
+        { label: 'Status' },
+        { label: 'Recent Runs' },
+        { label: 'Upcoming Runs' },
+      ],
+    });
+    removeColumn('Status', 'default', TABLE_TYPE.SCHEDULES);
+    expect(get(persistedSchedulesTableColumns)).toEqual({
+      default: [{ label: 'Recent Runs' }, { label: 'Upcoming Runs' }],
     });
   });
 });
