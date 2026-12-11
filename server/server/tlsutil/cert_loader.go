@@ -94,6 +94,9 @@ func (l *CertLoader) getCert() (*tls.Certificate, error) {
 	l.lock.Lock()
 	defer l.lock.Unlock()
 	if err != nil {
+		if l.cachedCert == nil {
+			return nil, fmt.Errorf("loading tls key pair: %w", err)
+		}
 		log.Printf("unable to load tls key pair, returning cached cert which may expire: %s", err)
 		return l.cachedCert, nil
 	}
