@@ -5,6 +5,8 @@
   import { IconTag } from '$lib/io/icon';
   import { Tag, type TagColorScheme } from '$lib/io/tag';
 
+  import usage from './tag.usage.md?raw';
+
   const colorSchemes: TagColorScheme[] = [
     'neutral',
     'info',
@@ -15,7 +17,8 @@
   ];
 
   const { Story } = defineMeta({
-    title: 'IO/Design System/Tag',
+    title: 'Components/Tag',
+    tags: ['autodocs'],
     component: Tag,
     args: {
       text: 'tag',
@@ -29,6 +32,14 @@
       class: { table: { disable: true } },
     },
     parameters: {
+      docs: {
+        group: 'Labels and status',
+        description: {
+          component:
+            'A non-interactive metadata label with a tag icon and optional extension.',
+        },
+        usage,
+      },
       layout: 'padded',
     },
     render: template,
@@ -36,12 +47,10 @@
 </script>
 
 {#snippet template(args: ComponentProps<typeof Tag>)}
-  <div class="border border-primary bg-surface-primary p-6 text-primary">
-    <Tag {...args} />
-  </div>
+  <Tag {...args} />
 {/snippet}
 
-<Story name="Playground" />
+<Story tags={['!dev']} name="Playground" />
 
 <Story name="With extension" args={{ extension: { text: 'extension' } }} />
 
@@ -57,9 +66,7 @@
 
 <Story name="Color schemes">
   {#snippet template()}
-    <div
-      class="flex flex-wrap items-center gap-4 border border-primary bg-surface-primary p-6"
-    >
+    <div class="flex flex-wrap items-center gap-4">
       {#each colorSchemes as colorScheme (colorScheme)}
         <div class="flex flex-col items-start gap-2">
           <span class="text-xs text-secondary">{colorScheme}</span>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { ClassNameValue } from 'tailwind-merge';
+
   import Link from '$lib/holocene/link.svelte';
   import { type IconComponent } from '$lib/io/icon';
 
@@ -11,6 +13,7 @@
     href: string;
     isBadge?: boolean;
     Icon?: IconComponent | undefined;
+    class?: ClassNameValue;
   }
 
   let {
@@ -20,10 +23,11 @@
     href,
     isBadge = false,
     Icon,
+    class: className = '',
   }: Props = $props();
 </script>
 
-<DetailListValue {copyable} {copyableText}>
+<DetailListValue class={className} {copyable} {copyableText}>
   <Link
     {href}
     class="flex w-fit flex-row items-center gap-1 truncate rounded-sm {isBadge &&

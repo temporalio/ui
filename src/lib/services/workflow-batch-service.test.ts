@@ -146,4 +146,58 @@ describe('Batch Service', () => {
       );
     });
   });
+
+  describe.each([
+    ['is reported as "cloud"', 'cloud'],
+    ['is undefined', undefined],
+    ['is empty', ''],
+  ])('when temporal server version %s', (_, version) => {
+    beforeEach(() => {
+      vi.spyOn(temporalVersion, 'subscribe').mockImplementation(
+        (fn) => () => fn(version),
+      );
+    });
+
+    test('batchTerminateWorkflows sends executions instead of a visibility query', async () => {
+      await batchTerminateWorkflows({
+        namespace: 'default',
+        reason: 'test',
+        workflows: mockWorkflows,
+        jobId: 'xxx',
+        identity: 'test@temporal.io',
+      });
+
+      expect(requestFromAPI).toHaveBeenCalledWith(
+        `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+        {
+          notifyOnError: false,
+          options: {
+            method: 'POST',
+            body: '{"jobId":"xxx","namespace":"default","reason":"test","terminationOperation":{"identity":"test@temporal.io"},"executions":[{"workflowId":"1","runId":"a"},{"workflowId":"2","runId":"b"},{"workflowId":"3","runId":"c"}]}',
+          },
+        },
+      );
+    });
+
+    test('batchCancelWorkflows sends executions instead of a visibility query', async () => {
+      await batchCancelWorkflows({
+        namespace: 'default',
+        reason: 'test',
+        workflows: mockWorkflows,
+        jobId: 'xxx',
+        identity: 'test@temporal.io',
+      });
+
+      expect(requestFromAPI).toHaveBeenCalledWith(
+        `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+        {
+          notifyOnError: false,
+          options: {
+            method: 'POST',
+            body: '{"jobId":"xxx","namespace":"default","reason":"test","cancellationOperation":{"identity":"test@temporal.io"},"executions":[{"workflowId":"1","runId":"a"},{"workflowId":"2","runId":"b"},{"workflowId":"3","runId":"c"}]}',
+          },
+        },
+      );
+    });
+  });
 });

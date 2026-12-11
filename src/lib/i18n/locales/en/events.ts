@@ -55,6 +55,7 @@ export const Strings = {
     workflow: 'Workflow',
   },
   'custom-search-attributes': 'Custom Search Attributes',
+  'no-custom-search-attributes': 'No Custom Search Attributes',
   'custom-search': 'custom search',
   attribute: 'attribute',
   'event-group': 'Events related to {{eventName}}',
@@ -99,6 +100,7 @@ export const Strings = {
   readable: 'Human Readable',
   'readable-description': 'Codec Server decoded and base64 decoded',
   'event-types': 'Event Types',
+  'history-legend': 'Event history legend',
   'decode-failed': 'Decoding failed',
   'event-groups': 'Event Groups',
   'event-group-filter-more-results':

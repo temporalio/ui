@@ -13,6 +13,7 @@
   import ExtensionSlot from '$lib/components/extensions/extension-slot.svelte';
   import WorkflowDetails from '$lib/components/lines-and-dots/workflow-details.svelte';
   import NoWorkersPollingAlert from '$lib/components/workers/no-workers-polling-alert.svelte';
+  import CallbackBanner from '$lib/components/workflow/callback-banner.svelte';
   import WorkflowStatusBadge from '$lib/components/workflow/workflow-status-badge.svelte';
   import WorkflowActions from '$lib/components/workflow-actions.svelte';
   import Alert from '$lib/holocene/alert.svelte';
@@ -25,21 +26,24 @@
   import { Badge } from '$lib/io/badge';
   import { BadgeCount } from '$lib/io/badge-count';
   import { IconCanceled, IconChevronLeft, IconInfo } from '$lib/io/icon';
-  import { getVisibleInboundNexusLinkEvents } from '$lib/runes/inbound-nexus-links.svelte';
+  import {
+    getInboundLinkForEvent,
+    getInboundNexusLinkEvents,
+  } from '$lib/runes/inbound-nexus-links.svelte';
+  import type { EventBufferView } from '$lib/services/grouped-event-buffer.svelte';
   import { workflowViewPreference } from '$lib/stores/event-view';
-  import { fullEventHistory } from '$lib/stores/events';
+  import { pauseLiveUpdates } from '$lib/stores/events';
   import { resetWorkflows } from '$lib/stores/reset-workflows';
   import { workflowRun } from '$lib/stores/workflow-run';
   import { workflowsSearchParams } from '$lib/stores/workflows';
+  import type { EventLink } from '$lib/types';
   import { isCancelInProgress } from '$lib/utilities/cancel-in-progress';
   import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import { getSharedFilterParams } from '$lib/utilities/event-filter-params';
   import { getWorkerDeploymentName } from '$lib/utilities/get-worker-deployment-name';
-  import {
-    getWorkflowNexusLinksFromHistory,
-    getWorkflowRelationships,
-  } from '$lib/utilities/get-workflow-relationships';
+  import { getWorkflowRelationships } from '$lib/utilities/get-workflow-relationships';
   import { isRunningWithNoWorkers } from '$lib/utilities/is-running-with-no-workers';
+  import { outboundLinkRows } from '$lib/utilities/outbound-link-row';
   import { pathMatches } from '$lib/utilities/path-matches';
   import {
     routeForCallStack,
@@ -57,6 +61,7 @@
     routeForWorkflowWorkers,
   } from '$lib/utilities/route-for';
   import { isWorkflowTaskFailure } from '$lib/utilities/workflow-task-failures';
+  import { isWorkflowTimeSkippingEnabled } from '$lib/utilities/workflow-time-skipping';
 
   const {
     namespace,
@@ -65,10 +70,19 @@
     id: eventId,
   } = $derived(page.params);
 
-  let { headerSnippet }: { headerSnippet?: Snippet } = $props();
+  interface Props {
+    history: EventBufferView;
+    headerSnippet?: Snippet;
+    refreshFailed?: boolean;
+  }
+
+  let { history, headerSnippet, refreshFailed = false }: Props = $props();
 
   const { workflow, workers, workerCount } = $derived($workflowRun);
   const runningWithNoWorkers = $derived(isRunningWithNoWorkers($workflowRun));
+  const refreshesAutomatically = $derived(
+    !$pauseLiveUpdates && Boolean(workflow?.isRunning),
+  );
   const workerDeployment = $derived(getWorkerDeploymentName(workers, workflow));
   const routeParameters = $derived({
     namespace,
@@ -84,8 +98,7 @@
   );
   const cancelInProgress = $derived(
     Boolean(
-      workflow?.status &&
-      isCancelInProgress(workflow.status, $fullEventHistory),
+      workflow?.status && isCancelInProgress(workflow.status, history.events),
     ),
   );
   const isPaused = $derived(workflow?.isPaused);
@@ -97,7 +110,7 @@
   );
   const workflowHasBeenReset = $derived(!!resetRunId);
   const workflowRelationships = $derived(
-    getWorkflowRelationships(workflow, $fullEventHistory, page.data.namespace),
+    getWorkflowRelationships(workflow, history.events, page.data.namespace),
   );
   const workflowsHref = $derived(
     `${routeForWorkflows({
@@ -105,13 +118,17 @@
     })}?${$workflowsSearchParams}`,
   );
   const outboundLinks = $derived(
-    getWorkflowNexusLinksFromHistory($fullEventHistory)?.length || 0,
+    outboundLinkRows(history.events, routeParameters).length,
   );
-  const visibleInboundLinks = getVisibleInboundNexusLinkEvents(
-    () => $fullEventHistory,
-  );
-  const inboundLinks = $derived(visibleInboundLinks.events?.length || 0);
+  const inboundLinkEvents = $derived(getInboundNexusLinkEvents(history.events));
+  const inboundLinks = $derived(inboundLinkEvents.length);
   const linkCount = $derived(outboundLinks + inboundLinks);
+  const workerCallbackLinks = $derived(
+    inboundLinkEvents
+      .map(getInboundLinkForEvent)
+      .filter((link): link is EventLink => Boolean(link && link.callback)),
+  );
+  const callbackFallbackLink = $derived(history.initialEvent?.links?.[0]);
   const sharedFilterParams = $derived(getSharedFilterParams(page.url));
   const taskQueue = $derived(workflow?.taskQueue ?? '');
 </script>
@@ -155,15 +172,19 @@
             status={workflow.status}
             delayed={isWorkflowDelayed(workflow)}
             taskFailure={isWorkflowTaskFailure(workflow)}
+            timeSkippingEnabled={isWorkflowTimeSkippingEnabled(workflow)}
           />
         {/if}
         <div class="xl:hidden">
           <WorkflowActions
+            resetEvents={history.resetEvents}
             {cancelInProgress}
             workflow={workflow!}
             {namespace}
-            first={workflowRelationships.first}
-            next={workflowRelationships.next}
+            first={workflowRelationships.isFirstRun
+              ? undefined
+              : workflowRelationships.firstRunId}
+            next={workflowRelationships.nextRunId}
           />
         </div>
       </div>
@@ -185,16 +206,24 @@
     </div>
     <div class="max-xl:hidden">
       <WorkflowActions
+        resetEvents={history.resetEvents}
         {cancelInProgress}
         workflow={workflow!}
         {namespace}
-        first={workflowRelationships.first}
-        next={workflowRelationships.next}
+        first={workflowRelationships.isFirstRun
+          ? undefined
+          : workflowRelationships.firstRunId}
+        next={workflowRelationships.nextRunId}
       />
     </div>
   </div>
   <CodecServerErrorBanner />
-  <WorkflowDetails workflow={workflow!} next={workflowRelationships.next} />
+  <WorkflowDetails
+    {history}
+    workflow={workflow!}
+    firstRunId={workflowRelationships.firstRunId}
+    next={workflowRelationships.nextRunId}
+  />
   <ExtensionSlot
     name="workflow.header.after-details"
     class="flex w-full flex-col gap-2"
@@ -208,6 +237,20 @@
       },
     }}
   />
+  {#if refreshFailed}
+    <div in:fly={{ duration: 200, delay: 100 }}>
+      <Alert
+        intent="warning"
+        title={translate('workflows.workflow-refresh-failed-title')}
+        class="max-w-screen-lg xl:w-2/3"
+        data-testid="workflow-refresh-failed-alert"
+      >
+        {refreshesAutomatically
+          ? translate('workflows.workflow-refresh-failed-retrying')
+          : translate('workflows.workflow-refresh-failed-reload')}
+      </Alert>
+    </div>
+  {/if}
   {#if cancelInProgress}
     <div in:fly={{ duration: 200, delay: 100 }}>
       <Alert
@@ -287,6 +330,13 @@
     {taskQueue}
     {runningWithNoWorkers}
     deployment={workerDeployment}
+  />
+  <CallbackBanner
+    callbacks={workflow?.callbacks ?? []}
+    {workerCallbackLinks}
+    fallbackLink={callbackFallbackLink}
+    linksHref={linkCount > 0 ? routeForNexusLinks(routeParameters) : undefined}
+    {linkCount}
   />
   <Tabs>
     <TabList label="workflow detail">

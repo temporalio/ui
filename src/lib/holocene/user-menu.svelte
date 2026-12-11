@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appPalette } from '$lib/components/app-palette/app-palette-state.svelte';
   import DarkModeMenu from '$lib/components/dark-mode-menu.svelte';
   import {
     Menu,
@@ -7,8 +8,8 @@
     MenuItem,
   } from '$lib/holocene/menu';
   import { translate } from '$lib/i18n/translate';
-  import { IconAstronaut, IconLogout } from '$lib/io/icon';
-  import { authUser } from '$lib/stores/auth-user';
+  import { IconAstronaut, IconKeyboard, IconLogout } from '$lib/io/icon';
+  import { authUser, authUserDisplayName } from '$lib/stores/auth-user';
   import ziggy from '$lib/vendor/ziggy-full-face.png';
 
   import MenuDivider from './menu/menu-divider.svelte';
@@ -45,9 +46,9 @@
         class="aspect-square h-full w-[24px] bg-blue-5 p-0.5 text-primary dark:bg-blue-12"
         class:hidden={showProfilePic}
       >
-        {#if $authUser?.name}
-          <div class="text-center text-sm">
-            {$authUser?.name.trim().charAt(0)}
+        {#if $authUserDisplayName}
+          <div class="text-center text-sm uppercase">
+            {$authUserDisplayName.charAt(0)}
           </div>
         {/if}
       </div>
@@ -64,7 +65,7 @@
       <MenuItem hoverable={false}>
         <div class="flex items-center justify-start gap-4">
           <IconAstronaut />
-          <p>{$authUser?.email}</p>
+          <p>{$authUserDisplayName}</p>
         </div>
       </MenuItem>
       <MenuItem onclick={logout}>
@@ -76,6 +77,20 @@
       <MenuDivider />
     {:else}
       <MenuItem disabled>Anonymous Tardigrade</MenuItem>
+      <MenuDivider />
+    {/if}
+    {#if appPalette.available}
+      <MenuItem onclick={() => (appPalette.open = true)}>
+        <div class="flex w-full items-center justify-start gap-4">
+          <IconKeyboard />
+          {translate('palette.label')}
+          {#if appPalette.shortcutLabel}
+            <kbd class="ml-auto font-mono text-xs text-secondary"
+              >{appPalette.shortcutLabel}</kbd
+            >
+          {/if}
+        </div>
+      </MenuItem>
       <MenuDivider />
     {/if}
     <li

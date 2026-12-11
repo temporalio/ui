@@ -16,14 +16,12 @@
   import MenuContainer from '$lib/holocene/menu/menu-container.svelte';
   import Menu from '$lib/holocene/menu/menu.svelte';
   import { translate } from '$lib/i18n/translate';
-  import { isCloud } from '$lib/stores/advanced-visibility';
-  import { resetEvents } from '$lib/stores/events';
   import { temporalVersion } from '$lib/stores/versions';
-  import type { WorkflowEvent } from '$lib/types/events';
+  import type { WorkflowEvents } from '$lib/types/events';
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import { routeForWorkflowStart } from '$lib/utilities/route-for';
-  import { minimumVersionRequired } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
   import { workflowCancelEnabled } from '$lib/utilities/workflow-cancel-enabled';
   import { workflowCreateDisabled } from '$lib/utilities/workflow-create-disabled';
   import { workflowPauseEnabled } from '$lib/utilities/workflow-pause-enabled';
@@ -33,13 +31,21 @@
   import { workflowUpdateEnabled } from '$lib/utilities/workflow-update-enabled';
   interface Props {
     workflow: WorkflowExecution;
+    resetEvents: WorkflowEvents;
     namespace: string;
     cancelInProgress: boolean;
     first?: string;
     next?: string;
   }
 
-  let { workflow, namespace, cancelInProgress, first, next }: Props = $props();
+  let {
+    workflow,
+    resetEvents,
+    namespace,
+    cancelInProgress,
+    first,
+    next,
+  }: Props = $props();
 
   const isRunning = $derived(workflow?.isRunning);
   const isPaused = $derived(workflow?.isPaused);
@@ -73,15 +79,14 @@
 
   // https://github.com/temporalio/temporal/releases/tag/v1.27.1
   let canResetWithPendingChildWorkflows = $derived(
-    minimumVersionRequired('1.27.1', $temporalVersion) ||
-      $isCloud ||
+    serverMeetsMinimumVersion('1.27.1', $temporalVersion) ||
       workflow.pendingChildren.length === 0,
   );
 
   let resetEnabled = $derived(
     resetAuthorized &&
       canResetWithPendingChildWorkflows &&
-      $resetEvents.length > 0,
+      resetEvents.length > 0,
   );
 
   let startWorkflowDisabled = $derived(
@@ -103,7 +108,7 @@
   }: {
     resetAuthorized: boolean;
     canResetWithPendingChildWorkflows: boolean;
-    resetEvents: WorkflowEvent[];
+    resetEvents: WorkflowEvents;
   }) => {
     if (!resetAuthorized) {
       return translate('workflows.reset-disabled-unauthorized');
@@ -123,7 +128,7 @@
     getResetDescription({
       resetAuthorized,
       canResetWithPendingChildWorkflows,
-      resetEvents: $resetEvents,
+      resetEvents,
     }),
   );
 
@@ -323,6 +328,7 @@
 
 {#if resetEnabled}
   <ResetConfirmationModal
+    {resetEvents}
     {workflow}
     {namespace}
     bind:open={resetConfirmationModalOpen}

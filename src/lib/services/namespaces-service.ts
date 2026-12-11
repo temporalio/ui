@@ -5,6 +5,7 @@ import type {
   ListNamespacesResponse,
 } from '$lib/types';
 import type { NextPageToken, Replace, Settings } from '$lib/types/global';
+import { isForbidden } from '$lib/utilities/handle-error';
 import { paginated } from '$lib/utilities/paginated';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
 import { routeForApi } from '$lib/utilities/route-for-api';
@@ -68,11 +69,13 @@ export async function fetchNamespaces(
         (await requestFromAPI<PaginatedNamespacesResponse>(route, {
           request,
           token: token as string,
-          onError: () =>
+          onError: (error) => {
+            if (isForbidden(error)) return;
             toaster.push({
               variant: 'error',
               message: 'Unable to fetch namespaces',
-            }),
+            });
+          },
         })) ?? {},
     );
 
@@ -91,6 +94,45 @@ export async function fetchNamespaces(
     namespacesLoading.set(false);
   }
 }
+
+export const fetchPaginatedNamespaces = async (
+  settings: Settings,
+  onError?: (error: unknown) => void,
+  request = fetch,
+): Promise<
+  (
+    pageSize: number,
+    token: string,
+  ) => Promise<{ items: DescribeNamespaceResponse[]; nextPageToken: string }>
+> => {
+  const { showTemporalSystemNamespace } = settings;
+
+  return async (pageSize = 100, token = '') => {
+    const route = routeForApi('namespaces');
+    const response = await requestFromAPI<PaginatedNamespacesResponse>(route, {
+      params: { pageSize: String(pageSize) },
+      token,
+      request,
+      onError,
+      notifyOnError: false,
+    });
+
+    const items = (response?.namespaces ?? [])
+      .filter(
+        (namespace) =>
+          showTemporalSystemNamespace ||
+          namespace.namespaceInfo?.name !== 'temporal-system',
+      )
+      .map(toNamespaceDetails);
+
+    return {
+      items,
+      nextPageToken: response?.nextPageToken
+        ? String(response.nextPageToken)
+        : '',
+    };
+  };
+};
 
 export async function fetchNamespace(
   namespace: string,

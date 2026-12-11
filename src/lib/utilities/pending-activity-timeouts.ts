@@ -4,6 +4,7 @@ import type {
   ActivityTaskScheduledEventAttributes,
 } from '$lib/types';
 
+import { type DurationLike, durationSeconds } from './activity-options';
 import { formatDuration } from './format-time';
 
 export type PendingActivityTimeout = {
@@ -17,38 +18,11 @@ export type PendingActivityTimeout = {
   formatted: string;
 };
 
-type DurationLike =
-  | string
-  | { seconds?: string | number | null; nanos?: number | null }
-  | null
-  | undefined;
-
 type TimeoutSource =
   | ActivityOptions
   | ActivityTaskScheduledEventAttributes
   | null
   | undefined;
-
-/**
- * The HTTP API sends durations as protojson seconds strings ('10s'); the proto
- * types describe them as `{seconds, nanos}`. Accept both. Mirrors the parsing
- * in activity-options-diff.
- */
-const durationSeconds = (duration: DurationLike): number | undefined => {
-  if (duration === null || duration === undefined || duration === '') {
-    return undefined;
-  }
-
-  if (typeof duration === 'object') {
-    const seconds = Number(duration.seconds ?? 0);
-    const nanos = Number(duration.nanos ?? 0);
-    if (!Number.isFinite(seconds) || !Number.isFinite(nanos)) return undefined;
-    return seconds + nanos / 1e9;
-  }
-
-  const seconds = Number(String(duration).replace(/s$/, ''));
-  return Number.isFinite(seconds) ? seconds : undefined;
-};
 
 /** A zero duration is the proto default, indistinguishable from unset. */
 const formatTimeout = (duration: DurationLike): string => {
@@ -89,23 +63,4 @@ export const getPendingActivityTimeouts = (
     label,
     formatted: formatTimeout(source[field] as DurationLike),
   }));
-};
-
-/**
- * Whether an ActivityOptions blob carries real values. The server returns the
- * complete current options, so an options blob with no task queue is an
- * unpopulated stub; callers should fall back to the scheduled event's
- * attributes in that case. Mirrors the guard in activity-options-diff.
- */
-export const hasPopulatedActivityOptions = (
-  options: ActivityOptions | null | undefined,
-): boolean => {
-  if (!options) return false;
-  const taskQueue = options.taskQueue as
-    | string
-    | { name?: string | null }
-    | null
-    | undefined;
-  const name = typeof taskQueue === 'string' ? taskQueue : taskQueue?.name;
-  return Boolean(name);
 };

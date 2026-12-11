@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  getPendingActivityTimeouts,
-  hasPopulatedActivityOptions,
-} from './pending-activity-timeouts';
+import { hasPopulatedActivityOptions } from './activity-options';
+import { getPendingActivityTimeouts } from './pending-activity-timeouts';
 
 describe('getPendingActivityTimeouts', () => {
   it('returns no timeouts without a source', () => {

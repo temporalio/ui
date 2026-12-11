@@ -9,6 +9,8 @@
     IconHeartbeat,
   } from '$lib/io/icon';
 
+  import usage from './badge.usage.md?raw';
+
   const sizes: BadgeSize[] = ['sm', 'md'];
 
   const colorSchemes: BadgeColorScheme[] = [
@@ -22,7 +24,8 @@
   ];
 
   const { Story } = defineMeta({
-    title: 'IO/Design System/Badge',
+    title: 'Components/Badge',
+    tags: ['autodocs'],
     component: Badge,
     args: {
       text: 'badge',
@@ -40,6 +43,14 @@
       class: { table: { disable: true } },
     },
     parameters: {
+      docs: {
+        group: 'Labels and status',
+        description: {
+          component:
+            'A compact, non-interactive label for metadata, with optional adjoining extensions.',
+        },
+        usage,
+      },
       layout: 'padded',
     },
     render: template,
@@ -47,12 +58,10 @@
 </script>
 
 {#snippet template(args: ComponentProps<typeof Badge>)}
-  <div class="border border-primary bg-surface-primary p-6 text-primary">
-    <Badge {...args} />
-  </div>
+  <Badge {...args} />
 {/snippet}
 
-<Story name="Playground" />
+<Story tags={['!dev']} name="Playground" />
 
 <Story name="With icon" args={{ Icon: IconHeartbeat }} />
 
@@ -86,7 +95,7 @@
 
 <Story name="Primary truncation">
   {#snippet template()}
-    <div class="w-64 border border-primary bg-surface-primary p-6">
+    <div class="w-64">
       <Badge
         text="A long badge label that should truncate"
         truncate
@@ -102,7 +111,7 @@
 
 <Story name="Extension truncation">
   {#snippet template()}
-    <div class="w-64 border border-primary bg-surface-primary p-6">
+    <div class="w-64">
       <Badge
         text="A long badge label that should truncate"
         truncate
@@ -122,9 +131,7 @@
 
 <Story name="Sizes">
   {#snippet template()}
-    <div
-      class="flex flex-wrap items-end gap-4 border border-primary bg-surface-primary p-6"
-    >
+    <div class="flex flex-wrap items-end gap-4">
       {#each sizes as size (size)}
         <div class="flex flex-col items-start gap-2">
           <span class="text-xs text-secondary">{size}</span>
@@ -141,9 +148,7 @@
 
 <Story name="Color schemes">
   {#snippet template()}
-    <div
-      class="flex flex-wrap items-center gap-4 border border-primary bg-surface-primary p-6"
-    >
+    <div class="flex flex-wrap items-center gap-4">
       {#each colorSchemes as colorScheme (colorScheme)}
         <div class="flex flex-col items-start gap-2">
           <span class="text-xs text-secondary">{colorScheme}</span>

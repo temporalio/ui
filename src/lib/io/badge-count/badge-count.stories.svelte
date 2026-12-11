@@ -4,13 +4,16 @@
 
   import { BadgeCount, type BadgeCountSize } from '$lib/io/badge-count';
 
+  import usage from './badge-count.usage.md?raw';
+
   const sizes: BadgeCountSize[] = ['sm', 'md'];
   const colorSchemes: NonNullable<
     ComponentProps<typeof BadgeCount>['colorScheme']
   >[] = ['neutral', 'error'];
 
   const { Story } = defineMeta({
-    title: 'IO/Design System/Badge Count',
+    title: 'Components/Badge Count',
+    tags: ['autodocs'],
     component: BadgeCount,
     args: {
       value: '12',
@@ -25,6 +28,13 @@
       class: { table: { disable: true } },
     },
     parameters: {
+      docs: {
+        group: 'Labels and status',
+        description: {
+          component: 'A compact count, optionally displayed against a total.',
+        },
+        usage,
+      },
       layout: 'padded',
     },
     render: template,
@@ -32,12 +42,10 @@
 </script>
 
 {#snippet template(args: ComponentProps<typeof BadgeCount>)}
-  <div class="border border-primary bg-surface-primary p-6 text-primary">
-    <BadgeCount {...args} />
-  </div>
+  <BadgeCount {...args} />
 {/snippet}
 
-<Story name="Playground" />
+<Story tags={['!dev']} name="Playground" />
 
 <Story name="Error" args={{ value: 12, colorScheme: 'error' }} />
 
@@ -45,9 +53,7 @@
 
 <Story name="Sizes">
   {#snippet template()}
-    <div
-      class="flex flex-wrap items-end gap-4 border border-primary bg-surface-primary p-6"
-    >
+    <div class="flex flex-wrap items-end gap-4">
       {#each sizes as size (size)}
         <div class="flex flex-col items-start gap-2">
           <span class="text-xs text-secondary">{size}</span>
@@ -60,9 +66,7 @@
 
 <Story name="Examples">
   {#snippet template()}
-    <div
-      class="flex flex-wrap items-end gap-6 border border-primary bg-surface-primary p-6"
-    >
+    <div class="flex flex-wrap items-end gap-6">
       <div class="flex flex-col items-start gap-2">
         <span class="text-xs text-secondary">Single</span>
         <BadgeCount value={12} />

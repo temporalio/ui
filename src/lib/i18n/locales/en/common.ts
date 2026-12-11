@@ -1,6 +1,7 @@
 export const Namespace = 'common' as const;
 
 export const Strings = {
+  breadcrumbs: 'Breadcrumbs',
   loading: 'Loading...',
   filtering: 'filtering',
   filter: 'Filter',
@@ -49,6 +50,20 @@ export const Strings = {
   'post-meridiem': 'PM',
   ascending: 'Ascending',
   descending: 'Descending',
+  'filter-by-column': 'Filter by {{column}}',
+  'column-has-multiple-filters':
+    '{{column}} has {{count}} filters. Applying replaces them with this one.',
+  'read-only-filter': 'Edit the query to change this filter.',
+  'column-has-read-only-filters':
+    '{{column}} also has filters you can only change by editing the query.',
+  'value-excluded-by-query':
+    'Part of the query excludes this value. Edit the query to include it.',
+  'unsupported-query-filter':
+    "The filters can't show this query. Edit the query to change it.",
+  'remove-all': 'Remove all',
+  'replace-all': 'Replace all',
+  'execution-status': 'Execution Status',
+  'worker-status': 'Worker Status',
   'sort-page-ascending': 'Sort this page by {{column}}, ascending',
   'sort-page-descending': 'Sort this page by {{column}}, descending',
   'sort-page-notice': 'Sorted by {{column}} on this page only',

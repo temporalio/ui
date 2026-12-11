@@ -2,9 +2,9 @@ name: 'Chromatic'
 
 on:
   push:
-    branches: [main]
-  pull_request_target:
-    branches: [main, 'codefreeze-*']
+    branches: ['**']
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
@@ -14,6 +14,7 @@ permissions:
 jobs:
   chromatic:
     name: Run Chromatic
+    if: github.event_name == 'push' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -23,11 +24,76 @@ jobs:
       - name: Checkout and Setup Node
         uses: ./.github/actions/setup-node
       - name: Run Chromatic
-        uses: chromaui/action@c93e0bc3a63aa176e14a75b61a31847cbfdd341c # v11.27.0
+        uses: chromaui/action@9cb4d65a86fe1c4c67a76a8d90f35a51a118e55f # v18.15.1
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
           autoAcceptChanges: 'main'
           exitZeroOnChanges: true
           exitOnceUploaded: true
           onlyChanged: true
-          skip: 'dependabot/**'
+
+  # Fork PRs never trigger the push job in this repo, and Dependabot's pushes
+  # can't read the project token. A maintainer who has reviewed the PR's code
+  # comments `/chromatic` to run it with the token, on the head commit as it is
+  # when the job starts.
+  chromatic-on-comment:
+    name: Run Chromatic on a PR
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      github.event.comment.body == '/chromatic'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve the PR head
+        id: pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const { data: collaborator } =
+              await github.rest.repos.getCollaboratorPermissionLevel({
+                owner,
+                repo,
+                username: context.actor,
+              });
+            if (!['admin', 'write'].includes(collaborator.permission)) {
+              core.setFailed(`${context.actor} does not have write access.`);
+              return;
+            }
+
+            const { data: pr } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: context.issue.number,
+            });
+            if (pr.state !== 'open') {
+              core.setFailed(`PR #${pr.number} is not open.`);
+              return;
+            }
+            if (!pr.head.repo) {
+              core.setFailed(`PR #${pr.number}'s head repository no longer exists.`);
+              return;
+            }
+
+            const isFork = pr.head.repo.full_name !== `${owner}/${repo}`;
+            core.setOutput('sha', pr.head.sha);
+            // A fork's branch can share a name with one of ours, such as
+            // `main`, so fork builds are named by the fork's label instead.
+            core.setOutput('branch', isFork ? pr.head.label : pr.head.ref);
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+          fetch-depth: 0
+      - name: Checkout and Setup Node
+        uses: ./.github/actions/setup-node
+      - name: Run Chromatic
+        uses: chromaui/action@9cb4d65a86fe1c4c67a76a8d90f35a51a118e55f # v18.15.1
+        env:
+          CHROMATIC_SHA: ${{ steps.pr.outputs.sha }}
+          CHROMATIC_BRANCH: ${{ steps.pr.outputs.branch }}
+        with:
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          exitZeroOnChanges: true
+          exitOnceUploaded: true
+          onlyChanged: true

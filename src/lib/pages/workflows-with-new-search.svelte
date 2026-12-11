@@ -29,13 +29,13 @@
   import CountRefreshButton from '$lib/components/count-refresh-button.svelte';
   import SavedQueryViews from '$lib/components/saved-query-views/saved-views.svelte';
   import StatusCountFilters from '$lib/components/status-count-filters.svelte';
+  import ConfigurableTableHeadersDrawer from '$lib/components/table/configurable-table-headers-drawer.svelte';
   import { timestamp } from '$lib/components/timestamp.svelte';
   import BatchCancelConfirmationModal from '$lib/components/workflow/client-actions/batch-cancel-confirmation-modal.svelte';
   import BatchResetConfirmationModal from '$lib/components/workflow/client-actions/batch-reset-confirmation-modal.svelte';
   import BatchTerminateConfirmationModal from '$lib/components/workflow/client-actions/batch-terminate-confirmation-modal.svelte';
   import CancelConfirmationModal from '$lib/components/workflow/client-actions/cancel-confirmation-modal.svelte';
   import TerminateConfirmationModal from '$lib/components/workflow/client-actions/terminate-confirmation-modal.svelte';
-  import ConfigurableTableHeadersDrawer from '$lib/components/workflow/configurable-table-headers-drawer/index.svelte';
   import FilterBar from '$lib/components/workflow/filter-bar/index.svelte';
   import WorkflowsSummaryConfigurableTable from '$lib/components/workflow/workflows-summary-configurable-table.svelte';
   import Button from '$lib/holocene/button.svelte';
@@ -85,13 +85,26 @@
   $effect(() => {
     void refreshTime;
     if (!hasTaskFailureAttribute) return;
-    fetchWorkflowTaskFailures(namespace).then(
-      (count) => ($taskFailuresCount = count ?? 0),
+    let stale = false;
+    fetchWorkflowTaskFailures(namespace, taskFailuresBaseQuery).then(
+      (count) => {
+        if (stale) {
+          return;
+        }
+        $taskFailuresCount = count ?? 0;
+      },
     );
+    return () => {
+      stale = true;
+    };
   });
 
   const systemViews = $derived(
     getSystemWorkflowViews(hasTaskFailureAttribute, $taskFailuresCount),
+  );
+
+  const taskFailuresBaseQuery = $derived(
+    systemViews.some((view) => view.query === query) ? '' : query,
   );
 
   const availableColumns = $derived(
@@ -286,7 +299,7 @@
 </MaximizableTableView>
 <ConfigurableTableHeadersDrawer
   {availableColumns}
+  {namespace}
   bind:open={customizationDrawerOpen}
-  type={translate('common.columns')}
   title={translate('common.workflows-table')}
 />

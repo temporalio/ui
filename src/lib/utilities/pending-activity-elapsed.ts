@@ -1,6 +1,4 @@
-import type { PendingActivity } from '$lib/types/events';
-
-import { formatDistance, type ValidTime } from './format-time';
+import { formatDistance, getValidTimeMs, type ValidTime } from './format-time';
 
 export type PendingActivityElapsed = {
   /** Time since the current attempt started (or, while it waits, since the previous attempt completed). */
@@ -10,16 +8,21 @@ export type PendingActivityElapsed = {
 };
 
 type ElapsedActivity = {
-  state: PendingActivity['state'];
   lastStartedTime?: ValidTime | null;
   lastAttemptCompleteTime?: ValidTime | null;
-  scheduledTime?: ValidTime | null;
 };
 
 const distance = (
   start: ValidTime | undefined | null,
   now: ValidTime,
-): string => (start ? formatDistance({ start, end: now }) : '');
+): string => {
+  const startMs = getValidTimeMs(start);
+  const nowMs = getValidTimeMs(now);
+  if (startMs === undefined || nowMs === undefined || startMs > nowMs) {
+    return '';
+  }
+  return formatDistance({ start, end: now });
+};
 
 /**
  * Elapsed times for the Pending Activity view, split into the current
@@ -27,26 +30,36 @@ const distance = (
  * Previously only the total was visible, and users mistook it for the
  * current attempt's time when judging StartToClose.
  *
- * `firstScheduledTime` is the ActivityTaskScheduled event's timestamp: the
- * moment the activity was first scheduled. It falls back to the pending
- * activity's own scheduledTime when the event is unavailable.
+ * `firstScheduledTime` is the ActivityTaskScheduled event's raw `eventTime`:
+ * the moment the activity was first scheduled. The pending activity's own
+ * `scheduledTime` is when the current or next attempt is scheduled, so it is
+ * not a stand-in for it; without the scheduled event the total is left empty.
+ *
+ * `now` should be the workflow's current time so time-skipped workflows are
+ * measured against virtual time rather than the browser clock.
  */
 export const getPendingActivityElapsed = (
   activity: ElapsedActivity,
   firstScheduledTime?: ValidTime | null,
   now: ValidTime = new Date(),
 ): PendingActivityElapsed => {
-  const totalStart = firstScheduledTime ?? activity.scheduledTime ?? undefined;
+  const lastStartedMs = getValidTimeMs(activity.lastStartedTime);
+  const lastCompleteMs = getValidTimeMs(activity.lastAttemptCompleteTime);
 
-  const attemptStarted =
-    activity.state === 'Started' || activity.state === 'CancelRequested'
+  // A start later than the last completion means an attempt is running,
+  // whatever state it is in (Started, CancelRequested, PauseRequested, ...).
+  const runningAttemptStart =
+    lastStartedMs !== undefined &&
+    (lastCompleteMs === undefined || lastStartedMs > lastCompleteMs)
       ? activity.lastStartedTime
       : undefined;
   const currentAttemptStart =
-    attemptStarted ?? activity.lastAttemptCompleteTime ?? totalStart;
+    runningAttemptStart ??
+    activity.lastAttemptCompleteTime ??
+    firstScheduledTime;
 
   return {
     currentAttempt: distance(currentAttemptStart, now),
-    total: distance(totalStart, now),
+    total: distance(firstScheduledTime, now),
   };
 };

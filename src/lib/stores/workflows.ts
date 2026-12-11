@@ -3,9 +3,8 @@ import { derived, writable } from 'svelte/store';
 import { page } from '$app/stores';
 
 import type { FilterParameters } from '$lib/types/workflows';
-import { minimumVersionRequired } from '$lib/utilities/version-check';
+import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
-import { isCloud } from './advanced-visibility';
 import { temporalVersion } from './versions';
 
 export const refresh = writable(0);
@@ -20,10 +19,8 @@ export const disableWorkflowCountsRefresh = derived(
 );
 
 export const canFetchChildWorkflows = derived(
-  [isCloud, temporalVersion],
-  ([$isCloud, $temporalVersion]) => {
-    return $isCloud || minimumVersionRequired('1.23.0', $temporalVersion);
-  },
+  [temporalVersion],
+  ([$temporalVersion]) => serverMeetsMinimumVersion('1.23.0', $temporalVersion),
 );
 
 export type ParsedParameters = FilterParameters & { timeRange?: string };

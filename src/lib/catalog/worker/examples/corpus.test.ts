@@ -57,8 +57,10 @@ const proofExampleIds = [
   'pending-activities',
   'pending-nexus',
   'large-history',
+  'large-payloads',
   'workflow-feature-tour',
   'child-fan-out',
+  'execution-chain',
 ] as const;
 
 const activitySummaryExamples = [
@@ -114,17 +116,18 @@ const activitySummaryExamples = [
 ] as const;
 
 describe('shared workflow corpus', () => {
-  it('registers one shared-workflows target with committed default routing', () => {
+  it('registers one shared-workflows workspace with committed default routing', () => {
     const registry = createCatalogRegistry();
 
     catalogRegistrationSource.register(registry);
 
-    expect(registry.targets).toMatchObject([
+    expect(registry.workspaces).toMatchObject([
       {
         id: 'shared-workflows',
         namespace: 'default',
         taskQueue: 'ui-catalog',
-        workflowsPath: './workflows.js',
+        workflowsPath: expect.stringMatching(/\/workflows\.[jt]s$/),
+        controls: ['crash'],
       },
     ]);
   });
@@ -175,8 +178,8 @@ describe('shared workflow corpus', () => {
       )?.title,
     ).toBe('Timer-driven repeated activities');
 
-    const target = registry.targets[0];
-    expect(Object.keys(target?.workflowExports ?? {}).sort()).toEqual(
+    const workspace = registry.workspaces[0];
+    expect(Object.keys(workspace?.workflowExports ?? {}).sort()).toEqual(
       [
         ...migratedWorkflowTypes,
         'priorityFairnessWorkflow',
@@ -185,14 +188,18 @@ describe('shared workflow corpus', () => {
         'pendingActivitiesWorkflow',
         'pendingNexus',
         'largeHistory',
+        'largePayloads',
         'featureTourWorkflow',
         'childFanOut',
+        'executionChain',
+        'executionChainChild',
+        'workerCrashWorkflow',
         ...activitySummaryExamples.map(({ workflowType }) => workflowType),
       ].sort(),
     );
     for (const example of registry.examples) {
-      if (example.execution.kind !== 'workflow' || !target) continue;
-      expect(target.workflowExports[example.execution.workflowType]).toBe(
+      if (example.execution.kind !== 'workflow' || !workspace) continue;
+      expect(workspace.workflowExports[example.execution.workflowType]).toBe(
         example.execution.workflow,
       );
     }
@@ -268,7 +275,7 @@ describe('shared workflow corpus', () => {
     const example = generated.browserDescriptors.find(
       ({ id }) => id === 'priority-fairness',
     );
-    const target = registry.targets[0];
+    const workspace = registry.workspaces[0];
     const binding = generated.workerBindings[0];
 
     expect(example).toMatchObject({
@@ -382,7 +389,7 @@ describe('shared workflow corpus', () => {
         memo: { fields: {} },
       }),
     ).resolves.toBe(true);
-    expect(target?.workflowExports.priorityFairnessWorkflow).toBe(
+    expect(workspace?.workflowExports.priorityFairnessWorkflow).toBe(
       priorityFairnessWorkflow,
     );
     expect(binding?.activities.greet).toBe(greet);
@@ -600,10 +607,10 @@ describe('shared workflow corpus', () => {
   it('declares every catalog-owned corpus source so generated artifact verification catches drift', () => {
     expect([...catalogRegistrationSource.sourceFiles].sort()).toEqual(
       [
-        'src/lib/catalog/worker/shared-registrations.ts',
-        'src/lib/catalog/worker/workflows.ts',
+        'src/lib/catalog/worker/examples/workspace.ts',
         'src/lib/catalog/worker/examples/inventory.ts',
-        'src/lib/catalog/worker/examples/index.ts',
+        'src/lib/catalog/worker/examples/worker-crash/example.ts',
+        'src/lib/catalog/worker/examples/worker-crash/workflow.ts',
         'src/lib/catalog/worker/examples/shared-activities.ts',
         'src/lib/catalog/worker/examples/hello/example.ts',
         'src/lib/catalog/worker/examples/hello/workflow.ts',
@@ -672,6 +679,9 @@ describe('shared workflow corpus', () => {
         'src/lib/catalog/worker/examples/large-history/example.ts',
         'src/lib/catalog/worker/examples/large-history/workflow.ts',
         'src/lib/catalog/worker/examples/large-history/activity.ts',
+        'src/lib/catalog/worker/examples/large-payloads/example.ts',
+        'src/lib/catalog/worker/examples/large-payloads/workflow.ts',
+        'src/lib/catalog/worker/examples/large-payloads/default-order.ts',
         'src/lib/catalog/worker/examples/workflow-feature-tour/example.ts',
         'src/lib/catalog/worker/examples/workflow-feature-tour/workflow.ts',
         'src/lib/catalog/worker/examples/workflow-feature-tour/activity.ts',
@@ -679,6 +689,9 @@ describe('shared workflow corpus', () => {
         'src/lib/catalog/worker/examples/workflow-feature-tour/handler.ts',
         'src/lib/catalog/worker/examples/child-fan-out/example.ts',
         'src/lib/catalog/worker/examples/child-fan-out/workflow.ts',
+        'src/lib/catalog/worker/examples/execution-chain/example.ts',
+        'src/lib/catalog/worker/examples/execution-chain/workflow.ts',
+        'src/lib/catalog/worker/examples/execution-chain/activity.ts',
         'src/lib/catalog/worker/examples/slow-nexus-operation/example.ts',
         'src/lib/catalog/worker/examples/slow-nexus-operation/handler.ts',
         'src/lib/catalog/worker/examples/slow-nexus-operation/service.ts',

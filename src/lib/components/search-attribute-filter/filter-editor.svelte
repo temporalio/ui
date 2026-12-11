@@ -3,8 +3,8 @@
 
   import { addHours, addMinutes, addSeconds, startOfDay } from 'date-fns';
   import { zonedTimeToUtc } from 'date-fns-tz';
+  import type { Snippet } from 'svelte';
 
-  import Button from '$lib/holocene/button.svelte';
   import DatePicker from '$lib/holocene/date-picker.svelte';
   import ChipInput from '$lib/holocene/input/chip-input.svelte';
   import Input from '$lib/holocene/input/input.svelte';
@@ -15,6 +15,7 @@
   import ToggleButton from '$lib/holocene/toggle-button/toggle-button.svelte';
   import ToggleButtons from '$lib/holocene/toggle-button/toggle-buttons.svelte';
   import { translate } from '$lib/i18n/translate';
+  import { Button } from '$lib/io/button';
   import { IconClock, IconTrash } from '$lib/io/icon';
   import type { SearchAttributeFilter } from '$lib/models/search-attribute-filters';
   import { prefixSearchEnabled } from '$lib/stores/capability-enablement';
@@ -62,6 +63,13 @@
     // A popover opens without moving focus, so Enter cannot reach the form on
     // its own.
     applyOnEnter?: boolean;
+    // Narrows the operators offered, for query surfaces that accept fewer than
+    // standard visibility.
+    conditionals?: string[];
+    notice?: Snippet;
+    getApplyBlockedReason?: (filter: SearchAttributeFilter) => string | null;
+    applyLabel?: string;
+    removeLabel?: string;
   };
 
   let {
@@ -71,22 +79,23 @@
     onRemove,
     defaultTimeMode,
     applyOnEnter = false,
+    conditionals,
+    notice,
+    getApplyBlockedReason,
+    applyLabel = translate('common.apply'),
+    removeLabel = translate('common.remove'),
   }: Props = $props();
 
   let formElement = $state<HTMLFormElement | null>(null);
 
   let localFilter = $state({ ...filter });
 
-  // Local so the radios do not rewrite the persisted preference until applied.
   const timeMode = writable(defaultTimeMode ?? get(timeFormatType));
 
   const timezone = $derived(getTimezone($timeFormat ?? 'UTC'));
 
   let { start, end } = $state(getInitialDateTimes(filter, timezone));
 
-  // The date and time pickers only carry seconds, so recomputing the value from
-  // them would round off a seeded timestamp. Keep what we were given unless the
-  // controls were actually touched.
   const seededTimes = JSON.stringify(getInitialDateTimes(filter, timezone));
   const timesUntouched = () => JSON.stringify({ start, end }) === seededTimes;
 
@@ -118,6 +127,11 @@
       : []),
     ...defaultConditionOptions,
   ]);
+
+  const equalityConditionalOptions = [
+    { value: '=', label: translate('common.equal-to') },
+    { value: '!=', label: translate('common.not-equal-to') },
+  ];
 
   const dateConditionalOptions = $derived([
     { value: '<=', label: translate('common.before') },
@@ -160,8 +174,13 @@
     ...defaultConditionOptions,
   ]);
 
+  const applyBlockedReason = $derived(
+    getApplyBlockedReason?.(localFilter) ?? null,
+  );
+
   function applyChanges(e: SubmitEvent) {
     e.preventDefault();
+    if (applyBlockedReason) return;
 
     if (isInConditional(localFilter.conditional)) {
       localFilter.value = `(${chips.map((item) => `"${item}"`).join(', ')})`;
@@ -175,26 +194,35 @@
   $effect(() => {
     if (!applyOnEnter) return;
 
-    const onKeydown = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing) return;
+    const isPlainEnter = (e: KeyboardEvent) =>
+      e.key === 'Enter' && !e.defaultPrevented && !e.isComposing;
+
+    const submit = (e: KeyboardEvent) => {
+      e.preventDefault();
+      formElement?.requestSubmit();
+    };
+
+    const onTriggerKeydown = (e: KeyboardEvent) => {
+      if (!isPlainEnter(e)) return;
 
       const target = e.target;
       if (!(target instanceof Element)) return;
 
-      // Only the form and the button that opened it. Anything else with focus —
-      // the Copy button beside the trigger, say — keeps its own Enter.
-      const isInsideForm = formElement?.contains(target) ?? false;
       const isOpeningTrigger =
         target
           .closest('[data-menu-anchor]')
           ?.getAttribute('data-menu-anchor') === idPrefix;
-      if (!isInsideForm && !isOpeningTrigger) return;
+      if (isOpeningTrigger) submit(e);
+    };
 
-      // A button in the form already does something with Enter: a toggle flips,
-      // Apply submits.
-      if (target instanceof HTMLButtonElement && isInsideForm) return;
+    const onFormKeydown = (e: KeyboardEvent) => {
+      if (!isPlainEnter(e)) return;
 
-      // The chip input claims Enter to commit a keyword.
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (!formElement?.contains(target)) return;
+      if (target instanceof HTMLButtonElement) return;
+
       if (
         target instanceof HTMLInputElement &&
         target.id === `${idPrefix}-list-filter` &&
@@ -203,12 +231,15 @@
         return;
       }
 
-      e.preventDefault();
-      formElement?.requestSubmit();
+      submit(e);
     };
 
-    document.addEventListener('keydown', onKeydown);
-    return () => document.removeEventListener('keydown', onKeydown);
+    document.addEventListener('keydown', onTriggerKeydown, true);
+    document.addEventListener('keydown', onFormKeydown);
+    return () => {
+      document.removeEventListener('keydown', onTriggerKeydown, true);
+      document.removeEventListener('keydown', onFormKeydown);
+    };
   });
 
   function timeError(x: string) {
@@ -306,23 +337,28 @@
 </script>
 
 {#snippet conditionalButtons(options: { value: string; label: string }[])}
-  <ToggleButtons>
-    {#each options as option (option.value)}
-      <ToggleButton
-        variant="secondary"
-        active={localFilter.conditional === option.value}
-        onclick={() => {
-          if (isNullConditional(option.value)) {
-            localFilter.value = '';
-          } else if (isNullFilter) {
-            localFilter.value = filter.value;
-          }
-          localFilter.conditional = option.value;
-        }}
-        size="xs">{option.label}</ToggleButton
-      >
-    {/each}
-  </ToggleButtons>
+  {@const allowedOptions = conditionals
+    ? options.filter((option) => conditionals.includes(option.value))
+    : options}
+  {#if allowedOptions.length > 1}
+    <ToggleButtons>
+      {#each allowedOptions as option (option.value)}
+        <ToggleButton
+          variant="secondary"
+          active={localFilter.conditional === option.value}
+          onclick={() => {
+            if (isNullConditional(option.value)) {
+              localFilter.value = '';
+            } else if (isNullFilter) {
+              localFilter.value = filter.value;
+            }
+            localFilter.conditional = option.value;
+          }}
+          size="xs">{option.label}</ToggleButton
+        >
+      {/each}
+    </ToggleButtons>
+  {/if}
 {/snippet}
 
 <form bind:this={formElement} onsubmit={applyChanges}>
@@ -517,40 +553,48 @@
         </ToggleButtons>
       </div>
     {:else}
-      <div class="space-y-2">
+      <div class="space-y-3">
+        {@render conditionalButtons(equalityConditionalOptions)}
         <Input
           id={`${idPrefix}-generic`}
           label="Value"
           placeholder="Enter value..."
           bind:value={localFilter.value}
         />
-        <Select
-          id={`${idPrefix}-cond`}
-          label="Condition"
-          bind:value={localFilter.conditional}
-        >
-          <Option value="=">{translate('common.equal-to')}</Option>
-          <Option value="!=">{translate('common.not-equal-to')}</Option>
-        </Select>
       </div>
+    {/if}
+
+    {@render notice?.()}
+
+    {#if applyBlockedReason}
+      <p
+        id="{idPrefix}-apply-blocked"
+        class="text-sm text-secondary"
+        data-testid="filter-apply-blocked"
+      >
+        {applyBlockedReason}
+      </p>
     {/if}
 
     <div class="flex justify-end gap-2">
       {#if onRemove}
         <Button
           TrailingIcon={IconTrash}
-          variant="secondary"
-          size="xs"
+          colorScheme="secondary"
+          size="sm"
           data-testid="remove-filter-button"
-          type="button"
-          onclick={onRemove}>Remove</Button
+          onclick={onRemove}>{removeLabel}</Button
         >
       {/if}
       <Button
-        variant="primary"
-        size="xs"
+        colorScheme="primary"
+        size="sm"
         data-testid="apply-filter-button"
-        type="submit">Apply</Button
+        disabled={Boolean(applyBlockedReason)}
+        aria-describedby={applyBlockedReason
+          ? `${idPrefix}-apply-blocked`
+          : undefined}
+        type="submit">{applyLabel}</Button
       >
     </div>
   </div>

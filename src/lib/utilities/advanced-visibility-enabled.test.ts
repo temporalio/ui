@@ -29,4 +29,13 @@ describe('advancedVisbilityEnabled', () => {
       advancedVisibilityEnabled({ visibilityStore: 'mysql' }, '1.20'),
     ).toBe(true);
   });
+
+  it('returns false when the server version is unknown', () => {
+    expect(advancedVisibilityEnabled({}, undefined)).toBe(false);
+    expect(advancedVisibilityEnabled({}, '')).toBe(false);
+  });
+
+  it('returns true when the server version is reported as "cloud"', () => {
+    expect(advancedVisibilityEnabled({}, 'cloud')).toBe(true);
+  });
 });

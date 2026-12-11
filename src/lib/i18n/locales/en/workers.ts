@@ -66,9 +66,9 @@ export const Strings = {
   'cache-hits': 'Cache Hit Rate',
   'cache-hits-description': '{{hits}} of 100 Workflow Tasks hit the cache',
   diagnostics: 'Diagnostics',
-  'task-failure-rate': 'Task Failure Rate',
   'troubleshooting-workers-link': 'Troubleshooting workers',
   'poller-count': 'Poller Count',
+  'sticky-poller-count': 'Sticky Poller Count',
   'go-dependency-warning': 'Missing Dependency',
   'go-dependency-warning-description':
     'No usage data is available for this Worker. A Go SDK dependency may need to be enabled to surface this data.',
@@ -199,20 +199,50 @@ export const Strings = {
   'scale-down-stabilization-hint':
     'Wait this long after demand ends before scaling down. 0 = no wait. Default: 90s.',
   'compute-provider': 'Compute Provider',
+  'provider-change': 'Change',
+  'provider-also-supports-count': 'Also supports {{count}} other providers',
+  'provider-also-supports': 'Also supports {{providers}}',
   'compute-provider-description':
     'Select how your worker activities will be executed.',
   'provider-lambda': 'AWS Lambda',
+  'provider-short-lambda': 'Lambda',
+  'provider-short-agentcore': 'AgentCore',
+  'provider-short-cloud-run': 'Cloud Run',
   'provider-lambda-description':
-    'Run workers as Lambda functions in your AWS account.',
+    'Run Workers as Lambda functions in your AWS account.',
   'provider-agentcore': 'Amazon Bedrock AgentCore',
   'provider-agentcore-description':
     'Run Workers as Bedrock AgentCore Runtime sessions in your AWS account.',
   'provider-cloud-run': 'Google Cloud Run',
+  'provider-none-available':
+    'No compute provider is available for this Namespace.',
+  'provider-unknown':
+    'This Version uses a compute provider that this page cannot show.',
   'provider-cloud-run-description':
-    'Run workers as Cloud Run services in your GCP project.',
+    'Run Workers as Cloud Run services in your GCP project.',
+  'modal-app-name-label': 'App Name',
+  'modal-app-name-hint': 'The deployed Modal App holding the Function.',
+  'modal-app-name-placeholder': 'my-worker-app',
+  'modal-function-name-label': 'Function Name',
+  'modal-function-name-hint': 'The Function in that App which runs the Worker.',
+  'modal-function-name-placeholder': 'temporal_worker',
+  'modal-environment-label': 'Environment',
+  'modal-environment-hint': 'The Modal environment the App is deployed in.',
+  'modal-environment-placeholder': 'main',
+  'modal-workspace-id-label': 'Workspace ID',
+  'modal-workspace-id-hint':
+    'Optional. Leave blank to use the workspace your Modal credentials belong to.',
+  'modal-workspace-id-placeholder': 'ac-',
+  'modal-version-label': 'App Version',
+  'modal-version-hint':
+    "Optional. Pins a deployed App version; blank uses the App's current deployment.",
+  'open-modal-dashboard': 'Open Modal Dashboard',
+  'provider-modal': 'Modal',
+  'provider-modal-description':
+    'Run Workers as Modal Functions in your Modal workspace.',
   'provider-vercel': 'Vercel Functions',
   'provider-vercel-description':
-    'Run workers as serverless functions on the Vercel platform.',
+    'Run Workers as serverless functions on the Vercel platform.',
   'provider-coming-soon': 'More providers coming soon',
   'provider-coming-soon-description':
     'Support for additional compute providers is planned.',
@@ -267,7 +297,58 @@ export const Strings = {
     'Name this Worker deployment and set its Build ID.',
   'version-configuration-description': 'Set the Build ID for this version.',
   'compute-section': 'Compute',
-  'compute-description': 'Choose where your workers run.',
+  'compute-description': 'Choose where your Workers run.',
+  'region-section': 'Region',
+  'regions-section': 'Regions',
+  'region-runs-anywhere':
+    'Serverless Workers use these resources wherever the Namespace is active.',
+  // Kept no longer than region-runs-anywhere, so turning high availability on
+  // cannot wrap the line and move the toggle the user just used.
+  'regions-run-in':
+    'Serverless Workers use the replica after a failover to {{replica}}.',
+  'preview-title': 'Preview',
+  'preview-description': 'Where Temporal sends Tasks.',
+  'preview-namespace': 'Namespace',
+  'preview-worker-deployment': 'Worker Deployment',
+  'preview-active': 'Active',
+  'preview-resource-lambda': 'Function',
+  'preview-resource-agentcore': 'Endpoint',
+  'preview-resource-cloud-run': 'Worker Pool',
+  'preview-resource-modal': 'Function',
+  'preview-access-aws': 'Role',
+  'preview-access-cloud-run': 'Service Account',
+  'preview-same-as': 'Same as',
+  'preview-not-set': 'Not set',
+  'preview-workers': 'Workers',
+  'preview-no-serverless-workers': 'No Serverless Workers',
+  'region-role-primary-tooltip':
+    'Temporal invokes this resource while the Namespace is active in {{region}}',
+  'region-role-replica-tooltip':
+    'Temporal invokes this resource after failover to {{region}}',
+  'region-order-hint': '(Primary, Replica)',
+  'region-not-configured-tooltip':
+    'If the Namespace fails over to this Region, Tasks for this version wait until other Workers poll.',
+  'region-not-configured-in': 'No Serverless Workers in {{regions}}',
+  'region-all': 'All Regions',
+  'region-the-primary': 'the primary',
+  'region-compute': 'Serverless',
+  'region-compute-last':
+    'One Region must run Serverless Workers. Turn on the other Region first.',
+  'region-compute-off-primary':
+    'While the Namespace is active in {{region}}, Tasks for this version wait for your own Workers. Serverless Workers run only after failover to {{replica}}.',
+  'region-compute-off-replica':
+    'After failover to {{region}}, Tasks for this version wait for your own Workers.',
+  'replica-same-region':
+    'The primary and the replica both run in {{region}}, so an outage there stops both.',
+  'region-arn-suggested-from-primary':
+    "Based on the primary's ARN. Check the version number for",
+  'region-inherits-primary':
+    'Uses the same Access and Scaling and Lifecycle settings as',
+  'region-customize': 'Customize',
+  'region-role-primary': 'Primary',
+  'region-role-replica': 'Replica',
+  'region-count_one': '{{count}} Region',
+  'region-count_other': '{{count}} Regions',
   'scaling-section': 'Scaling and Limits',
   'edit-scaling-limits': 'Edit Scaling and Limits',
   'show-scaling-limits': 'Show Scaling and Limits',
