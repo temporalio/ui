@@ -1,21 +1,29 @@
+import type { NextPageToken } from '$lib/types/global';
 import type { NexusEndpoint } from '$lib/types/nexus';
+import { paginated } from '$lib/utilities/paginated';
 import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
 import { routeForApi } from '$lib/utilities/route-for-api';
 
-type NexusEndpoints = { endpoints: NexusEndpoint[] };
+type NexusEndpoints = {
+  endpoints?: NexusEndpoint[];
+  nextPageToken?: NextPageToken;
+};
 
 export const fetchNexusEndpoints = async (
   search: string = '',
   request = fetch,
 ): Promise<NexusEndpoint[]> => {
   const route = routeForApi('nexus-endpoints');
-  const { endpoints } =
-    (await requestFromAPI<NexusEndpoints>(route, {
-      request,
-      params: { name: search },
-    })) ?? {};
-  return endpoints || [];
+  const results = await paginated(
+    async (token?: NextPageToken) =>
+      (await requestFromAPI<NexusEndpoints>(route, {
+        request,
+        params: { name: search },
+        token: token as string,
+      })) ?? {},
+  );
+  return results?.endpoints ?? [];
 };
 
 export const fetchNexusEndpoint = async (
