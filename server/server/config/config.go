@@ -59,6 +59,9 @@ type (
 		ShowTemporalSystemNamespace bool `yaml:"showTemporalSystemNamespace"`
 		// Collapse the left navigation and saved views navigation by default
 		NavCollapsedByDefault bool `yaml:"navCollapsedByDefault"`
+		// Default Workflows list columns for users who have not changed them.
+		// Values are column labels as shown in the UI or custom search attribute names.
+		DefaultWorkflowColumns []string `yaml:"defaultWorkflowColumns"`
 		// How often to reload the config
 		RefreshInterval     time.Duration `yaml:"refreshInterval"`
 		Codec               Codec         `yaml:"codec"`

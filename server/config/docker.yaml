@@ -18,6 +18,12 @@ notifyOnNewVersion: {{ env "TEMPORAL_NOTIFY_ON_NEW_VERSION" | default "false" }}
 distribution: {{ env "TEMPORAL_UI_DISTRIBUTION" | default "docker" }}
 distributionVersion: {{ env "TEMPORAL_UI_DISTRIBUTION_VERSION" | default "" }}
 navCollapsedByDefault: {{ env "TEMPORAL_NAV_COLLAPSED_BY_DEFAULT" | default "false" }}
+defaultWorkflowColumns:
+{{- if env "TEMPORAL_DEFAULT_WORKFLOW_COLUMNS" }}
+{{- range env "TEMPORAL_DEFAULT_WORKFLOW_COLUMNS" | splitList "," }}
+  - {{ . | trim | yamlString }}
+{{- end }}
+{{- end }}
 refreshInterval: {{ env "TEMPORAL_CONFIG_REFRESH_INTERVAL" | default "0s" }}
 showTemporalSystemNamespace: {{ env "TEMPORAL_SHOW_TEMPORAL_SYSTEM_NAMESPACE" | default "false" }}
 disableWriteActions: {{ env "TEMPORAL_DISABLE_WRITE_ACTIONS" | default "false" }}

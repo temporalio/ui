@@ -126,6 +126,18 @@ export const fetchUiExtensions = async (
   }
 };
 
+const normalizeColumnLabels = (labels: unknown): string[] =>
+  Array.isArray(labels)
+    ? [
+        ...new Set(
+          labels
+            .filter((label): label is string => typeof label === 'string')
+            .map((label) => label.trim())
+            .filter(Boolean),
+        ),
+      ]
+    : [];
+
 const normalizeBanner = (banner: unknown): BannerSettings => {
   const hidden: BannerSettings = { text: '', color: 'info' };
   if (
@@ -205,6 +217,9 @@ export const fetchSettings = async (request = fetch): Promise<Settings> => {
 
     showTemporalSystemNamespace: settingsResponse?.ShowTemporalSystemNamespace,
     navCollapsedByDefault: !!settingsResponse?.NavCollapsedByDefault,
+    defaultWorkflowColumns: normalizeColumnLabels(
+      settingsResponse?.DefaultWorkflowColumns,
+    ),
     feedbackURL: settingsResponse?.FeedbackURL,
     disableNewsFetch: !!settingsResponse?.DisableNewsFetch,
     notifyOnNewVersion: !!settingsResponse?.NotifyOnNewVersion,

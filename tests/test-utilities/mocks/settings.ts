@@ -32,6 +32,7 @@ const defaultSettings = {
   RefreshWorkflowCountsDisabled: false,
   ActivityCommandsDisabled: false,
   NavCollapsedByDefault: false,
+  DefaultWorkflowColumns: [],
 };
 
 export const mockSettingsApi = async (

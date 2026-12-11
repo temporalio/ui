@@ -13,6 +13,7 @@ disableNewsFetch: false
 notifyOnNewVersion: false
 distribution: server
 navCollapsedByDefault: false
+defaultWorkflowColumns: []
 disableWriteActions: false
 workflowTerminateDisabled: false
 workflowCancelDisabled: false

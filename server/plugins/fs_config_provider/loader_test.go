@@ -108,6 +108,33 @@ func TestBannerFromEnv(t *testing.T) {
 	}
 }
 
+func TestDefaultWorkflowColumnsFromEnv(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		value string
+		set   bool
+		want  []string
+	}{
+		{name: "unset"},
+		{name: "empty", set: true},
+		{name: "trimmed values", value: "Status, Workflow ID ,Type,Task Queue", set: true, want: []string{"Status", "Workflow ID", "Type", "Task Queue"}},
+		{name: "order kept past ten entries", value: "A,B,C,D,E,F,G,H,I,J,K,L", set: true, want: []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"}},
+		{name: "yaml special characters", value: `Team: Owner,#Priority,"Quoted",a\b`, set: true, want: []string{"Team: Owner", "#Priority", `"Quoted"`, `a\b`}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("TEMPORAL_DEFAULT_WORKFLOW_COLUMNS", test.value)
+			if !test.set {
+				require.NoError(t, os.Unsetenv("TEMPORAL_DEFAULT_WORKFLOW_COLUMNS"))
+			}
+
+			cfg, err := LoadConfig("../../config", "docker")
+
+			require.NoError(t, err)
+			require.Equal(t, test.want, cfg.DefaultWorkflowColumns)
+		})
+	}
+}
+
 func TestBannerFromYAML(t *testing.T) {
 	for _, test := range []struct {
 		name string

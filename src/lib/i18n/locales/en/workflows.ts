@@ -308,6 +308,7 @@ export const Strings = {
   'available-columns': 'Available Columns',
   'in-view': '(in view)',
   'not-in-view': '(not in view)',
+  'reset-to-default-columns': 'Reset to default columns',
   'archived-workflows': 'Archived Workflows',
   'archived-workflow-history': 'Archived Workflow History',
   archival: 'Archival',

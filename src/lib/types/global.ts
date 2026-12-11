@@ -158,6 +158,7 @@ export type Settings = {
   customUi: CustomUISettings;
   showTemporalSystemNamespace: boolean;
   navCollapsedByDefault: boolean;
+  defaultWorkflowColumns: string[];
   feedbackURL: string;
   disableNewsFetch: boolean;
   notifyOnNewVersion: boolean;

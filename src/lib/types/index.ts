@@ -474,6 +474,7 @@ export type SettingsResponse = {
   ActivityCommandsDisabled: boolean;
   ShowTemporalSystemNamespace: boolean;
   NavCollapsedByDefault: boolean;
+  DefaultWorkflowColumns?: string[] | null;
   FeedbackURL: string;
   DisableNewsFetch: boolean;
   NotifyOnNewVersion?: boolean;
