@@ -2,6 +2,7 @@ import { describe, expect, it, test } from 'vitest';
 
 import {
   computeRegionsFor,
+  highAvailabilityRegionValues,
   previewSlot,
   regionServerErrors,
   replicaRegionFor,
@@ -385,7 +386,7 @@ describe('scalingGroupSlots', () => {
       scalingGroupSlots({ primary: catchAll, replica: catchAll }, regions),
     ).toEqual({
       primary: { name: 'default', scoped: false },
-      replica: { name: WEST, scoped: true },
+      replica: { name: WEST, scoped: true, onCatchAll: true },
     });
   });
 
@@ -393,6 +394,86 @@ describe('scalingGroupSlots', () => {
     expect(scalingGroupSlots({}, { primaryRegionId: EAST })).toEqual({
       primary: { name: 'default', scoped: false },
     });
+  });
+});
+
+describe('highAvailabilityRegionValues', () => {
+  const EAST = 'aws-us-east-1';
+  const WEST = 'aws-us-west-2';
+  const values = (lambdaArn: string) => ({
+    provider: 'lambda' as const,
+    lambdaArn,
+    agentCoreEndpointArn: '',
+    iamRoleArn: 'arn:aws:iam::1:role/a',
+    roleExternalId: '',
+    gcpProject: '',
+    gcpRegion: '',
+    gcpWorkerPool: '',
+    gcpServiceAccount: '',
+    modalAppName: '',
+    modalFunctionName: '',
+    modalEnvironment: '',
+    modalWorkspaceId: '',
+    modalAppVersion: '',
+    minReplicas: 0,
+    maxReplicas: 1,
+    initialReplicas: 0,
+    utilizationTarget: 0.8,
+    scaleDownStabilization: '5m',
+  });
+  const primary = {
+    regionId: EAST,
+    scoped: false,
+    name: 'default',
+    values: values('arn:aws:lambda:us-east-1:1:function:a'),
+  };
+  const replica = {
+    regionId: WEST,
+    scoped: true,
+    values: values('arn:aws:lambda:us-west-2:1:function:a'),
+  };
+
+  it('writes a replica group for a replica of its own', () => {
+    expect(
+      highAvailabilityRegionValues([primary, replica], {
+        replicaRegionId: WEST,
+        replicaOn: true,
+        followsPrimary: false,
+      }),
+    ).toEqual([primary, replica]);
+  });
+
+  it('writes no replica group while the replica follows the primary', () => {
+    expect(
+      highAvailabilityRegionValues([primary, replica], {
+        replicaRegionId: WEST,
+        replicaOn: true,
+        followsPrimary: true,
+      }),
+    ).toEqual([primary]);
+  });
+
+  it.each([true, false])(
+    'scopes the primary to its region with the replica off (following: %s)',
+    (followsPrimary) => {
+      expect(
+        highAvailabilityRegionValues([primary], {
+          replicaRegionId: WEST,
+          replicaOn: false,
+          followsPrimary,
+        }),
+      ).toEqual([{ ...primary, scoped: true }]);
+    },
+  );
+
+  it('keeps a replica that runs alone', () => {
+    expect(
+      highAvailabilityRegionValues([replica], {
+        replicaRegionId: WEST,
+        replicaOn: true,
+        followsPrimary: false,
+      }),
+    ).toEqual([replica]);
   });
 });
 

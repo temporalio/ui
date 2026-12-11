@@ -342,6 +342,8 @@ export const Strings = {
     'The primary and the replica both run in {{region}}, so an outage there stops both.',
   'region-arn-suggested-from-primary':
     "Based on the primary's ARN. Check the version number for",
+  'region-follows-primary':
+    "Runs the primary's resource and settings. Edit it to give the replica its own.",
   'region-inherits-primary':
     'Uses the same Access and Scaling and Lifecycle settings as',
   'region-customize': 'Customize',

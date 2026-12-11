@@ -5,7 +5,11 @@ import {
   type ScalingGroupEntry,
 } from '$lib/utilities/compute-regions';
 
-import { type ComputeProviderValue, DEFAULT_SCALING_GROUP } from './shared';
+import {
+  type ComputeProviderValue,
+  DEFAULT_SCALING_GROUP,
+  type RegionComputeValues,
+} from './shared';
 
 /**
  * Multi-region (highly available namespace) support for Serverless Workers.
@@ -308,6 +312,8 @@ export const splitHighAvailabilityGroups = (
 export interface ScalingGroupSlot {
   name: string;
   scoped: boolean;
+  /** The replica has no group of its own: the primary's catch-all serves it. */
+  onCatchAll?: boolean;
 }
 
 const slotFor = (group: ScalingGroupEntry): ScalingGroupSlot => ({
@@ -343,9 +349,32 @@ export const scalingGroupSlots = (
 ): { primary: ScalingGroupSlot; replica?: ScalingGroupSlot } => {
   const primary = primarySlot(groups, primaryRegionId);
   if (!replicaRegionId) return { primary };
+  if (!groups.replica) {
+    return { primary, replica: { name: replicaRegionId, scoped: true } };
+  }
   const replica =
-    groups.replica && groups.replica !== groups.primary
-      ? slotFor(groups.replica)
-      : { name: replicaRegionId, scoped: true };
+    groups.replica === groups.primary
+      ? { name: replicaRegionId, scoped: true, onCatchAll: true }
+      : slotFor(groups.replica);
   return { primary, replica };
+};
+
+/**
+ * What a highly available Namespace's regions save, for a regional provider.
+ * A replica that follows the primary writes no group: the primary's catch-all
+ * serves it, as it did before the Namespace had a replica. With the replica
+ * off, the primary is scoped to its region, or its catch-all would serve the
+ * replica too.
+ */
+export const highAvailabilityRegionValues = (
+  entries: readonly RegionComputeValues[],
+  {
+    replicaRegionId,
+    replicaOn,
+    followsPrimary,
+  }: { replicaRegionId: string; replicaOn: boolean; followsPrimary: boolean },
+): RegionComputeValues[] => {
+  if (!replicaOn) return entries.map((entry) => ({ ...entry, scoped: true }));
+  if (!followsPrimary) return [...entries];
+  return entries.filter(({ regionId }) => regionId !== replicaRegionId);
 };
