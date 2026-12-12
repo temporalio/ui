@@ -1,5 +1,7 @@
 import { BROWSER } from 'esm-env';
 
+import { resolve } from '$app/paths';
+
 import { consumeAuthCookies } from '$lib/utilities/auth-user-cookie';
 import { getApiOrigin } from '$lib/utilities/get-api-origin';
 
@@ -28,7 +30,11 @@ export const refreshTokens = async (): Promise<boolean> => {
 
   refreshPromise = (async () => {
     try {
-      const res = await fetch(`${getApiOrigin()}/auth/refresh`, {
+      const refreshURL = new URL(
+        resolve('/auth/refresh', {}),
+        getApiOrigin() ?? window.location.origin,
+      );
+      const res = await fetch(refreshURL.toString(), {
         method: 'GET',
         credentials: 'include',
       });
