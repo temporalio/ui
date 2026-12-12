@@ -172,6 +172,10 @@ type (
 		// this value is ignored. If neither is available, a 7 day default applies.
 		// Example values: "8h", "24h", "168h" (1 week).
 		RefreshTokenDuration time.Duration `yaml:"refreshTokenDuration"`
+		// CaFile - optional custom CA bundle for contacting the auth provider
+		CaFile string `yaml:"caFile"`
+		// CaData - optional base64-encoded CA bundle for contacting the auth provider
+		CaData string `yaml:"caData"`
 	}
 
 	Codec struct {
