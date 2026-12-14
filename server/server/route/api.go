@@ -106,7 +106,7 @@ func SetAPIRoutes(e *echo.Echo, cfgProvider *config.ConfigProviderWithRefresh, a
 
 	route.GET(
 		api.WorkflowRawHistoryUrl,
-		api.WorkflowRawHistoryHandler(workflowservice.NewWorkflowServiceClient(conn)),
+		api.WorkflowRawHistoryHandler(cfgProvider, apiMiddleware, workflowservice.NewWorkflowServiceClient(conn)),
 		writeControlMiddleware,
 	)
 
