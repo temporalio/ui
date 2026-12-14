@@ -5,6 +5,7 @@ import type { WorkflowExecution } from '$lib/types/workflows';
 
 import type { TimeSegment } from './types';
 import { buildGroupSpans } from '../rows/group-spans';
+import type { TimelineRun } from '../rows/timeline-run';
 
 import { type ScaledSegment, TimelineScale } from './timeline-scale.svelte';
 import { Timeline } from './timeline.svelte';
@@ -46,11 +47,15 @@ function makeScale({
     startTime: iso(0),
     endTime: iso(endOffsetMs),
   } as unknown as WorkflowExecution;
+  const run = { workflow } as unknown as TimelineRun;
   const timeline = new Timeline({
-    getFirstEventTime: () => undefined,
-    getOldestWorkflow: () => workflow,
-    getNewestWorkflow: () => workflow,
-    getGroupSpans: () => buildGroupSpans(lazyGroups),
+    getSource: () => ({
+      firstEventTime: undefined,
+      oldestRun: run,
+      newestRun: run,
+      groupSpans: buildGroupSpans(lazyGroups),
+      loading: false,
+    }),
     getCurrentTimeMs: () => T0 + endOffsetMs,
   });
   const viewport = new Viewport({ startTimeMs: 0, endTimeMs: 0, widthPx });

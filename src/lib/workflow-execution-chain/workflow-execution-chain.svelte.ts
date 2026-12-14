@@ -4,7 +4,6 @@ import type { HistoryEvent } from '$lib/types/events';
 import type { ValidTime } from '$lib/utilities/format-time';
 
 import { client as defaultClient } from './chain-client';
-import { ChainTimelineRuns } from './chain-timeline-runs';
 import type {
   CardLoad,
   ChainBoundary,
@@ -44,7 +43,6 @@ export class WorkflowExecutionChain {
   private readonly _window: ChainWindow;
   private readonly _follower: LatestRunFollower;
   private readonly _cards: CardLoader;
-  private readonly _timelineRuns: ChainTimelineRuns;
 
   constructor(
     identity: WorkflowExecutionChainIdentity,
@@ -61,7 +59,6 @@ export class WorkflowExecutionChain {
     this._cards = new CardLoader(this._context, (runId, closeEvent) =>
       this._follower.handleClose(runId, closeEvent),
     );
-    this._timelineRuns = new ChainTimelineRuns(this._context, this._cards);
     this._window = new ChainWindow(this._context, (runId) =>
       this._cards.enqueue(runId),
     );
@@ -140,7 +137,7 @@ export class WorkflowExecutionChain {
 
   /** The Run's history for the timeline, once its card has a controller. */
   timelineRunOf(runId: string): TimelineRun | undefined {
-    return this._timelineRuns.timelineRunOf(runId);
+    return this._cards.timelineRunOf(runId);
   }
 
   sdkInfoOf(runId: string): RunCardSummary['sdkInfo'] | undefined {

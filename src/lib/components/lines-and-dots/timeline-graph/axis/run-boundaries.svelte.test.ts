@@ -66,10 +66,13 @@ const withScale = (
 ) => {
   const cleanup = $effect.root(() => {
     const timeline = new Timeline({
-      getFirstEventTime: () => undefined,
-      getOldestWorkflow: () => runs[0].workflow,
-      getNewestWorkflow: () => runs[runs.length - 1].workflow,
-      getGroupSpans: () => buildGroupSpans(groups),
+      getSource: () => ({
+        firstEventTime: undefined,
+        oldestRun: runs[0] as TimelineRun,
+        newestRun: runs[runs.length - 1] as TimelineRun,
+        groupSpans: buildGroupSpans(groups),
+        loading: false,
+      }),
       getCurrentTimeMs: () => T0 + 100_000,
     });
     const viewport = new Viewport({

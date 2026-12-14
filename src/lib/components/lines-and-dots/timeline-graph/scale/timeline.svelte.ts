@@ -1,5 +1,3 @@
-import type { WorkflowEvent } from '$lib/types/events';
-import type { WorkflowExecution } from '$lib/types/workflows';
 import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
 import { isNotNullish } from '$lib/utilities/type-predicates';
@@ -7,7 +5,7 @@ import { isNotNullish } from '$lib/utilities/type-predicates';
 import { buildTimeSegments } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment, TimeSegmentKey } from './types';
-import type { GroupSpan } from '../rows/group-spans';
+import type { TimelineSource } from '../rows/timeline-source.svelte';
 
 const DEFAULT_DURATION_THRESHOLD_RATIO = 0.1;
 
@@ -57,14 +55,15 @@ function findSegmentStartingAt(
   return undefined;
 }
 
+type TimelineSourceView = Pick<
+  TimelineSource,
+  'firstEventTime' | 'oldestRun' | 'newestRun' | 'groupSpans' | 'loading'
+>;
+
 interface TimelineInit {
-  getFirstEventTime: () => WorkflowEvent['eventTime'] | undefined;
-  getOldestWorkflow: () => WorkflowExecution;
-  getNewestWorkflow: () => WorkflowExecution;
-  getGroupSpans: () => GroupSpan[];
+  getSource: () => TimelineSourceView;
   getCurrentTimeMs: () => number;
   getDurationThresholdRatio?: () => number;
-  getLoading?: () => boolean;
   getShouldCollapseByDefault?: () => boolean;
 }
 
@@ -72,33 +71,21 @@ export class Timeline {
   private _collapsedSegments = $state.raw<readonly CollapsedSegment[]>([]);
   private _hasUserToggled = false;
 
-  private _getFirstEventTime: () => WorkflowEvent['eventTime'] | undefined;
-  private _getOldestWorkflow: () => WorkflowExecution;
-  private _getNewestWorkflow: () => WorkflowExecution;
-  private _getGroupSpans: () => GroupSpan[];
+  private _getSource: () => TimelineSourceView;
   private _getCurrentTimeMs: () => number;
   private _getDurationThresholdRatio: () => number;
-  private _getLoading: () => boolean;
   private _getShouldCollapseByDefault: () => boolean;
 
   constructor({
-    getFirstEventTime,
-    getOldestWorkflow,
-    getNewestWorkflow,
-    getGroupSpans,
+    getSource,
     getCurrentTimeMs,
     getDurationThresholdRatio,
-    getLoading,
     getShouldCollapseByDefault,
   }: TimelineInit) {
-    this._getFirstEventTime = getFirstEventTime;
-    this._getOldestWorkflow = getOldestWorkflow;
-    this._getNewestWorkflow = getNewestWorkflow;
-    this._getGroupSpans = getGroupSpans;
+    this._getSource = getSource;
     this._getCurrentTimeMs = getCurrentTimeMs;
     this._getDurationThresholdRatio =
       getDurationThresholdRatio ?? (() => DEFAULT_DURATION_THRESHOLD_RATIO);
-    this._getLoading = getLoading ?? (() => false);
     this._getShouldCollapseByDefault =
       getShouldCollapseByDefault ?? (() => false);
 
@@ -107,14 +94,19 @@ export class Timeline {
     // the same lifecycle moment — both key off the loading→done transition.
     // While loading, `segments` is a single span so this is a no-op anyway.
     $effect(() => {
-      if (!this._getLoading() && this._getShouldCollapseByDefault()) {
+      if (!this._loading && this._getShouldCollapseByDefault()) {
         this.collapseAllSegmentsByDefault();
       }
     });
   }
 
-  readonly oldestWorkflow = $derived.by(() => this._getOldestWorkflow());
-  readonly newestWorkflow = $derived.by(() => this._getNewestWorkflow());
+  private readonly _loading = $derived.by(() => this._getSource().loading);
+  readonly oldestWorkflow = $derived.by(
+    () => this._getSource().oldestRun.workflow,
+  );
+  readonly newestWorkflow = $derived.by(
+    () => this._getSource().newestRun.workflow,
+  );
   private readonly _endUnbounded = $derived(!this.newestWorkflow.endTime);
 
   private readonly _endMs = $derived.by(() => {
@@ -124,8 +116,8 @@ export class Timeline {
     return validTimeToDate(end).getTime();
   });
 
-  private readonly _startMs = $derived.by(() => {
-    const firstEventTime = this._getFirstEventTime();
+  readonly startTimeMs = $derived.by(() => {
+    const firstEventTime = this._getSource().firstEventTime;
 
     const startCandidates = [
       firstEventTime,
@@ -152,21 +144,23 @@ export class Timeline {
   // only rebuilds when a boundary actually changes, not on every streamed event.
   readonly workflowTimespan = $derived.by(
     () =>
-      new Timespan(this._startMs, this._endMs, {
+      new Timespan(this.startTimeMs, this._endMs, {
         endUnbounded: this._endUnbounded,
       }),
   );
 
   // Parsed by the caller so a clock tick, which only moves the end, skips
   // re-parsing every group's event times.
-  private readonly _groupSpans = $derived.by(() => this._getGroupSpans());
+  private readonly _groupSpans = $derived.by(
+    () => this._getSource().groupSpans,
+  );
 
   readonly segments = $derived.by<TimeSegment[]>(() => {
     // While history is still streaming, the event-derived gaps shift on every
     // page, which reprojects every already-placed event and forces a full-canvas
     // repaint each frame. Hold a single linear span until the fetch completes,
     // then build the real segmented scale once (one reflow instead of ~1/page).
-    if (this._getLoading()) {
+    if (this._loading) {
       return [{ kind: 'active', timespan: this.workflowTimespan }];
     }
     return buildTimeSegments({

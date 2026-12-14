@@ -1094,6 +1094,25 @@ describe('WorkflowExecutionChain', () => {
         expect(chain.controllers.has('run-3')).toBe(true);
       });
 
+      it('gives a released Run a new timeline Run when it loads again', async () => {
+        const chain = await loadTwentyCards();
+        const keptTimelineRun = chain.timelineRunOf('run-21');
+
+        expect(keptTimelineRun).toBeDefined();
+        expect(chain.timelineRunOf('run-21')).toBe(keptTimelineRun);
+        expect(chain.timelineRunOf('run-3')).toBeUndefined();
+
+        chain.prioritizeRange(['run-3']);
+        await settle();
+
+        const reloadedTimelineRun = chain.timelineRunOf('run-3');
+        expect(reloadedTimelineRun).toBeDefined();
+        expect(reloadedTimelineRun?.workflow).toBe(
+          chain.runOf('run-3')?.workflow,
+        );
+        expect(chain.timelineRunOf('run-3')).toBe(reloadedTimelineRun);
+      });
+
       it('keeps a Run that was in the range over the least recently used', async () => {
         const chain = await loadTwentyCards();
 

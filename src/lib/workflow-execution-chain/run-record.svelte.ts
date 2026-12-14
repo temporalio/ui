@@ -1,10 +1,15 @@
+import type { TimelineRun } from '$lib/components/lines-and-dots/timeline-graph';
 import type { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte';
 
 import type { CardLoad, ChainRun, RunCardSummary } from './types';
 
-/** A Run card's history controller and load progress. Owned by `CardLoader`. */
+/**
+ * A Run card's history controller, its timeline adapter, and load progress.
+ * Owned by `CardLoader`.
+ */
 export class RunCard {
   controller = $state.raw<WorkflowHistoryController | undefined>();
+  timelineRun = $state.raw<TimelineRun | undefined>();
   loadState = $state.raw<CardLoad | undefined>();
   summary = $state.raw<RunCardSummary | undefined>();
   firstEventSeen = false;

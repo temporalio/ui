@@ -1,9 +1,12 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
 
+  import { beforeNavigate } from '$app/navigation';
+
   import EventTypeFilter from '$lib/components/lines-and-dots/event-type-filter.svelte';
   import {
     type RowId,
+    type SelectedEventGroup,
     type Timeline,
     TimelineGraph,
     type TimelineRun,
@@ -36,7 +39,6 @@
     onEventTypeFilterChange: (change: EventTypeFilterChange) => void;
     eventGroupKeys?: EventGroupKey[];
     eventGroupsVisible?: boolean;
-    activeRowId?: RowId;
     controls?: Snippet<[TimelineSource]>;
     activityActions?: Snippet<[PendingActivity]>;
   }
@@ -52,7 +54,6 @@
     onEventTypeFilterChange,
     eventGroupKeys = [],
     eventGroupsVisible = false,
-    activeRowId = $bindable(),
     controls,
     activityActions,
   }: Props = $props();
@@ -64,6 +65,9 @@
     JSON.parse(eventGroupKeysParam),
   );
 
+  let activeRowId = $state<RowId>();
+  let eventGroupSelection = $state<SelectedEventGroup>();
+
   const source = new TimelineSource({
     getRuns: () => runs,
     getFilters: () => ({
@@ -73,6 +77,25 @@
     }),
     getReverseSort: () => reverseSort,
     getEventGroupsVisible: () => eventGroupsVisible,
+    getEventGroupSelection: () => eventGroupSelection,
+  });
+
+  beforeNavigate(() => {
+    activeRowId = undefined;
+  });
+
+  // Toggling swaps the row set, so a stale open row would reopen when its row
+  // returns.
+  $effect.pre(() => {
+    void eventGroupsVisible;
+    activeRowId = undefined;
+  });
+
+  // A selected event group that leaves the rows stays closed if it comes back.
+  $effect.pre(() => {
+    if (eventGroupSelection && !source.selectedEventGroup) {
+      eventGroupSelection = undefined;
+    }
   });
 
   const onSort = () => {
@@ -153,6 +176,7 @@
   <TimelineGraph
     {source}
     bind:activeRowId
+    bind:eventGroupSelection
     {collapseIdleTime}
     onTimelineInit={handleTimelineInit}
     {activityActions}

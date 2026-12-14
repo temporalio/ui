@@ -12,7 +12,7 @@ import {
 import type { HistoryEvent } from '$lib/types/events';
 
 import { buildGroupSpans } from './group-spans';
-import type { EventGroupRow } from './timeline-row';
+import type { SelectedEventGroup } from './timeline-rows';
 import type { TimelineRun, TimelineRunStatus } from './timeline-run';
 import { buildTimeSegments } from '../scale/build-time-segments';
 import { Timeline } from '../scale/timeline.svelte';
@@ -159,12 +159,8 @@ function makeTimeline(source: TimelineSource, initialTimeMs: number) {
   cleanups.push(
     $effect.root(() => {
       timeline = new Timeline({
-        getFirstEventTime: () => source.firstEventTime,
-        getOldestWorkflow: () => source.oldestRun.workflow,
-        getNewestWorkflow: () => source.newestRun.workflow,
-        getGroupSpans: () => source.groupSpans,
+        getSource: () => source,
         getCurrentTimeMs: () => currentTimeMs,
-        getLoading: () => source.loading,
       });
     }),
   );
@@ -427,6 +423,7 @@ function makeEventGroupSource(
   } = {},
 ) {
   let visible = $state(eventGroupsVisible);
+  let selection = $state<SelectedEventGroup>();
   let source!: TimelineSource;
   cleanups.push(
     $effect.root(() => {
@@ -438,6 +435,7 @@ function makeEventGroupSource(
           eventGroupKeys,
         }),
         getEventGroupsVisible: () => visible,
+        getEventGroupSelection: () => selection,
       });
     }),
   );
@@ -446,15 +444,10 @@ function makeEventGroupSource(
     setEventGroupsVisible: (next: boolean) => {
       visible = next;
     },
+    setEventGroupSelection: (next: SelectedEventGroup | undefined) => {
+      selection = next;
+    },
   };
-}
-
-function eventGroupRowOf(source: TimelineSource, id: string): EventGroupRow {
-  const row = source.rows.find((candidate) => candidate.id === id);
-  if (row?.kind !== 'eventGroup') {
-    throw new Error(`No event-group row ${id}`);
-  }
-  return row;
 }
 
 describe('TimelineSource event groups', () => {
@@ -522,11 +515,12 @@ describe('TimelineSource event groups', () => {
   });
 
   it('opens a selected event group in its own Run’s section', () => {
-    const { source } = makeEventGroupSource(rangeOfThree(), {
-      eventGroupsVisible: true,
-    });
+    const { source, setEventGroupSelection } = makeEventGroupSource(
+      rangeOfThree(),
+      { eventGroupsVisible: true },
+    );
 
-    source.selectEventGroup(eventGroupRowOf(source, 'b:event-group:label:A'));
+    setEventGroupSelection({ runId: 'b', key: 'label:A' });
     flushSync();
 
     expect(source.selectedEventGroup?.key).toBe('label:A');
@@ -539,52 +533,42 @@ describe('TimelineSource event groups', () => {
     ]);
   });
 
-  it('closes an open event group when it is selected again', () => {
-    const { source } = makeEventGroupSource(rangeOfThree(), {
-      eventGroupsVisible: true,
-    });
-    const row = eventGroupRowOf(source, 'b:event-group:label:A');
-
-    source.selectEventGroup(row);
-    flushSync();
-    source.selectEventGroup(row);
-    flushSync();
-
-    expect(source.selectedEventGroup).toBeUndefined();
-  });
-
-  it('closes the open event group', () => {
-    const { source } = makeEventGroupSource(rangeOfThree(), {
-      eventGroupsVisible: true,
-    });
-
-    source.selectEventGroup(eventGroupRowOf(source, 'b:event-group:label:A'));
-    flushSync();
-    source.closeEventGroup();
-    flushSync();
-
-    expect(source.selectedEventGroup).toBeUndefined();
-    expect(source.rows).toHaveLength(4);
-  });
-
-  it('keeps a lost event group closed when it comes back', () => {
-    const { source, setEventGroupsVisible } = makeEventGroupSource(
+  it('closes the open event group when the selection is cleared', () => {
+    const { source, setEventGroupSelection } = makeEventGroupSource(
       rangeOfThree(),
       { eventGroupsVisible: true },
     );
 
-    source.selectEventGroup(eventGroupRowOf(source, 'b:event-group:label:A'));
+    setEventGroupSelection({ runId: 'b', key: 'label:A' });
     flushSync();
-    expect(source.selectedEventGroup).toBeDefined();
+    setEventGroupSelection(undefined);
+    flushSync();
 
-    setEventGroupsVisible(false);
-    flushSync();
-    expect(source.selectedEventGroup).toBeUndefined();
-
-    setEventGroupsVisible(true);
-    flushSync();
     expect(source.selectedEventGroup).toBeUndefined();
     expect(source.rows).toHaveLength(4);
+  });
+
+  it('has no selected event group when the selection is not in the rows', () => {
+    const { source, setEventGroupSelection } = makeEventGroupSource(
+      rangeOfThree(),
+      { eventGroupsVisible: true },
+    );
+
+    setEventGroupSelection({ runId: 'c', key: 'label:A' });
+    flushSync();
+
+    expect(source.selectedEventGroup).toBeUndefined();
+    expect(source.rows).toHaveLength(4);
+  });
+
+  it('has no selected event group while event groups are hidden', () => {
+    const { source, setEventGroupSelection } =
+      makeEventGroupSource(rangeOfThree());
+
+    setEventGroupSelection({ runId: 'b', key: 'label:A' });
+    flushSync();
+
+    expect(source.selectedEventGroup).toBeUndefined();
   });
 
   it('lists each key once, labelled from the newest Run that has it', () => {

@@ -28,7 +28,7 @@ axis/      Axis               timeline-axis.svelte, workflow-row.svelte, run-bou
 - **`TimelineRun`** is the only thing the timeline knows about a Run. `createControllerTimelineRun` adapts a `WorkflowHistoryController`; `createLoadedTimelineRun` adapts events fetched all at once. Create an adapter once per Run and keep it: the source caches that Run's rows against the adapter object.
 - **`TimelineRow`** is either a `GroupRow` (an Event lifecycle group) or an `EventGroupRow` (an Event group header). Event IDs restart at 1 in every Run, so rows are identified by `RowId` (`<runId>:<groupId>`), never by a group's own ID. Only `rowId()` makes a `RowId`.
 - **The row pipeline** builds each Run's rows separately, then `combineRunRows` joins them: every Run's pending rows first, then the rest, both in Run order. Each step goes through `memoizeLast` (`rows/memoize-last.ts`), so a Run whose events and filters haven't changed hands back the same arrays and rows. Only the Run that received events is rebuilt. The builder also parses each Run's group times into `GroupSpan`s for the time scale, cached the same way.
-- **`TimelineSource`** reads its Runs and filters through getters and exposes rows, group spans (every Run's, in Run order), loading gaps (one per Run still loading or failed), combined status, and `runOf` / `materializeGroup` for routing a row back to its Run.
+- **`TimelineSource`** holds no state of its own. It reads its Runs, filters and event-group selection through getters and exposes rows, group spans (every Run's, in Run order), loading gaps (one per Run still loading or failed), combined status, and `runOf` / `materializeGroup` for routing a row back to its Run.
 - **`TimelineLayout`** is built fresh from the row count, sort, loading gaps, open panel and selected event group, and answers every row-geometry question: each row's y, where each Run's skeleton block or error row sits, the event-group outline, the total height, and which rows a visible band needs mounted. `TimelineGraph` keeps the scroll sampling, the row pool and the rendering.
 
 ## Who owns what
@@ -38,8 +38,8 @@ axis/      Axis               timeline-axis.svelte, workflow-row.svelte, run-bou
 | Sort, event type and status filters, `?groups=` | URL | Navigation |
 | Run range, Live mode | Chain page | Page unmount |
 | A Run's events and load status | `WorkflowHistoryController` | Controller disposal |
-| Selected event group | `TimelineSource` | Selection change, or the group disappears |
-| Open row (details panel) | `TimelineGraph`, bound up as `activeRowId` | Row closed, or it leaves the rows |
+| Selected event group | `WorkflowTimeline`, read by `TimelineSource` through a getter | Selection change, or the group leaves the rows |
+| Open row (details panel) | `WorkflowTimeline`, bound into `TimelineGraph` as `activeRowId` | Row closed, navigation, or event groups toggled |
 | Collapsed idle segments | `Timeline` | Timeline unmount |
 
 ## Rules

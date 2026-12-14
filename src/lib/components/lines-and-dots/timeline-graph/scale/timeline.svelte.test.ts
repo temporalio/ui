@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowEvents } from '$lib/types/events';
@@ -8,6 +8,7 @@ import type { WorkflowExecution } from '$lib/types/workflows';
 import { Timespan } from './timespan';
 import type { TimeSegment } from './types';
 import { buildGroupSpans } from '../rows/group-spans';
+import type { TimelineRun } from '../rows/timeline-run';
 
 import { Timeline } from './timeline.svelte';
 
@@ -40,13 +41,17 @@ function makeTimeline({
     ...workflow,
   } as unknown as WorkflowExecution;
 
+  const run = { workflow: resolvedWorkflow } as unknown as TimelineRun;
+
   return new Timeline({
-    getFirstEventTime: () => fullEventHistory[0]?.eventTime,
-    getOldestWorkflow: () => resolvedWorkflow,
-    getNewestWorkflow: () => resolvedWorkflow,
-    getGroupSpans: () => buildGroupSpans(getLazyGroups()),
+    getSource: () => ({
+      firstEventTime: fullEventHistory[0]?.eventTime,
+      oldestRun: run,
+      newestRun: run,
+      groupSpans: buildGroupSpans(getLazyGroups()),
+      loading,
+    }),
     getCurrentTimeMs,
-    getLoading: () => loading,
     getShouldCollapseByDefault: () => shouldCollapseByDefault,
   });
 }
@@ -89,6 +94,47 @@ describe('Timeline.workflowTimespan', () => {
       expect(timeline.workflowTimespan.startTimeMs).toBe(T0 + 4_000);
     });
     cleanup();
+  });
+
+  describe('for a delayed workflow whose first event precedes its executionTime', () => {
+    const delayedWorkflow = {
+      startTime: iso(1_000),
+      executionTime: iso(60_000),
+      endTime: '',
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('starts at startTime while waiting for the delay', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(T0 + 10_000);
+      const cleanup = $effect.root(() => {
+        const timeline = makeTimeline({
+          fullEventHistory: [eventAt(500)],
+          currentTimeMs: T0 + 10_000,
+          workflow: delayedWorkflow,
+        });
+        expect(timeline.startTimeMs).toBe(T0 + 1_000);
+        expect(timeline.workflowTimespan.startTimeMs).toBe(T0 + 1_000);
+      });
+      cleanup();
+    });
+
+    it('starts at the first event once the delay has elapsed', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(T0 + 90_000);
+      const cleanup = $effect.root(() => {
+        const timeline = makeTimeline({
+          fullEventHistory: [eventAt(500)],
+          currentTimeMs: T0 + 90_000,
+          workflow: delayedWorkflow,
+        });
+        expect(timeline.startTimeMs).toBe(T0 + 500);
+      });
+      cleanup();
+    });
   });
 
   it('falls back to the end time when no start time can be derived', () => {

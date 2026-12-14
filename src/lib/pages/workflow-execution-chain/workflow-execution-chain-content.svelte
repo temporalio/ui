@@ -5,7 +5,6 @@
   import { page } from '$app/state';
 
   import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
-  import type { RowId } from '$lib/components/lines-and-dots/timeline-graph';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';
   import Skeleton from '$lib/holocene/skeleton/index.svelte';
@@ -107,19 +106,12 @@
     selection.runIds.flatMap((runId) => chain.timelineRunOf(runId) ?? []),
   );
 
-  // Cleared on each new selection, when the timeline remounts.
-  let activeRowId = $derived.by((): RowId | undefined => {
-    void selection.generation;
-    return undefined;
-  });
-
   const eventGroupsVisible = $derived(
     $showTimelineEventGroups ??
       timelineRuns.some((run) => run.hasUserDefinedEventGroups),
   );
 
   const onEventGroupsToggle = () => {
-    activeRowId = undefined;
     void showTimelineEventGroups.save(!eventGroupsVisible);
   };
 
@@ -156,7 +148,6 @@
           {onEventTypeFilterChange}
           eventGroupKeys={filterParams.eventGroups}
           {eventGroupsVisible}
-          bind:activeRowId
         >
           {#snippet controls(source)}
             <ToggleButtons

@@ -1,3 +1,9 @@
+import {
+  createControllerTimelineRun,
+  type RunBoundaryMarker,
+  type TimelineRun,
+} from '$lib/components/lines-and-dots/timeline-graph';
+import { translate } from '$lib/i18n/translate';
 import { countRunGroups } from '$lib/models/event-history/run-counts';
 import type { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte';
 import type { HistoryEvent } from '$lib/types/events';
@@ -6,7 +12,18 @@ import { isNotFound } from '$lib/utilities/handle-error';
 import { toError } from '$lib/utilities/to-error';
 
 import { LoadQueue } from './load-queue';
-import type { CardLoad, ChainError, RunCardSummary, RunLookup } from './types';
+import {
+  TRANSITION_ICONS,
+  TRANSITION_LABELS,
+  transitionOf,
+} from './run-strip/transitions';
+import type {
+  CardLoad,
+  ChainError,
+  ChainRun,
+  RunCardSummary,
+  RunLookup,
+} from './types';
 
 import type { ChainContext } from './chain-context.svelte';
 import type { RunCard, RunRecord } from './run-record.svelte';
@@ -27,6 +44,29 @@ const summarizeHistory = (
     })),
     closeEvent: controller.closeEvent,
     sdkInfo: controller.history.sdkInfo,
+  };
+};
+
+/**
+ * `CardLoader.timelineRunOf` only hands out a Run's `TimelineRun` once the
+ * Run is stored, and a stored Run is never cleared.
+ */
+const workflowOf = (record: RunRecord): WorkflowExecution => {
+  if (!record.run) {
+    throw new Error(`Run ${record.runId} was read before it was stored.`);
+  }
+  return record.run.workflow;
+};
+
+const boundaryMarkerOf = (run: ChainRun | null): RunBoundaryMarker | null => {
+  const transition = run ? transitionOf(run) : null;
+  if (!transition) {
+    return null;
+  }
+  return {
+    kind: transition,
+    icon: TRANSITION_ICONS[transition],
+    label: translate(TRANSITION_LABELS[transition]),
   };
 };
 
@@ -87,6 +127,18 @@ export class CardLoader {
   closeEventOf(runId: string): HistoryEvent | null | undefined {
     const card = this._context.records.get(runId)?.card;
     return card?.controller?.closeEvent ?? card?.summary?.closeEvent;
+  }
+
+  /**
+   * Created with the card's controller and dropped when its history is
+   * released, so a Run loaded again gets a new one.
+   */
+  timelineRunOf(runId: string): TimelineRun | undefined {
+    const record = this._context.records.get(runId);
+    if (!record?.run) {
+      return undefined;
+    }
+    return record.card.timelineRun;
   }
 
   sdkInfoOf(runId: string): RunCardSummary['sdkInfo'] | undefined {
@@ -323,6 +375,7 @@ export class CardLoader {
     }
     card.summary = summarizeHistory(controller);
     card.controller = undefined;
+    card.timelineRun = undefined;
     controller.dispose();
     this._recentlyUsedRunIds = this._recentlyUsedRunIds.filter(
       (usedRunId) => usedRunId !== runId,
@@ -344,7 +397,21 @@ export class CardLoader {
       },
     );
     record.card.controller = controller;
+    record.card.timelineRun = this._createTimelineRun(record, controller);
     return controller;
+  }
+
+  private _createTimelineRun(
+    record: RunRecord,
+    controller: WorkflowHistoryController,
+  ): TimelineRun {
+    return createControllerTimelineRun(controller, () => workflowOf(record), {
+      getLoadError: () => {
+        const loadState = record.card.loadState;
+        return loadState?.status === 'error' ? loadState.error : undefined;
+      },
+      getBoundaryMarker: () => boundaryMarkerOf(record.run),
+    });
   }
 
   private _handleFirstEvent(runId: string): void {

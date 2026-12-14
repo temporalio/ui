@@ -19,7 +19,6 @@
     materializeGroup,
   } from '$lib/services/grouped-event-buffer';
   import type { PendingActivity } from '$lib/types/events';
-  import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import {
     formatDistanceAbbreviated,
     type ValidTime,
@@ -43,6 +42,7 @@
     type TimelineRowSlot,
   } from './layout/timeline-row-pool';
   import type { RowId, TimelineRow } from './rows/timeline-row';
+  import type { SelectedEventGroup } from './rows/timeline-rows';
 
   import TimelineAxis from './axis/timeline-axis.svelte';
   import WorkflowRow from './axis/workflow-row.svelte';
@@ -62,6 +62,7 @@
     readOnly?: boolean;
     panelHeight?: number;
     activeRowId?: RowId;
+    eventGroupSelection?: SelectedEventGroup;
     onTimelineInit?: (timeline: Timeline) => void;
   }
 
@@ -72,6 +73,7 @@
     readOnly = false,
     panelHeight = $bindable(0),
     activeRowId = $bindable(),
+    eventGroupSelection = $bindable(),
     onTimelineInit,
   }: Props = $props();
 
@@ -82,7 +84,6 @@
   const reverseSort = $derived(source.reverseSort);
   const loading = $derived(source.loading);
   const latestEventTimeMs = $derived(source.latestEventTimeMs);
-  const oldestWorkflow = $derived(source.oldestRun.workflow);
   const newestWorkflow = $derived(source.newestRun.workflow);
 
   const closeGroup = () => {
@@ -143,12 +144,8 @@
   );
 
   const timeline = new Timeline({
-    getFirstEventTime: () => source.firstEventTime,
-    getOldestWorkflow: () => oldestWorkflow,
-    getNewestWorkflow: () => newestWorkflow,
-    getGroupSpans: () => source.groupSpans,
+    getSource: () => source,
     getCurrentTimeMs: () => currentTime,
-    getLoading: () => loading,
     getShouldCollapseByDefault: () => collapseIdleTime,
   });
 
@@ -183,22 +180,7 @@
   // direction reversals and are ready ahead of a fast fling.
   const OVERSCAN = 12;
 
-  const firstStartTime = $derived.by(() => {
-    const firstEventTime = source.firstEventTime;
-
-    if (!firstEventTime) {
-      return oldestWorkflow.executionTime;
-    }
-
-    return firstEventTime < oldestWorkflow.executionTime
-      ? firstEventTime
-      : oldestWorkflow.executionTime;
-  });
-
-  const startTime = $derived(
-    (!isWorkflowDelayed(oldestWorkflow) && firstStartTime) ||
-      oldestWorkflow.startTime,
-  );
+  const startTime = $derived(new Date(timeline.startTimeMs).toISOString());
 
   const activeIdx = $derived(
     activeRowId ? rows.findIndex((row) => row.id === activeRowId) : -1,
@@ -433,7 +415,10 @@
       return;
     }
     closeGroup();
-    source.selectEventGroup(row);
+    eventGroupSelection =
+      selectedEventGroup === row.group
+        ? undefined
+        : { runId: row.runId, key: row.group.key };
     await tick();
     if (selectedEventGroup === row.group) {
       eventGroupHeaderEl?.querySelector('button')?.focus();
@@ -443,7 +428,7 @@
   const closeEventGroup = async () => {
     const headerRowId = rows[eventGroupHeaderIndex]?.id;
     closeGroup();
-    source.closeEventGroup();
+    eventGroupSelection = undefined;
     await tick();
     if (headerRowId) {
       document.getElementById(headerRowId)?.focus();
