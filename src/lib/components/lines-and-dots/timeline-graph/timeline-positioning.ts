@@ -1,153 +1,131 @@
 import { RADIUS, ROW_HEIGHT } from './constants';
 
-export type GroupForPositioning = {
-  initialEvent: { id: string };
+/**
+ * Space for rows that aren't loaded yet, or for a Run's error row, opened
+ * before the row at `index`. Gaps are listed in row order; several may share
+ * an index.
+ */
+export type RowGap = {
+  index: number;
+  rowCount: number;
 };
 
-// First index whose group came from the descending cursor (groups[0..descStart-1]
-// are ascending). Uses initialEvent.id (a real sequential event id), not group.id,
-// which for timer/signal events points at an earlier event and breaks sort order.
-// Returns groups.length ("no split") while there's no gap to render.
-export function getDescStart(
-  groups: GroupForPositioning[],
-  descMinId: number,
-  loading: boolean,
-  pendingGroupCount: number,
-): number {
-  if (!descMinId || !loading || !pendingGroupCount) return groups.length;
-  for (let i = 0; i < groups.length; i++) {
-    if (Number(groups[i].initialEvent.id) >= descMinId) return i;
-  }
-  return groups.length;
-}
-
-// Denominator for the descending-sort y formula. Extended by pendingGroupCount
-// only when both cursors have rows (so the loading gap has space); otherwise it
-// stays at filteredGroupsLength so loaded rows keep their natural position.
-export function getTotalForY(
-  filteredGroupsLength: number,
-  pendingGroupCount: number,
-  descStart: number,
-): number {
-  return descStart < filteredGroupsLength && pendingGroupCount > 0
-    ? filteredGroupsLength + pendingGroupCount
-    : filteredGroupsLength;
-}
-
-// y (px) for the group at index i. Descending-cursor groups (i >= descStart)
-// shift down by pendingGroupCount rows to open the loading gap.
-export function getRowY(
-  i: number,
-  {
-    descStart,
-    pendingGroupCount,
-    totalForY,
-    reverseSort,
-  }: {
-    descStart: number;
-    pendingGroupCount: number;
-    totalForY: number;
-    reverseSort: boolean;
-  },
-): number {
-  const offset = i >= descStart ? pendingGroupCount : 0;
-  return reverseSort
-    ? (totalForY + 1 - i - offset) * ROW_HEIGHT
-    : (i + 2 + offset) * ROW_HEIGHT;
-}
-
-// y (px) for the top of the pending-gap rectangle — just below whichever rows sit
-// at the top of the graph (ascending rows, or descending rows when reverseSort).
-export function getPendingBlockY({
-  descStart,
-  filteredGroupsLength,
-  reverseSort,
-}: {
-  descStart: number;
-  filteredGroupsLength: number;
+/**
+ * Rows and gaps share one sequence of slots, one row tall each: row i sits at
+ * slot i plus the gap rows before it. Ascending, slot 0 is drawn at the top;
+ * descending, the last slot is.
+ */
+export type SlotLayout = {
+  gaps: readonly RowGap[];
+  slotCount: number;
   reverseSort: boolean;
-}): number {
-  const topSectionRows = reverseSort
-    ? filteredGroupsLength - descStart
-    : descStart;
-  return (topSectionRows + 2) * ROW_HEIGHT - RADIUS;
+};
+
+export function getGapRowCount(gaps: readonly RowGap[]): number {
+  let rowCount = 0;
+  for (const gap of gaps) {
+    rowCount += gap.rowCount;
+  }
+  return rowCount;
 }
 
-// Closed-form inverse of getRowY (both cursor segments are linear) → the
-// [start, end) row-index range to mount for a given visible band.
+function getSlotY(
+  slot: number,
+  { slotCount, reverseSort }: SlotLayout,
+): number {
+  return reverseSort
+    ? (slotCount + 1 - slot) * ROW_HEIGHT
+    : (slot + 2) * ROW_HEIGHT;
+}
+
+function getRowSlot(index: number, gaps: readonly RowGap[]): number {
+  let slot = index;
+  for (const gap of gaps) {
+    if (gap.index > index) {
+      break;
+    }
+    slot += gap.rowCount;
+  }
+  return slot;
+}
+
+/** y (px) of the center line of the row at `index`. */
+export function getRowY(index: number, slotLayout: SlotLayout): number {
+  return getSlotY(getRowSlot(index, slotLayout.gaps), slotLayout);
+}
+
+/** Top and height (px) of the block drawn over each gap, in `gaps` order. */
+export function getGapBlocks(
+  slotLayout: SlotLayout,
+): { top: number; height: number }[] {
+  let gapRowsBefore = 0;
+  return slotLayout.gaps.map(({ index, rowCount }) => {
+    const firstSlot = index + gapRowsBefore;
+    gapRowsBefore += rowCount;
+    const topSlot = slotLayout.reverseSort
+      ? firstSlot + rowCount - 1
+      : firstSlot;
+    return {
+      top: getSlotY(topSlot, slotLayout) - RADIUS,
+      height: rowCount * ROW_HEIGHT + RADIUS,
+    };
+  });
+}
+
+/**
+ * The [start, end) row-index range to mount for a visible band: the inverse
+ * of getRowY, solved in closed form over each run of rows between gaps.
+ */
 export function getWindowBounds({
   bandTop,
   bandHeight,
-  total,
+  rowCount,
   overscan,
-  reverseSort,
-  descStart,
-  pendingGroupCount,
-  totalForY,
+  slotLayout,
 }: {
   bandTop: number;
   bandHeight: number;
-  total: number;
+  rowCount: number;
   overscan: number;
-  reverseSort: boolean;
-  descStart: number;
-  pendingGroupCount: number;
-  totalForY: number;
+  slotLayout: SlotLayout;
 }): [number, number] {
-  if (total === 0 || !bandHeight) {
-    const cap = Math.min(total, 100);
-    return reverseSort ? [Math.max(0, total - cap), total] : [0, cap];
+  const { reverseSort, slotCount, gaps } = slotLayout;
+  if (rowCount === 0 || !bandHeight) {
+    const cap = Math.min(rowCount, 100);
+    return reverseSort ? [Math.max(0, rowCount - cap), rowCount] : [0, cap];
   }
   const yMin = bandTop - overscan * ROW_HEIGHT;
   const yMax = bandTop + bandHeight + overscan * ROW_HEIGHT;
-  let start = total;
+  const firstSlot = reverseSort
+    ? Math.ceil(slotCount + 1 - yMax / ROW_HEIGHT)
+    : Math.ceil(yMin / ROW_HEIGHT - 2);
+  const lastSlot = reverseSort
+    ? Math.floor(slotCount + 1 - yMin / ROW_HEIGHT)
+    : Math.floor(yMax / ROW_HEIGHT - 2);
+
+  let start = rowCount;
   let end = 0;
-  if (!reverseSort) {
-    // Segment 1 [0, descStart): y = (i+2)*ROW_HEIGHT
-    const seg1Start = Math.max(0, Math.ceil(yMin / ROW_HEIGHT - 2));
-    const seg1End = Math.min(descStart, Math.floor(yMax / ROW_HEIGHT - 2) + 1);
-    if (seg1Start < seg1End) {
-      start = Math.min(start, seg1Start);
-      end = Math.max(end, seg1End);
+  const addRun = (runStart: number, runEnd: number, gapRowsBefore: number) => {
+    const visibleStart = Math.max(runStart, firstSlot - gapRowsBefore);
+    const visibleEnd = Math.min(runEnd, lastSlot - gapRowsBefore + 1);
+    if (visibleStart < visibleEnd) {
+      start = Math.min(start, visibleStart);
+      end = Math.max(end, visibleEnd);
     }
-    // Segment 2 [descStart, N): y = (i+2+pendingGroupCount)*ROW_HEIGHT
-    const seg2Start = Math.max(
-      descStart,
-      Math.ceil(yMin / ROW_HEIGHT - 2 - pendingGroupCount),
-    );
-    const seg2End = Math.min(
-      total,
-      Math.floor(yMax / ROW_HEIGHT - 2 - pendingGroupCount) + 1,
-    );
-    if (seg2Start < seg2End) {
-      start = Math.min(start, seg2Start);
-      end = Math.max(end, seg2End);
+  };
+
+  let runStart = 0;
+  let gapRowsBefore = 0;
+  for (const gap of gaps) {
+    const runEnd = Math.min(gap.index, rowCount);
+    if (runStart < runEnd) {
+      addRun(runStart, runEnd, gapRowsBefore);
+      runStart = runEnd;
     }
-  } else {
-    // Segment 1 [0, descStart): i = totalForY+1 - y/ROW_HEIGHT
-    const seg1Start = Math.max(0, Math.ceil(totalForY + 1 - yMax / ROW_HEIGHT));
-    const seg1End = Math.min(
-      descStart,
-      Math.floor(totalForY + 1 - yMin / ROW_HEIGHT) + 1,
-    );
-    if (seg1Start < seg1End) {
-      start = Math.min(start, seg1Start);
-      end = Math.max(end, seg1End);
-    }
-    // Segment 2 [descStart, N): i = totalForY+1-pendingGroupCount - y/ROW_HEIGHT
-    const seg2Start = Math.max(
-      descStart,
-      Math.ceil(totalForY + 1 - pendingGroupCount - yMax / ROW_HEIGHT),
-    );
-    const seg2End = Math.min(
-      total,
-      Math.floor(totalForY + 1 - pendingGroupCount - yMin / ROW_HEIGHT) + 1,
-    );
-    if (seg2Start < seg2End) {
-      start = Math.min(start, seg2Start);
-      end = Math.max(end, seg2End);
-    }
+    gapRowsBefore += gap.rowCount;
   }
+  addRun(runStart, rowCount, gapRowsBefore);
+
   return start >= end ? [0, 0] : [start, end];
 }
 

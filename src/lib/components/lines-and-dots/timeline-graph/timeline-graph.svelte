@@ -12,7 +12,7 @@
   import { translate } from '$lib/i18n/translate';
   import { Badge, type BadgeColorScheme } from '$lib/io/badge';
   import { Button } from '$lib/io/button';
-  import { IconClock, IconClose } from '$lib/io/icon';
+  import { IconClock, IconClose, IconWarning } from '$lib/io/icon';
   import {
     summarizeLifecycleGroups,
     type TimelineEventGroup,
@@ -40,7 +40,6 @@
     ROW_HEIGHT,
   } from './constants';
   import { TimelineLayout } from './timeline-layout';
-  import { getDescStart } from './timeline-positioning';
   import type { EventGroupRow, RowId, TimelineRow } from './timeline-row';
   import {
     assignTimelineRowPool,
@@ -71,8 +70,6 @@
     readOnly?: boolean;
     error?: boolean;
     reverseSort?: boolean;
-    showLoadingRows?: boolean;
-    totalExpectedEvents?: number;
     panelHeight?: number;
     activeRowId?: RowId;
     onTimelineInit?: (timeline: Timeline) => void;
@@ -89,15 +86,12 @@
     readOnly = false,
     error = false,
     reverseSort = false,
-    showLoadingRows = true,
-    totalExpectedEvents = 0,
     panelHeight = $bindable(0),
     activeRowId = $bindable(),
     onTimelineInit,
   }: Props = $props();
 
   const loading = $derived(source.loading);
-  const descMinId = $derived(source.descMinId);
   const latestEventTimeMs = $derived(source.latestEventTimeMs);
   const oldestWorkflow = $derived(source.oldestRun.workflow);
   const newestWorkflow = $derived(source.newestRun.workflow);
@@ -194,16 +188,6 @@
     }
   };
 
-  // Unfetched skeleton rows. totalExpectedEvents is already a density-adjusted
-  // group count, so subtracting the loaded count is correct.
-  const pendingGroupCount = $derived.by(() => {
-    if (!loading || !showLoadingRows) return 0;
-    if (!totalExpectedEvents) {
-      return rows.length === 0 ? 50 : 0;
-    }
-    return Math.max(0, totalExpectedEvents - rows.length);
-  });
-
   // Rows mounted beyond the viewport, so edge rows survive small scrolls and
   // direction reversals and are ready ahead of a fast fling.
   const OVERSCAN = 12;
@@ -295,18 +279,11 @@
     return bottomIndex;
   });
 
-  const descStart = $derived(
-    getDescStart(rows, descMinId, loading, pendingGroupCount),
-  );
-
   const layout = $derived(
     new TimelineLayout({
       rowCount: rows.length,
       reverseSort,
-      loadingGap:
-        pendingGroupCount > 0
-          ? { index: descStart, rowCount: pendingGroupCount }
-          : undefined,
+      loadingGaps: source.loadingGaps,
       panel:
         activeIdx >= 0
           ? { rowIndex: activeIdx, height: panelHeight }
@@ -741,15 +718,28 @@
           </div>
         {/if}
 
-        {#if layout.skeletonBlock}
-          <div
-            class="absolute animate-pulse rounded bg-surface-tertiary"
-            style:left="{GUTTER}px"
-            style:top="{layout.skeletonBlock.top}px"
-            style:width="{canvasWidth - GUTTER * 2}px"
-            style:height="{layout.skeletonBlock.height}px"
-          ></div>
-        {/if}
+        {#each layout.gapBlocks as gapBlock (gapBlock.runId)}
+          {#if gapBlock.kind === 'loading'}
+            <div
+              class="absolute animate-pulse rounded bg-surface-tertiary"
+              style:left="{GUTTER}px"
+              style:top="{gapBlock.top}px"
+              style:width="{canvasWidth - GUTTER * 2}px"
+              style:height="{gapBlock.height}px"
+            ></div>
+          {:else}
+            <div
+              class="absolute flex items-center gap-1 px-2 text-sm text-danger"
+              style:left="{GUTTER}px"
+              style:top="{gapBlock.top}px"
+              style:width="{canvasWidth - GUTTER * 2}px"
+              style:height="{gapBlock.height}px"
+              data-testid="timeline-run-load-error"
+            >
+              <IconWarning />{translate('workflows.couldnt-load-events')}
+            </div>
+          {/if}
+        {/each}
 
         <!-- Last child so it paints above rows; onHeight feeds the layout's panel shift. -->
         {#if !readOnly && activeGroup && activeRun && layout.panelTop !== null}

@@ -1,11 +1,17 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { makeTimerStarted } from '$lib/services/test-helpers/synthetic-events';
+import {
+  makeActivityGroup,
+  makeTimerGroup,
+  makeTimerStarted,
+  makeWorkflowStarted,
+  makeWorkflowTaskGroup,
+} from '$lib/services/test-helpers/synthetic-events';
 import type { HistoryEvent } from '$lib/types/events';
 
 import { buildGroupSpans, buildTimeSegments } from './build-time-segments';
-import type { TimelineRun } from './timeline-run';
+import type { TimelineRun, TimelineRunStatus } from './timeline-run';
 
 import {
   closedRunEvents,
@@ -71,7 +77,6 @@ describe('TimelineSource', () => {
 
     expect(source.loading).toBe(true);
     expect(source.loaded).toBe(false);
-    expect(source.descMinId).toBe(6);
     expect(source.latestEventTimeMs).toBe(open.run.latestEventTimeMs);
     expect(source.firstEventTime).toBe(closed.run.firstEventTime);
 
@@ -79,20 +84,6 @@ describe('TimelineSource', () => {
     flushSync();
     expect(source.loading).toBe(false);
     expect(source.loaded).toBe(true);
-  });
-
-  it('estimates the total from unloaded Runs’ expected events', () => {
-    const open = testRun('run-a', openRunEvents(), {
-      kind: 'loading',
-      descMinId: 0,
-      totalExpectedEvents: 40,
-    });
-    const { source } = makeSource([open.run]);
-    expect(source.estimatedTotalGroups).toBe(20);
-
-    open.setStatus({ kind: 'loaded' });
-    flushSync();
-    expect(source.estimatedTotalGroups).toBe(source.rows.length);
   });
 
   it('resumes every Run', () => {
@@ -244,5 +235,155 @@ describe('TimelineSource.groupSpans', () => {
     expect(
       timeline.segments.filter(({ kind }) => kind === 'inactive').length,
     ).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/**
+ * A Run loaded from both ends: group 5 from the ascending cursor, timer groups
+ * 100 and 102 from the descending cursor.
+ */
+const splitLoadEvents = (): HistoryEvent[] => [
+  makeWorkflowStarted(1),
+  ...makeWorkflowTaskGroup(2),
+  ...makeActivityGroup(5),
+  ...makeTimerGroup(100),
+  ...makeTimerGroup(102),
+];
+
+const loading = (
+  descMinId: number,
+  totalExpectedEvents: number,
+): TimelineRunStatus => ({ kind: 'loading', descMinId, totalExpectedEvents });
+
+describe('TimelineSource.loadingGaps', () => {
+  it('has no gaps when every Run is loaded', () => {
+    const { source } = makeSource([
+      testRun('run-a', closedRunEvents()).run,
+      testRun('run-b', openRunEvents()).run,
+    ]);
+
+    expect(source.loadingGaps).toEqual([]);
+  });
+
+  it('opens a Run’s gap where its descending-cursor rows start', () => {
+    const run = testRun('run-a', splitLoadEvents(), loading(100, 40));
+    const { source, setReverseSort } = makeSource([run.run]);
+
+    expect(source.rows.map((row) => row.group.id)).toEqual(['5', '100', '102']);
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'loading', index: 1, rowCount: 17 },
+    ]);
+
+    setReverseSort(true);
+    flushSync();
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'loading', index: 1, rowCount: 17 },
+    ]);
+  });
+
+  it('puts the gap below every loaded row with no descending page yet', () => {
+    const run = testRun('run-a', closedRunEvents(), loading(0, 20));
+    const { source, setReverseSort } = makeSource([run.run]);
+
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 8 },
+    ]);
+
+    setReverseSort(true);
+    flushSync();
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'loading', index: 0, rowCount: 8 },
+    ]);
+  });
+
+  it('opens the gap below pending rows, between the cursors', () => {
+    const run = testRun('run-a', openRunEvents(), loading(6, 20));
+    const { source } = makeSource([run.run]);
+
+    expect(source.rows.map((row) => row.group.id)).toEqual(['8', '5', '6']);
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 7 },
+    ]);
+  });
+
+  it('gives each loading Run in a range its own gap', () => {
+    const closed = testRun('run-a', closedRunEvents());
+    const split = testRun('run-b', splitLoadEvents(), loading(100, 40));
+    const ascendingOnly = testRun('run-c', closedRunEvents(), loading(0, 20));
+    const { source, setReverseSort } = makeSource([
+      closed.run,
+      split.run,
+      ascendingOnly.run,
+    ]);
+
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-b', kind: 'loading', index: 3, rowCount: 17 },
+      { runId: 'run-c', kind: 'loading', index: 7, rowCount: 8 },
+    ]);
+
+    setReverseSort(true);
+    flushSync();
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-b', kind: 'loading', index: 3, rowCount: 17 },
+      { runId: 'run-c', kind: 'loading', index: 5, rowCount: 8 },
+    ]);
+  });
+
+  it('gives three loading Runs three gaps', () => {
+    const { source } = makeSource([
+      testRun('run-a', closedRunEvents(), loading(0, 10)).run,
+      testRun('run-b', splitLoadEvents(), loading(100, 40)).run,
+      testRun('run-c', closedRunEvents(), loading(0, 20)).run,
+    ]);
+
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 3 },
+      { runId: 'run-b', kind: 'loading', index: 3, rowCount: 17 },
+      { runId: 'run-c', kind: 'loading', index: 7, rowCount: 8 },
+    ]);
+  });
+
+  it('shows an errored Run as one error row where its gap would be', () => {
+    const errored = testRun('run-a', splitLoadEvents(), {
+      kind: 'partial',
+      descMinId: 100,
+      totalExpectedEvents: 40,
+      error: new Error('boom'),
+    });
+    const { source } = makeSource([errored.run]);
+
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'error', index: 1, rowCount: 1 },
+    ]);
+  });
+
+  it('has no gap for a Run that stopped without an error', () => {
+    const stopped = testRun('run-a', closedRunEvents(), {
+      kind: 'partial',
+      descMinId: 0,
+      totalExpectedEvents: 20,
+    });
+    const { source } = makeSource([stopped.run]);
+
+    expect(source.loadingGaps).toEqual([]);
+  });
+
+  it('assumes 50 rows for a loading Run with no rows and no estimate', () => {
+    const empty = testRun('run-a', [], loading(0, 0));
+    const { source } = makeSource([empty.run]);
+
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'loading', index: 0, rowCount: 50 },
+    ]);
+  });
+
+  it('closes a Run’s gap once it has loaded', () => {
+    const run = testRun('run-a', closedRunEvents(), loading(0, 20));
+    const { source } = makeSource([run.run]);
+
+    run.setStatus({ kind: 'loaded' });
+    flushSync();
+
+    expect(source.loadingGaps).toEqual([]);
   });
 });

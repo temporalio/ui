@@ -8,8 +8,15 @@ import {
   ROW_HEIGHT,
 } from './constants';
 import { TimelineLayout, type TimelineLayoutInput } from './timeline-layout';
+import type { LoadingGap } from './timeline-rows';
 
 const H = ROW_HEIGHT;
+
+const loadingGap = (
+  index: number,
+  rowCount: number,
+  runId = 'run-a',
+): LoadingGap => ({ runId, kind: 'loading', index, rowCount });
 const PANEL_OFFSET = 1.33 * RADIUS;
 const HEADER_HEIGHT = 32;
 const EXPANSION =
@@ -21,7 +28,7 @@ describe('TimelineLayout rows and height', () => {
 
     expect(layout.getRowY(0)).toBe(2 * H);
     expect(layout.getRowY(2)).toBe(4 * H);
-    expect(layout.skeletonBlock).toBeUndefined();
+    expect(layout.gapBlocks).toEqual([]);
     expect(layout.panelTop).toBeNull();
     expect(layout.eventGroupBounds).toBeUndefined();
   });
@@ -46,16 +53,20 @@ describe('TimelineLayout rows and height', () => {
     const layout = new TimelineLayout({
       rowCount: 6,
       reverseSort: false,
-      loadingGap: { index: 3, rowCount: 100 },
+      loadingGaps: [loadingGap(3, 100)],
     });
 
     expect(layout.getRowY(2)).toBe(4 * H);
     expect(layout.getRowY(3)).toBe(105 * H);
     expect(layout.getRowY(5)).toBe(107 * H);
-    expect(layout.skeletonBlock).toEqual({
-      top: 5 * H - RADIUS,
-      height: 100 * H + RADIUS,
-    });
+    expect(layout.gapBlocks).toEqual([
+      {
+        runId: 'run-a',
+        kind: 'loading',
+        top: 5 * H - RADIUS,
+        height: 100 * H + RADIUS,
+      },
+    ]);
     expect(layout.totalHeight).toBe(108 * H);
   });
 
@@ -63,17 +74,21 @@ describe('TimelineLayout rows and height', () => {
     const layout = new TimelineLayout({
       rowCount: 6,
       reverseSort: true,
-      loadingGap: { index: 3, rowCount: 100 },
+      loadingGaps: [loadingGap(3, 100)],
     });
 
     expect(layout.getRowY(5)).toBe(2 * H);
     expect(layout.getRowY(3)).toBe(4 * H);
     expect(layout.getRowY(2)).toBe(105 * H);
     expect(layout.getRowY(0)).toBe(107 * H);
-    expect(layout.skeletonBlock).toEqual({
-      top: 5 * H - RADIUS,
-      height: 100 * H + RADIUS,
-    });
+    expect(layout.gapBlocks).toEqual([
+      {
+        runId: 'run-a',
+        kind: 'loading',
+        top: 5 * H - RADIUS,
+        height: 100 * H + RADIUS,
+      },
+    ]);
     expect(layout.totalHeight).toBe(108 * H);
   });
 
@@ -81,12 +96,62 @@ describe('TimelineLayout rows and height', () => {
     const layout = new TimelineLayout({
       rowCount: 3,
       reverseSort: false,
-      loadingGap: { index: 3, rowCount: 10 },
+      loadingGaps: [loadingGap(3, 10)],
     });
 
     expect(layout.getRowY(2)).toBe(4 * H);
-    expect(layout.skeletonBlock?.top).toBe(5 * H - RADIUS);
+    expect(layout.gapBlocks[0].top).toBe(5 * H - RADIUS);
     expect(layout.totalHeight).toBe(15 * H);
+  });
+
+  it('puts the skeleton block below every row when no descending page has arrived, descending', () => {
+    const layout = new TimelineLayout({
+      rowCount: 3,
+      reverseSort: true,
+      loadingGaps: [loadingGap(0, 10)],
+    });
+
+    expect(layout.getRowY(2)).toBe(2 * H);
+    expect(layout.getRowY(0)).toBe(4 * H);
+    expect(layout.gapBlocks[0].top).toBe(5 * H - RADIUS);
+    expect(layout.totalHeight).toBe(15 * H);
+  });
+
+  it('draws a block for each Run’s gap, and one row for an error', () => {
+    const layout = new TimelineLayout({
+      rowCount: 6,
+      reverseSort: false,
+      loadingGaps: [
+        loadingGap(2, 10, 'run-a'),
+        { runId: 'run-b', kind: 'error', index: 4, rowCount: 1 },
+        loadingGap(6, 20, 'run-c'),
+      ],
+    });
+
+    expect(layout.getRowY(1)).toBe(3 * H);
+    expect(layout.getRowY(2)).toBe(14 * H);
+    expect(layout.getRowY(4)).toBe(17 * H);
+    expect(layout.gapBlocks).toEqual([
+      {
+        runId: 'run-a',
+        kind: 'loading',
+        top: 4 * H - RADIUS,
+        height: 10 * H + RADIUS,
+      },
+      {
+        runId: 'run-b',
+        kind: 'error',
+        top: 16 * H - RADIUS,
+        height: H + RADIUS,
+      },
+      {
+        runId: 'run-c',
+        kind: 'loading',
+        top: 19 * H - RADIUS,
+        height: 20 * H + RADIUS,
+      },
+    ]);
+    expect(layout.totalHeight).toBe(39 * H);
   });
 });
 
@@ -328,7 +393,7 @@ describe('TimelineLayout getWindowBounds', () => {
     const layout = new TimelineLayout({
       rowCount: 20,
       reverseSort: false,
-      loadingGap: { index: 10, rowCount: 100 },
+      loadingGaps: [loadingGap(10, 100)],
     });
 
     expect(
@@ -347,7 +412,7 @@ describe('TimelineLayout getWindowBounds', () => {
     const layout = new TimelineLayout({
       rowCount: 20,
       reverseSort: true,
-      loadingGap: { index: 10, rowCount: 100 },
+      loadingGaps: [loadingGap(10, 100)],
     });
 
     expect(
@@ -363,7 +428,7 @@ describe('TimelineLayout getWindowBounds', () => {
       {
         rowCount: 40,
         reverseSort: false,
-        loadingGap: { index: 15, rowCount: 30 },
+        loadingGaps: [loadingGap(15, 30)],
       },
     ],
     [
@@ -371,7 +436,7 @@ describe('TimelineLayout getWindowBounds', () => {
       {
         rowCount: 40,
         reverseSort: true,
-        loadingGap: { index: 15, rowCount: 30 },
+        loadingGaps: [loadingGap(15, 30)],
       },
     ],
   ];

@@ -21,7 +21,12 @@ import {
   partitionTimelineGroups,
 } from './timeline-partition';
 import { createRowFactory, type TimelineRow } from './timeline-row';
-import { descMinIdOf, isRunLoaded, type TimelineRun } from './timeline-run';
+import {
+  descMinIdOf,
+  isRunLoaded,
+  type TimelineRun,
+  type TimelineRunStatus,
+} from './timeline-run';
 
 /**
  * `eventGroupKeys` is compared by identity, so pass an array that keeps its
@@ -72,6 +77,109 @@ export function combineRunRows(
     rest.push(...rows.rest);
   }
   return joinTimelineGroupPartition({ pending, rest }, reverseSort);
+}
+
+export type LoadingGapKind = 'loading' | 'error';
+
+/**
+ * Where a Run that isn't loaded shows it: skeleton rows for the part still
+ * loading, or one error row once its load has failed for good.
+ */
+export type LoadingGap = {
+  runId: string;
+  kind: LoadingGapKind;
+  index: number;
+  rowCount: number;
+};
+
+const GROUPS_PER_EVENT = 0.5;
+const ROW_COUNT_WITHOUT_ESTIMATE = 50;
+
+function estimateUnloadedRowCount(
+  { pending, rest, unfilteredCount }: RunRows,
+  totalExpectedEvents: number,
+): number {
+  const visibleCount = pending.length + rest.length;
+  const estimatedTotal = totalExpectedEvents
+    ? Math.max(
+        unfilteredCount,
+        Math.ceil(totalExpectedEvents * GROUPS_PER_EVENT),
+      )
+    : unfilteredCount;
+  if (!estimatedTotal) {
+    return visibleCount === 0 ? ROW_COUNT_WITHOUT_ESTIMATE : 0;
+  }
+  return Math.max(0, estimatedTotal - visibleCount);
+}
+
+/**
+ * Index within a Run's rest rows of its first row from the descending cursor.
+ * Uses `initialEvent.id`, a real sequential event ID: a timer's or signal's
+ * group ID can point at an earlier event.
+ */
+function findDescendingStart(rest: TimelineRow[], descMinId: number): number {
+  const index = rest.findIndex(
+    (row) => Number(row.initialEvent.id) >= descMinId,
+  );
+  return index === -1 ? rest.length : index;
+}
+
+function findGapIndexInRest(
+  rest: TimelineRow[],
+  descMinId: number,
+  reverseSort: boolean,
+): number {
+  if (descMinId) {
+    return findDescendingStart(rest, descMinId);
+  }
+  return reverseSort ? 0 : rest.length;
+}
+
+function getGapSize(
+  status: TimelineRunStatus,
+  rows: RunRows,
+): { kind: LoadingGapKind; rowCount: number } | undefined {
+  if (status.kind === 'loading') {
+    const rowCount = estimateUnloadedRowCount(rows, status.totalExpectedEvents);
+    return rowCount > 0 ? { kind: 'loading', rowCount } : undefined;
+  }
+  if (status.kind === 'partial' && status.error) {
+    return { kind: 'error', rowCount: 1 };
+  }
+  return undefined;
+}
+
+/**
+ * One gap per Run still loading or failed, in row order, at row indexes of
+ * `combineRunRows`' output. A Run's gap opens where its rows from the
+ * descending cursor start. With no descending page yet it goes below every
+ * loaded row of the Run: after its last row ascending, before its first row
+ * descending (descending draws rows bottom-up).
+ */
+export function getLoadingGaps(
+  runs: TimelineRun[],
+  runRows: RunRows[],
+  reverseSort: boolean,
+): LoadingGap[] {
+  const gaps: LoadingGap[] = [];
+  let restStart = reverseSort
+    ? 0
+    : runRows.reduce((total, rows) => total + rows.pending.length, 0);
+  for (const [runIndex, run] of runs.entries()) {
+    const rows = runRows[runIndex];
+    const size = getGapSize(run.status, rows);
+    if (size) {
+      gaps.push({
+        runId: run.runId,
+        index:
+          restStart +
+          findGapIndexInRest(rows.rest, descMinIdOf(run.status), reverseSort),
+        ...size,
+      });
+    }
+    restStart += rows.rest.length;
+  }
+  return gaps;
 }
 
 export type RunRowBuilder = ReturnType<typeof createRunRowBuilder>;

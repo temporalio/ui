@@ -184,8 +184,6 @@
     {reverseSort}
     bind:activeRowId
     {collapseIdleTime}
-    totalExpectedEvents={source.estimatedTotalGroups}
-    showLoadingRows={!source.showEventGroups}
     error={source.hasWorkflowTaskFailedError}
     onTimelineInit={handleTimelineInit}
     {activityActions}

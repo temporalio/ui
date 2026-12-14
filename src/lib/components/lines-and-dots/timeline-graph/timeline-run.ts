@@ -8,6 +8,7 @@ import type {
 } from '$lib/services/grouped-event-buffer';
 import type { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte';
 import type { WorkflowEvent } from '$lib/types/events';
+import type { NetworkError } from '$lib/types/global';
 import type {
   WorkflowExecution,
   WorkflowExecutionIdentity,
@@ -16,7 +17,7 @@ import type {
 /**
  * - `loading`: pages are still arriving.
  * - `partial`: loading stopped before the history was all there (not started
- *   yet, or failed).
+ *   yet, or failed). `error` is set once the load has failed for good.
  * - `loaded`: all history so far is loaded. An open Run may still get events.
  *
  * `descMinId` is the lowest event ID the descending cursor has reached, 0
@@ -24,7 +25,12 @@ import type {
  */
 export type TimelineRunStatus =
   | { kind: 'loading'; descMinId: number; totalExpectedEvents: number }
-  | { kind: 'partial'; descMinId: number; totalExpectedEvents: number }
+  | {
+      kind: 'partial';
+      descMinId: number;
+      totalExpectedEvents: number;
+      error?: Error | NetworkError;
+    }
   | { kind: 'loaded' };
 
 /** What the timeline needs from one Run, wherever its events come from. */
@@ -48,24 +54,34 @@ export interface TimelineRun {
 
 function controllerStatus(
   controller: WorkflowHistoryController,
+  getLoadError: () => Error | NetworkError | undefined,
 ): TimelineRunStatus {
   if (controller.fetchComplete) {
     return { kind: 'loaded' };
   }
+  const { descMinId, totalExpectedEvents } = controller;
+  if (controller.loading) {
+    return { kind: 'loading', descMinId, totalExpectedEvents };
+  }
   return {
-    kind: controller.loading ? 'loading' : 'partial',
-    descMinId: controller.descMinId,
-    totalExpectedEvents: controller.totalExpectedEvents,
+    kind: 'partial',
+    descMinId,
+    totalExpectedEvents,
+    error: getLoadError(),
   };
 }
 
 /**
  * Create once per controller and keep it: the source caches each Run's rows
  * against this object, so a new one throws those caches away.
+ *
+ * `getLoadError` reports a load that has failed for good. The controller's own
+ * error isn't enough: it is also set between retries.
  */
 export function createControllerTimelineRun(
   controller: WorkflowHistoryController,
   getWorkflow: () => WorkflowExecution,
+  getLoadError: () => Error | NetworkError | undefined = () => undefined,
 ): TimelineRun {
   const { history } = controller;
   return {
@@ -79,7 +95,7 @@ export function createControllerTimelineRun(
       return controller.workflowExecutionIdentity;
     },
     get status() {
-      return controllerStatus(controller);
+      return controllerStatus(controller, getLoadError);
     },
     get lazyGroups() {
       return history.lazyGroupsWithoutWorkflowTasks;

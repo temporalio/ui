@@ -9,6 +9,8 @@ import type { TimelineRow } from './timeline-row';
 import {
   combineRunRows,
   createRunRowBuilder,
+  getLoadingGaps,
+  type LoadingGap,
   type RowFilters,
   type RunRowBuilder,
   type RunRows,
@@ -75,15 +77,6 @@ export class TimelineSource {
       (run) => isRunLoaded(run) && Boolean(run.workflowTaskFailedEvent),
     ),
   );
-  readonly descMinId: number = $derived.by(() => {
-    for (const { status } of this.runs) {
-      if (status.kind === 'loading') {
-        return status.descMinId;
-      }
-    }
-    return 0;
-  });
-
   resume(): void {
     for (const run of this.runs) {
       run.resume();
@@ -154,19 +147,13 @@ export class TimelineSource {
         ?.selectedEventGroup,
     );
 
-  readonly estimatedTotalGroups: number = $derived.by(() => {
-    const rowCount = this._runRows.reduce(
-      (total, runRows) => total + runRows.unfilteredCount,
-      0,
-    );
-    let expectedEvents = 0;
-    for (const { status } of this.runs) {
-      if (status.kind !== 'loaded') {
-        expectedEvents += status.totalExpectedEvents;
-      }
-    }
-    return expectedEvents
-      ? Math.max(rowCount, Math.ceil(expectedEvents * 0.5))
-      : rowCount;
-  });
+  /**
+   * Skeleton rows for each Run still loading and an error row for each Run
+   * that failed. Event-group rows have no gaps.
+   */
+  readonly loadingGaps: LoadingGap[] = $derived.by(() =>
+    this.showEventGroups
+      ? []
+      : getLoadingGaps(this.runs, this._runRows, this._getReverseSort()),
+  );
 }

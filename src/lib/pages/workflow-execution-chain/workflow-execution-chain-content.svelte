@@ -132,6 +132,12 @@
       createControllerTimelineRun(
         controller,
         () => selectedRun?.workflow ?? initialWorkflow,
+        () => {
+          const cardLoad = chain.cardLoads.get(
+            controller.workflowExecutionIdentity.runId,
+          );
+          return cardLoad?.status === 'error' ? cardLoad.error : undefined;
+        },
       ),
     ];
   });

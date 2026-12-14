@@ -6,21 +6,18 @@ import {
   ROW_HEIGHT,
 } from './constants';
 import {
-  getPendingBlockY,
+  getGapBlocks,
+  getGapRowCount,
   getRowY,
-  getTotalForY,
   getWindowBounds,
   removePanelGapFromBand,
+  type SlotLayout,
 } from './timeline-positioning';
+import type { LoadingGap, LoadingGapKind } from './timeline-rows';
 
 const MIN_TIMELINE_HEIGHT = 120;
 const PANEL_OFFSET = 1.33 * RADIUS;
 const EVENT_GROUP_OUTLINE_PADDING = 4;
-
-export type LoadingGap = {
-  index: number;
-  rowCount: number;
-};
 
 export type OpenPanel = {
   rowIndex: number;
@@ -36,12 +33,14 @@ export type OpenEventGroup = {
 export type TimelineLayoutInput = {
   rowCount: number;
   reverseSort: boolean;
-  loadingGap?: LoadingGap;
+  loadingGaps?: readonly LoadingGap[];
   panel?: OpenPanel;
   eventGroup?: OpenEventGroup;
 };
 
-export type SkeletonBlock = {
+export type GapBlock = {
+  runId: string;
+  kind: LoadingGapKind;
   top: number;
   height: number;
 };
@@ -58,23 +57,21 @@ export type Band = {
 };
 
 /**
- * Row geometry for one render of the timeline: where each row sits, the
- * skeleton block for unloaded rows, and the extra space an open details panel
+ * Row geometry for one render of the timeline: where each row sits, a block
+ * for each Run's unloaded rows or error row, and the extra space an open details panel
  * or a selected event group takes. Rows are positioned by index; a row's y is
  * the center line of its dots, in px from the top of the canvas.
  */
 export class TimelineLayout {
   readonly totalHeight: number;
   readonly panelTop: number | null;
-  readonly skeletonBlock: SkeletonBlock | undefined;
+  readonly gapBlocks: GapBlock[];
   readonly eventGroupBounds: EventGroupBounds | undefined;
   readonly eventGroupOverscanRows: number;
 
   private readonly _rowCount: number;
   private readonly _reverseSort: boolean;
-  private readonly _descStart: number;
-  private readonly _gapRowCount: number;
-  private readonly _totalForY: number;
+  private readonly _slotLayout: SlotLayout;
   private readonly _panel: OpenPanel | undefined;
   private readonly _eventGroup: OpenEventGroup | undefined;
   private readonly _eventGroupExpansionHeight: number;
@@ -82,19 +79,18 @@ export class TimelineLayout {
   constructor({
     rowCount,
     reverseSort,
-    loadingGap,
+    loadingGaps = [],
     panel,
     eventGroup,
   }: TimelineLayoutInput) {
     this._rowCount = rowCount;
     this._reverseSort = reverseSort;
-    this._descStart = loadingGap?.index ?? rowCount;
-    this._gapRowCount = loadingGap?.rowCount ?? 0;
-    this._totalForY = getTotalForY(
-      rowCount,
-      this._gapRowCount,
-      this._descStart,
-    );
+    const gapRowCount = getGapRowCount(loadingGaps);
+    this._slotLayout = {
+      gaps: loadingGaps,
+      slotCount: rowCount + gapRowCount,
+      reverseSort,
+    };
     this._panel = panel;
     this._eventGroup = eventGroup;
     this._eventGroupExpansionHeight = eventGroup
@@ -108,10 +104,7 @@ export class TimelineLayout {
       : 0;
     this.eventGroupOverscanRows = Math.ceil(eventGroupExtraHeight / ROW_HEIGHT);
     this.totalHeight =
-      Math.max(
-        ROW_HEIGHT * (rowCount + this._gapRowCount + 2),
-        MIN_TIMELINE_HEIGHT,
-      ) +
+      Math.max(ROW_HEIGHT * (rowCount + gapRowCount + 2), MIN_TIMELINE_HEIGHT) +
       (panel?.height ?? 0) +
       eventGroupExtraHeight;
 
@@ -120,7 +113,11 @@ export class TimelineLayout {
         this._getEventGroupShift(panel.rowIndex) +
         PANEL_OFFSET
       : null;
-    this.skeletonBlock = this._buildSkeletonBlock();
+    this.gapBlocks = getGapBlocks(this._slotLayout).map((block, index) => ({
+      runId: loadingGaps[index].runId,
+      kind: loadingGaps[index].kind,
+      ...block,
+    }));
     this.eventGroupBounds = this._buildEventGroupBounds();
   }
 
@@ -149,21 +146,13 @@ export class TimelineLayout {
       bandTop,
       bandHeight,
       overscan,
-      total: this._rowCount,
-      reverseSort: this._reverseSort,
-      descStart: this._descStart,
-      pendingGroupCount: this._gapRowCount,
-      totalForY: this._totalForY,
+      rowCount: this._rowCount,
+      slotLayout: this._slotLayout,
     });
   }
 
   private _getBaseRowY(index: number): number {
-    return getRowY(index, {
-      descStart: this._descStart,
-      pendingGroupCount: this._gapRowCount,
-      totalForY: this._totalForY,
-      reverseSort: this._reverseSort,
-    });
+    return getRowY(index, this._slotLayout);
   }
 
   private _isBelow(index: number, anchorIndex: number): boolean {
@@ -191,20 +180,6 @@ export class TimelineLayout {
         : 0) +
       (this._isBelow(index, bottomIndex) ? EVENT_GROUP_FOOTER_SPACING : 0)
     );
-  }
-
-  private _buildSkeletonBlock(): SkeletonBlock | undefined {
-    if (this._gapRowCount <= 0) {
-      return undefined;
-    }
-    return {
-      top: getPendingBlockY({
-        descStart: this._descStart,
-        filteredGroupsLength: this._rowCount,
-        reverseSort: this._reverseSort,
-      }),
-      height: this._gapRowCount * ROW_HEIGHT + RADIUS,
-    };
   }
 
   private _buildEventGroupBounds(): EventGroupBounds | undefined {
