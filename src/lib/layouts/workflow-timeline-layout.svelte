@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
-
   import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
 
@@ -9,6 +7,7 @@
   import {
     createControllerTimelineRun,
     type RowId,
+    type TimelineRun,
   } from '$lib/components/lines-and-dots/timeline-graph';
   import WorkflowError from '$lib/components/lines-and-dots/workflow-error.svelte';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
@@ -34,6 +33,7 @@
     WorkflowTaskFailedEvent,
     WorkflowTaskTimedOutEvent,
   } from '$lib/types/events';
+  import type { WorkflowExecution } from '$lib/types/workflows';
   import {
     parseEventFilterParams,
     updateEventFilterParams,
@@ -44,19 +44,16 @@
   const namespace = $derived(page.params.namespace);
   const workflow = $derived($workflowRun.workflow);
 
-  const hasWorkflow = $derived(Boolean(workflow));
-  const timelineRuns = $derived.by(() => {
-    const initialWorkflow = untrack(() => workflow);
-    if (!hasWorkflow || !initialWorkflow) {
-      return [];
-    }
-    return [
+  let timelineRuns: TimelineRun[] | undefined;
+  const timelineRunsOnceWorkflowExists = (
+    initialWorkflow: WorkflowExecution,
+  ): TimelineRun[] =>
+    (timelineRuns ??= [
       createControllerTimelineRun(
         historyController,
         () => workflow ?? initialWorkflow,
       ),
-    ];
-  });
+    ]);
 
   const urlParams = $derived(parseEventFilterParams(page.url));
   $effect(() => {
@@ -142,7 +139,7 @@
 {#if workflow}
   <RunTimelineHeading {namespace} {workflow} />
   <WorkflowTimeline
-    runs={timelineRuns}
+    runs={timelineRunsOnceWorkflowExists(workflow)}
     sort={$eventFilterSort}
     {onSortChange}
     collapseIdleTime={$collapseIdleTime === 'on'}

@@ -11,12 +11,8 @@
   import { shortRunId } from '$lib/utilities/short-run-id';
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
-  import {
-    endsAtLatestRun,
-    isLiveRange,
-    isSameRange,
-    type RunRange,
-  } from '../run-range';
+  import { isSameRange, type RunRange } from '../run-range';
+  import type { RunRangeSelection } from '../run-range-selection.svelte';
   import type { ChainEvent, ChainRun, DiscoveryStep } from '../types';
   import type { WorkflowExecutionChain } from '../workflow-execution-chain.svelte';
   import {
@@ -48,12 +44,11 @@
 
   interface Props {
     chain: WorkflowExecutionChain;
+    selection: RunRangeSelection;
     range: RunRange;
-    onSelect: (runId: string, options: { extend: boolean }) => void;
-    onJumpToLive: () => void;
   }
 
-  let { chain, range, onSelect, onJumpToLive }: Props = $props();
+  let { chain, selection, range }: Props = $props();
 
   const DISCOVERY_ERROR_MESSAGES: Readonly<Record<DiscoveryStep, I18nKey>> = {
     walkBack: 'workflows.older-run-load-failed',
@@ -72,10 +67,8 @@
   let newerArrivedForRunId = $state<string | null>(null);
 
   const runs = $derived(chain.runs);
-  const live = $derived(endsAtLatestRun(range, chain.latestRunId));
-  const inLiveMode = $derived(
-    isLiveRange(range, chain.latestRunId, chain.status !== 'closed'),
-  );
+  const live = $derived(selection.live);
+  const inLiveMode = $derived(selection.inLiveMode);
   const latestRun = $derived(
     runs.find((run) => run.runId === chain.latestRunId),
   );
@@ -171,11 +164,11 @@
   };
 
   const selectAndAnnounce = (runId: string, options: { extend: boolean }) => {
-    announceRangeChange(() => onSelect(runId, options));
+    announceRangeChange(() => selection.select(runId, options));
   };
 
   const jumpToLiveAndAnnounce = () => {
-    announceRangeChange(onJumpToLive);
+    announceRangeChange(() => selection.jumpToLive());
   };
 
   const scrollToOldestEnd = () => {
