@@ -7,11 +7,14 @@ import type { HistoryEvent } from '$lib/types/events';
 import { decodeEventAttributesForExport } from '$lib/utilities/decode-payload';
 import { downloadBlob, eventsFileContent } from '$lib/utilities/export-history';
 
-import {
-  exportRunRange,
-  RunRangeExportError,
-  runRangeFileName,
-} from './export-run-range';
+import { exportRuns, RunExportError, zippedRunFileName } from './export-runs';
+
+const fflateLoaded = vi.hoisted(() => vi.fn());
+
+vi.mock('fflate', async (importOriginal) => {
+  fflateLoaded();
+  return importOriginal();
+});
 
 vi.mock('$lib/services/events-service', () => ({
   fetchRawEvents: vi.fn(),
@@ -53,10 +56,8 @@ const downloadedZip = async () => {
 
 const runIds = ['run-a', 'run-b', 'run-c'];
 
-const exportRange = (
-  overrides: Partial<Parameters<typeof exportRunRange>[0]>,
-) =>
-  exportRunRange({
+const exportRange = (overrides: Partial<Parameters<typeof exportRuns>[0]>) =>
+  exportRuns({
     namespace: 'default',
     workflowId: 'chain-workflow',
     runIds,
@@ -64,19 +65,19 @@ const exportRange = (
     ...overrides,
   });
 
-describe('runRangeFileName', () => {
+describe('zippedRunFileName', () => {
   it('pads the Run number to at least 2 digits', () => {
-    expect(runRangeFileName(0, 3, 'run-a')).toBe('01-run-a.json');
-    expect(runRangeFileName(9, 12, 'run-j')).toBe('10-run-j.json');
+    expect(zippedRunFileName(0, 3, 'run-a')).toBe('01-run-a.json');
+    expect(zippedRunFileName(9, 12, 'run-j')).toBe('10-run-j.json');
   });
 
   it('pads to the width of the Run count past 99 Runs', () => {
-    expect(runRangeFileName(0, 100, 'run-a')).toBe('001-run-a.json');
-    expect(runRangeFileName(99, 100, 'run-z')).toBe('100-run-z.json');
+    expect(zippedRunFileName(0, 100, 'run-a')).toBe('001-run-a.json');
+    expect(zippedRunFileName(99, 100, 'run-z')).toBe('100-run-z.json');
   });
 });
 
-describe('exportRunRange', () => {
+describe('exportRuns', () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
@@ -136,7 +137,7 @@ describe('exportRunRange', () => {
 
     const result = exportRange({});
 
-    await expect(result).rejects.toBeInstanceOf(RunRangeExportError);
+    await expect(result).rejects.toBeInstanceOf(RunExportError);
     await expect(result).rejects.toMatchObject({ runId: 'run-b' });
     expect(fetchRawEvents).toHaveBeenCalledTimes(2);
     expect(downloadBlob).not.toHaveBeenCalled();
@@ -166,6 +167,27 @@ describe('exportRunRange', () => {
     });
 
     await expect(result).rejects.toThrow();
+    expect(downloadBlob).not.toHaveBeenCalled();
+  });
+
+  it('downloads a single Run as events.json without loading fflate', async () => {
+    mockHistories();
+
+    await exportRange({ runIds: ['run-a'] });
+
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    const [blob, fileName] = vi.mocked(downloadBlob).mock.calls[0];
+    expect(fileName).toBe('run-a/events.json');
+    expect(await blob.text()).toBe(eventsFileContent(eventsOf('run-a')));
+    expect(fflateLoaded).not.toHaveBeenCalled();
+  });
+
+  it('reports which Run failed when a single Run fails', async () => {
+    mockHistories('run-a');
+
+    await expect(exportRange({ runIds: ['run-a'] })).rejects.toMatchObject({
+      runId: 'run-a',
+    });
     expect(downloadBlob).not.toHaveBeenCalled();
   });
 });

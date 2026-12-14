@@ -321,7 +321,6 @@
         bind:open={showDownloadPrompt}
         {namespace}
         {workflowId}
-        runId={selectedRunId}
         runIds={rangeRunIds}
       />
     {:else if chain.runs.length > 0}

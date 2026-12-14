@@ -7,7 +7,6 @@ import {
   parsePayloadAttributes,
   type PotentiallyDecodable,
 } from './decode-payload';
-import { handleError } from './handle-error';
 import { stringifyWithBigInt } from './parse-with-big-int';
 
 const decodePayloads = async (
@@ -73,16 +72,4 @@ export const downloadBlob = (file: Blob, fileName: string) => {
   a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);
-};
-
-export const exportHistory = async (parameters: ExportRunParameters) => {
-  try {
-    const events = await fetchEventsForExport(parameters);
-    downloadBlob(
-      new Blob([eventsFileContent(events)], { type: 'text/plain' }),
-      `${parameters.runId}/events.json`,
-    );
-  } catch (error) {
-    handleError(error);
-  }
 };

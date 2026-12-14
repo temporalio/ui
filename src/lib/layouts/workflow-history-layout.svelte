@@ -363,5 +363,7 @@
 </div>
 <DownloadEventHistoryModal
   bind:open={showDownloadPrompt}
-  {...historyController.workflowExecutionIdentity}
+  namespace={historyController.workflowExecutionIdentity.namespace}
+  workflowId={historyController.workflowExecutionIdentity.workflowId}
+  runIds={[historyController.workflowExecutionIdentity.runId]}
 />

@@ -4,12 +4,8 @@
   import RadioInput from '$lib/holocene/radio-input/radio-input.svelte';
   import { translate } from '$lib/i18n/translate';
   import { downloadEventHistorySetting } from '$lib/stores/events';
-  import { exportHistory } from '$lib/utilities/export-history';
+  import { exportRuns, RunExportError } from '$lib/utilities/export-runs';
   import { shortRunId } from '$lib/utilities/short-run-id';
-  import {
-    exportRunRange,
-    RunRangeExportError,
-  } from '$lib/workflow-execution-chain/export-run-range';
 
   import WorkflowRawHistoryLink from '../workflow-raw-history-link.svelte';
 
@@ -17,36 +13,36 @@
     open?: boolean;
     namespace: string;
     workflowId: string;
-    runId: string;
-    runIds?: string[];
+    runIds: string[];
   }
 
   let {
     open = $bindable(false),
     namespace,
     workflowId,
-    runId,
     runIds,
   }: Props = $props();
 
-  const exportRunIds = $derived(runIds ?? [runId]);
-  const isRange = $derived(exportRunIds.length > 1);
+  const isRange = $derived(runIds.length > 1);
 
+  let downloading = $state(false);
   let progress = $state<{ runNumber: number; runCount: number }>();
   let error = $state('');
   let downloadAbortController: AbortController | undefined;
 
-  const downloadRunRange = async () => {
+  const download = async () => {
     downloadAbortController?.abort();
     const abortController = new AbortController();
     downloadAbortController = abortController;
+    downloading = true;
+    progress = undefined;
     error = '';
 
     try {
-      await exportRunRange({
+      await exportRuns({
         namespace,
         workflowId,
-        runIds: exportRunIds,
+        runIds,
         decodeSetting: $downloadEventHistorySetting,
         onProgress: (runNumber, runCount) => {
           progress = { runNumber, runCount };
@@ -61,33 +57,19 @@
         return;
       }
       const failedRunId =
-        downloadError instanceof RunRangeExportError
+        downloadError instanceof RunExportError
           ? downloadError.runId
-          : exportRunIds[0];
+          : runIds[0];
       error = translate('workflows.download-run-range-error', {
         shortId: shortRunId(failedRunId),
       });
     } finally {
       if (downloadAbortController === abortController) {
         downloadAbortController = undefined;
+        downloading = false;
         progress = undefined;
       }
     }
-  };
-
-  const onDownloadClick = () => {
-    if (isRange) {
-      void downloadRunRange();
-      return;
-    }
-
-    open = false;
-    exportHistory({
-      namespace,
-      workflowId,
-      runId,
-      decodeSetting: $downloadEventHistorySetting,
-    });
   };
 
   const onCancel = () => {
@@ -101,11 +83,11 @@
   large
   bind:open
   bind:error
-  loading={progress !== undefined}
+  loading={downloading}
   confirmType="primary"
   confirmText={translate('common.download')}
   cancelText={translate('common.cancel')}
-  onConfirmModal={() => onDownloadClick()}
+  onConfirmModal={() => void download()}
   onCancelModal={onCancel}
 >
   {#snippet titleSnippet()}
@@ -118,7 +100,7 @@
       {#if isRange}
         <p>
           {translate('workflows.download-run-range-description', {
-            runCount: exportRunIds.length,
+            runCount: runIds.length,
           })}
         </p>
       {/if}
@@ -149,13 +131,12 @@
           description={translate('events.readable-description')}
         />
       </RadioGroup>
-
       {#if !isRange}
         <WorkflowRawHistoryLink />
       {/if}
     </div>
     <p role="status" class="text-sm text-secondary">
-      {#if progress}
+      {#if isRange && progress}
         {translate('workflows.download-run-range-progress', progress)}
       {/if}
     </p>

@@ -223,6 +223,6 @@
     bind:open={showDownloadPrompt}
     {namespace}
     workflowId={workflow.id}
-    runId={workflow.runId}
+    runIds={[workflow.runId]}
   />
 {/if}
