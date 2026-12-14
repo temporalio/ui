@@ -234,7 +234,13 @@ export const Strings = {
   'runs-group-label_one': 'Runs, {{count, number}} loaded',
   'runs-group-label_other': 'Runs, {{count, number}} loaded',
   'runs-group-description':
-    'Use arrow keys to move between runs, Enter to select',
+    'Use arrow keys to move between runs, Enter to select, Shift+Enter to extend the selection.',
+  'selected-run': 'Selected run {{runId}}',
+  'selected-run-live': 'Selected run {{runId}}, live',
+  'selected-runs': 'Selected runs {{oldestRunId}} to {{newestRunId}}',
+  'selected-runs-live':
+    'Selected runs {{oldestRunId}} to {{newestRunId}}, live',
+  'run-card-selected': 'Selected',
   'run-card-name': 'Run {{shortId}}, {{status}}, {{duration}}',
   'run-card-name-with-mode':
     'Run {{shortId}}, {{status}}, {{mode}}, {{duration}}',
@@ -268,7 +274,9 @@ export const Strings = {
   'transition-retry-description': 'Continued from previous run by retry',
   'transition-cron-description': 'Continued from previous run by cron',
   'transition-reset-description': 'Started by resetting previous run',
-  'announce-latest-run': 'Now showing latest run {{shortId}}',
+  'announce-added-latest-run': 'Added latest run {{shortId}}',
+  'announce-showing-run': 'Showing run {{runId}}',
+  'announce-showing-runs': 'Showing runs {{oldestRunId}} to {{newestRunId}}',
   'announce-older-runs_one': 'Loaded {{count, number}} older run',
   'announce-older-runs_other': 'Loaded {{count, number}} older runs',
   'workflow-refresh-failed-title': "Couldn't refresh this Workflow",

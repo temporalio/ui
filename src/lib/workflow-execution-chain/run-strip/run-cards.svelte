@@ -2,9 +2,11 @@
   import { translate } from '$lib/i18n/translate';
   import { createRovingFocusState } from '$lib/utilities/roving-focus';
 
+  import { runIdsInRange, type RunRange } from '../run-range';
   import type { WorkflowExecutionChain } from '../workflow-execution-chain.svelte';
   import { MIN_CARD_WIDTH } from './card-layout';
   import { RunCard, RunCardFailed, RunCardSkeleton } from './run-card';
+  import { runRangeDescription } from './run-range-labels';
   import { transitionOf } from './transitions';
 
   import { preferredScrollBehavior } from './run-strip-scroll.svelte';
@@ -14,25 +16,29 @@
     chain: WorkflowExecutionChain;
     cardWidths: readonly number[];
     now: number;
-    selectedRunId: string | null;
+    range: RunRange;
     live: boolean;
-    onSelect: (runId: string) => void;
+    inLiveMode: boolean;
+    onSelect: (runId: string, options: { extend: boolean }) => void;
   }
 
-  let { chain, cardWidths, now, selectedRunId, live, onSelect }: Props =
+  let { chain, cardWidths, now, range, live, inLiveMode, onSelect }: Props =
     $props();
 
   const SKELETON_CARDS = [0, 1, 2, 3];
 
   const descriptionId = $props.id();
+  const hintId = `${descriptionId}-hint`;
+  const rangeDescriptionId = `${descriptionId}-range`;
   const cardElements: Record<string, HTMLButtonElement | null> = {};
 
   const runs = $derived(chain.runs);
   const runIds = $derived(runs.map((run) => run.runId));
+  const rangeRunIds = $derived(new Set(runIdsInRange(range, runIds)));
   const rovingFocus = createRovingFocusState<string>({
     getItems: () => runIds,
     getElement: (runId) => cardElements[runId],
-    getResetItem: () => selectedRunId ?? undefined,
+    getResetItem: () => range.newestRunId,
     loop: false,
     onNavigate: (_, element) => {
       element.scrollIntoView({
@@ -63,7 +69,7 @@
     aria-label={translate('workflows.runs-group-label', {
       count: runs.length,
     })}
-    aria-describedby={descriptionId}
+    aria-describedby="{hintId} {rangeDescriptionId}"
     class="flex items-stretch gap-1.5"
     onkeydown={rovingFocus.onkeydown}
     onfocusin={rovingFocus.onfocusin}
@@ -83,13 +89,13 @@
         {transition}
         width={cardWidths[index] ?? MIN_CARD_WIDTH}
         {now}
-        selected={run.runId === selectedRunId}
+        selected={rangeRunIds.has(run.runId)}
         isLatest={run.runId === chain.latestRunId}
         {live}
         stale={chain.isStatusStale(run.runId)}
         tabIndex={rovingFocus.tabIndex(run.runId)}
         bind:buttonElement={cardElements[run.runId]}
-        onSelect={() => onSelect(run.runId)}
+        onSelect={(options) => onSelect(run.runId, options)}
         onRetry={() => chain.retryCard(run.runId)}
         onRetryStatus={() => chain.retryStatus(run.runId)}
       />
@@ -104,6 +110,9 @@
     />
   {/if}
 {/if}
-<span id={descriptionId} class="sr-only"
+<span id={hintId} class="sr-only"
   >{translate('workflows.runs-group-description')}</span
+>
+<span id={rangeDescriptionId} class="sr-only"
+  >{runRangeDescription(range, inLiveMode)}</span
 >

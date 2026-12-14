@@ -24,7 +24,7 @@ type ScrollIndicators = {
 type RunStripFollowAttachmentOptions = {
   getSegments: () => readonly RunSegment[];
   getLayoutKey: () => string;
-  getSelectedRunId: () => string | null;
+  getNewestRunId: () => string;
   isLive: () => boolean;
   onMetricsChange: (metrics: ScrollMetrics) => void;
   onFollowingEndChange: (followingEnd: boolean) => void;
@@ -159,25 +159,25 @@ export const createRunStripFollowAttachment =
       endPinFrame = requestAnimationFrame(pinEnd);
     };
 
-    const scrollToSelection = (live: boolean, selectedRunId: string | null) => {
+    const scrollToSelection = (live: boolean, newestRunId: string) => {
       if (live) {
         keepEndInView();
         return;
       }
       const segment = options
         .getSegments()
-        .find(({ id }) => id === selectedRunId);
+        .find(({ id }) => id === newestRunId);
       if (segment) {
         scrollSegmentIntoView(scroller, segment);
       }
     };
 
-    const followSelection = (live: boolean, selectedRunId: string | null) => {
+    const followSelection = (live: boolean, newestRunId: string) => {
       if (live && !wasLive) {
         stuckToEnd = true;
       }
       wasLive = live;
-      scrollToSelection(live, selectedRunId);
+      scrollToSelection(live, newestRunId);
       rememberVisibleAnchor();
       reportFollowingEnd();
       reportMetrics();
@@ -213,8 +213,8 @@ export const createRunStripFollowAttachment =
 
     $effect(() => {
       const live = options.isLive();
-      const selectedRunId = options.getSelectedRunId();
-      untrack(() => followSelection(live, selectedRunId));
+      const newestRunId = options.getNewestRunId();
+      untrack(() => followSelection(live, newestRunId));
     });
 
     $effect(() => {

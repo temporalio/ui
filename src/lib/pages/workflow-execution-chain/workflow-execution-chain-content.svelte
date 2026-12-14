@@ -33,7 +33,7 @@
   import ChainMismatchWarning from '$lib/workflow-execution-chain/chain-mismatch-warning.svelte';
   import ChainSkeleton from '$lib/workflow-execution-chain/chain-skeleton.svelte';
   import {
-    endsAtLatestRun,
+    extendRange,
     handOff,
     isSameRange,
     jumpToLive,
@@ -122,9 +122,6 @@
   const rangeRunIds = $derived(
     currentRange ? runIdsInRange(currentRange, windowRunIds()) : [],
   );
-  const live = $derived(
-    !currentRange || endsAtLatestRun(currentRange, chain.latestRunId),
-  );
   const selectedRunId = $derived(currentRange?.newestRunId ?? null);
 
   const setRange = (nextRange: RunRange) => {
@@ -140,8 +137,18 @@
     selectionGeneration += 1;
   };
 
-  const onSelect = (runId: string) => {
-    selectRange(selectRun(runId));
+  const onSelect = (runId: string, { extend }: { extend: boolean }) => {
+    if (!extend) {
+      selectRange(selectRun(runId));
+      return;
+    }
+    if (!currentRange) {
+      return;
+    }
+    const nextRange = extendRange(currentRange, windowRunIds(), runId);
+    if (!isSameRange(currentRange, nextRange)) {
+      setRange(nextRange);
+    }
   };
 
   const onJumpToLive = () => {
@@ -219,8 +226,8 @@
     <ChainHeader {chain} />
     {#if chain.runs.length === 0}
       <ChainSkeleton />
-    {:else}
-      <RunStrip {chain} {selectedRunId} {live} {onSelect} {onJumpToLive} />
+    {:else if currentRange}
+      <RunStrip {chain} range={currentRange} {onSelect} {onJumpToLive} />
     {/if}
     {#if selectedRunId && timelineRuns.length > 0}
       {#key selectionGeneration}

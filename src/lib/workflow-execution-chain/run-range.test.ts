@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   extendRange,
-  extendToPreviousRun,
+  getPreviousRunId,
   handOff,
   isLiveRange,
   isSameRange,
@@ -10,7 +10,6 @@ import {
   LIVE_RANGE_RUN_LIMIT,
   runIdsInRange,
   type RunRange,
-  selectPreviousRun,
   selectRun,
 } from './run-range';
 
@@ -119,23 +118,21 @@ describe('extendRange', () => {
   });
 });
 
-describe('selectPreviousRun', () => {
-  it('selects a range of one at the Run before the oldest end', () => {
-    expect(selectPreviousRun(range(4, 7), runIds(9))).toEqual(range(3, 3));
+describe('getPreviousRunId', () => {
+  it('is the Run before the oldest end', () => {
+    expect(getPreviousRunId(range(4, 7), runIds(9))).toBe('run-3');
   });
 
-  it("is null at the window's oldest Run", () => {
-    expect(selectPreviousRun(range(1, 3), runIds(9))).toBeNull();
-  });
-});
-
-describe('extendToPreviousRun', () => {
-  it('extends the oldest end by one', () => {
-    expect(extendToPreviousRun(range(4, 7), runIds(9))).toEqual(range(3, 7));
+  it("is undefined at the window's oldest Run", () => {
+    expect(getPreviousRunId(range(1, 3), runIds(9))).toBeUndefined();
   });
 
-  it("is null at the window's oldest Run", () => {
-    expect(extendToPreviousRun(range(1, 3), runIds(9))).toBeNull();
+  it('extends the oldest end by one when passed to extendRange', () => {
+    const window = runIds(9);
+    const previousRunId = getPreviousRunId(range(4, 7), window) ?? '';
+    expect(extendRange(range(4, 7), window, previousRunId)).toEqual(
+      range(3, 7),
+    );
   });
 });
 

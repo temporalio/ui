@@ -2,32 +2,30 @@
   import { translate } from '$lib/i18n/translate';
   import { IconChevronLeft } from '$lib/io/icon';
 
+  import { getPreviousRunId, isSameRange, type RunRange } from '../run-range';
   import type { WorkflowExecutionChain } from '../workflow-execution-chain.svelte';
 
   import EndCap from './end-cap.svelte';
 
   interface Props {
     chain: WorkflowExecutionChain;
-    selectedRunId: string | null;
+    range: RunRange;
     contentScrolledUnder: boolean;
     loadOlderRuns: (onRunAdded: (runId: string) => void) => Promise<void>;
-    onSelect: (runId: string) => void;
+    onSelect: (runId: string, options: { extend: boolean }) => void;
   }
 
-  let {
-    chain,
-    selectedRunId,
-    contentScrolledUnder,
-    loadOlderRuns,
-    onSelect,
-  }: Props = $props();
+  let { chain, range, contentScrolledUnder, loadOlderRuns, onSelect }: Props =
+    $props();
 
-  const previousLoadedRunId = $derived.by(() => {
-    const position = chain.runs.findIndex((run) => run.runId === selectedRunId);
-    return position > 0 ? chain.runs[position - 1].runId : undefined;
-  });
-  const selectedIsOldestLoaded = $derived(
-    selectedRunId !== null && chain.runs[0]?.runId === selectedRunId,
+  const previousLoadedRunId = $derived(
+    getPreviousRunId(
+      range,
+      chain.runs.map((run) => run.runId),
+    ),
+  );
+  const rangeStartsAtOldestLoaded = $derived(
+    chain.runs[0]?.runId === range.oldestRunId,
   );
 
   const button = $derived.by(() => {
@@ -37,7 +35,7 @@
         tooltip: translate('workflows.view-previous-run'),
       };
     }
-    if (!selectedIsOldestLoaded) {
+    if (!rangeStartsAtOldestLoaded) {
       return {
         disabled: true,
         tooltip: translate('workflows.view-previous-run'),
@@ -61,22 +59,23 @@
     };
   });
 
-  const selectPreviousRun = async () => {
+  const selectPreviousRun = async (event: MouseEvent) => {
     if (button.disabled) {
       return;
     }
+    const options = { extend: event.shiftKey };
     if (previousLoadedRunId) {
-      onSelect(previousLoadedRunId);
+      onSelect(previousLoadedRunId, options);
       return;
     }
-    const runIdWhenClicked = selectedRunId;
+    const rangeWhenClicked = range;
     let previousRunSelected = false;
     await loadOlderRuns((runId) => {
-      if (previousRunSelected || selectedRunId !== runIdWhenClicked) {
+      if (previousRunSelected || !isSameRange(range, rangeWhenClicked)) {
         return;
       }
       previousRunSelected = true;
-      onSelect(runId);
+      onSelect(runId, options);
     });
   };
 </script>
@@ -87,7 +86,7 @@
   tooltip={button.tooltip}
   label={translate('workflows.view-previous-run')}
   disabled={button.disabled}
-  busy={chain.walking && selectedIsOldestLoaded}
+  busy={chain.walking && rangeStartsAtOldestLoaded}
   onclick={selectPreviousRun}
 >
   <IconChevronLeft />

@@ -42,7 +42,7 @@
     stale: boolean;
     tabIndex: 0 | -1;
     buttonElement?: HTMLButtonElement | null;
-    onSelect: () => void;
+    onSelect: (options: { extend: boolean }) => void;
     onRetry: () => void;
     onRetryStatus: () => void;
   }
@@ -133,8 +133,22 @@
     }),
   );
   const accessibleDescription = $derived(
-    runCardDescription({ runId: run.runId, counts, loadState, transition }),
+    runCardDescription({
+      runId: run.runId,
+      counts,
+      loadState,
+      transition,
+      selected,
+    }),
   );
+
+  const selectOnShiftActivate = (event: KeyboardEvent) => {
+    if (!event.shiftKey || (event.key !== 'Enter' && event.key !== ' ')) {
+      return;
+    }
+    event.preventDefault();
+    onSelect({ extend: true });
+  };
 
   const runHref = $derived(
     routeForWorkflow({ namespace, workflow: workflow.id, run: run.runId }),
@@ -151,10 +165,10 @@
     bind:this={buttonElement}
     type="button"
     tabindex={tabIndex}
-    aria-current={selected ? 'true' : undefined}
     aria-label={accessibleName}
     aria-describedby={descriptionId}
-    onclick={onSelect}
+    onclick={(event) => onSelect({ extend: event.shiftKey })}
+    onkeydown={selectOnShiftActivate}
     class={twMerge(
       'flex w-full flex-col gap-2 overflow-hidden rounded-md border border-secondary bg-surface-secondary p-2 text-left shadow-sm transition-shadow hover:shadow-md',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-interactive-primary-press',

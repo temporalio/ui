@@ -76,14 +76,19 @@ export const runCardDescription = ({
   counts,
   loadState,
   transition,
+  selected,
 }: {
   runId: string;
   counts: RunCounts;
   loadState: RunCardLoadState;
   transition: Transition | null;
+  selected: boolean;
 }): string => {
   const suffix = partialSuffix(loadState);
   const descriptionParts = [runId];
+  if (selected) {
+    descriptionParts.push(translate('workflows.run-card-selected'));
+  }
   for (const { key, label } of nonZeroCountDisplays(counts)) {
     descriptionParts.push(translate(label, { count: counts[key], suffix }));
   }

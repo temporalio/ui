@@ -66,14 +66,20 @@ test.describe('Workflow execution chain Run strip', () => {
     await mockChain(page, { runs: closedChain(), current: () => 'run-b' });
     await page.goto(chainUrl('run-a', '?sort=ascending'));
 
-    await expect(card(page, 'run-b')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-b')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     const url = page.url();
     const entries = await historyLength(page);
 
     await card(page, 'run-a').click();
 
-    await expect(card(page, 'run-a')).toHaveAttribute('aria-current', 'true');
-    await expect(card(page, 'run-b')).not.toHaveAttribute('aria-current');
+    await expect(card(page, 'run-a')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
+    await expect(card(page, 'run-b')).not.toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(
       page.getByRole('button', { name: /^Event WorkA:/ }),
     ).toBeVisible();
@@ -91,14 +97,18 @@ test.describe('Workflow execution chain Run strip', () => {
 
     await jumpButton(page).click();
 
-    await expect(card(page, 'run-b')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-b')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(page.getByTestId('run-ruler-pinned')).toHaveCount(0);
     await expect(jumpButton(page)).toHaveAttribute('aria-disabled', 'true');
 
     await card(page, 'run-a').click();
     await card(page, 'run-b').click();
 
-    await expect(card(page, 'run-b')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-b')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(jumpButton(page)).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -106,8 +116,12 @@ test.describe('Workflow execution chain Run strip', () => {
     await mockChain(page, { runs: closedChain(), current: () => 'run-b' });
     await page.goto(chainUrl('run-a', '?run=run-a'));
 
-    await expect(card(page, 'run-b')).toHaveAttribute('aria-current', 'true');
-    await expect(card(page, 'run-a')).not.toHaveAttribute('aria-current');
+    await expect(card(page, 'run-b')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
+    await expect(card(page, 'run-a')).not.toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(page.getByTestId('run-ruler-pinned')).toHaveCount(0);
     await expect(jumpButton(page)).toHaveAttribute('aria-disabled', 'true');
   });
@@ -123,17 +137,23 @@ test.describe('Workflow execution chain Run strip', () => {
 
     await previousButton(page).click();
 
-    await expect(card(page, 'run-03')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-03')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
 
     await previousButton(page).click();
 
     await expect(strip(page)).toHaveAccessibleName('Runs, 12 loaded');
-    await expect(card(page, 'run-02')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-02')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(announcements(page)).toContainText('Loaded 2 older runs');
 
     await previousButton(page).click();
 
-    await expect(card(page, 'run-01')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-01')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(previousButton(page)).toHaveAttribute('aria-disabled', 'true');
     await previousButton(page).hover();
     await expect(
@@ -154,14 +174,18 @@ test.describe('Workflow execution chain Run strip', () => {
     await card(page, 'run-03').click();
     await previousButton(page).click();
 
-    await expect(card(page, 'run-02')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-02')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(page.getByTestId('run-card-loading-older')).toBeVisible();
 
     walk.resolve();
 
     await expect(strip(page)).toHaveAccessibleName('Runs, 12 loaded');
     await expect(page.getByTestId('run-card-loading-older')).toHaveCount(0);
-    await expect(card(page, 'run-02')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-02')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(card(page, 'run-02')).toBeInViewport();
   });
 
@@ -178,7 +202,9 @@ test.describe('Workflow execution chain Run strip', () => {
     ).toBeVisible();
 
     await previousButton(page).dispatchEvent('click');
-    await expect(card(page, 'run-b')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-b')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
   });
 
   test('→| is disabled in live mode with a tooltip saying why', async ({
@@ -263,7 +289,9 @@ test.describe('Workflow execution chain Run strip', () => {
     await page.goto(chainUrl('run-a'));
 
     await card(page, 'run-a').click();
-    await expect(card(page, 'run-a')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-a')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(
       page.getByRole('button', { name: /^Event WorkA:/ }),
     ).toBeVisible();
@@ -272,7 +300,9 @@ test.describe('Workflow execution chain Run strip', () => {
     handOff.resolve();
 
     await expect(card(page, 'run-c')).toBeVisible();
-    await expect(card(page, 'run-a')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-a')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect(announcements(page)).toContainText('Newer run available');
     await expect(page.getByTestId('newer-run-indicator')).toBeVisible();
     await expect(
@@ -312,7 +342,7 @@ test.describe('Workflow execution chain Run strip', () => {
 
     await expect(strip(page)).toHaveAccessibleName('Runs, 3 loaded');
     await expect(strip(page)).toHaveAccessibleDescription(
-      'Use arrow keys to move between runs, Enter to select',
+      'Use arrow keys to move between runs, Enter to select, Shift+Enter to extend the selection. Selected run run-03',
     );
     await expect(
       strip(page).locator('button[aria-label^="Run "][tabindex="0"]'),
@@ -324,7 +354,9 @@ test.describe('Workflow execution chain Run strip', () => {
 
     await page.keyboard.press('ArrowLeft');
     expect(await focusedName(page)).toMatch(/^Run run-02, /);
-    await expect(card(page, 'run-03')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-03')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
 
     await page.keyboard.press('Tab');
     expect(await focusedName(page)).toBe('Copy Run ID');
@@ -353,7 +385,9 @@ test.describe('Workflow execution chain Run strip', () => {
     await page.keyboard.press('Home');
     await page.keyboard.press('Enter');
 
-    await expect(card(page, 'run-01')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-01')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
   });
 
   test('names and describes each card', async ({ page }) => {
@@ -548,7 +582,9 @@ test.describe('Workflow execution chain Run strip', () => {
 
     handOff.resolve();
 
-    await expect(card(page, 'run-09')).toHaveAttribute('aria-current', 'true');
+    await expect(card(page, 'run-09')).toHaveAccessibleDescription(
+      /, Selected,/,
+    );
     await expect
       .poll(async () => (await scrollerPosition(page)).atEnd)
       .toBe(true);

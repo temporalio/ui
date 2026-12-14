@@ -70,24 +70,6 @@ export function extendRange(
   return { ...range, newestRunId: runId };
 }
 
-/** `null` at the window's oldest Run: load older Runs first. */
-export function selectPreviousRun(
-  range: RunRange,
-  runIds: readonly string[],
-): RunRange | null {
-  const previousRunId = runBefore(range, runIds);
-  return previousRunId ? selectRun(previousRunId) : null;
-}
-
-/** `null` at the window's oldest Run: load older Runs first. */
-export function extendToPreviousRun(
-  range: RunRange,
-  runIds: readonly string[],
-): RunRange | null {
-  const previousRunId = runBefore(range, runIds);
-  return previousRunId ? { ...range, oldestRunId: previousRunId } : null;
-}
-
 /**
  * A Live range extends its newest end to the successor, and slides its oldest
  * end forward by one when that would take it past `LIVE_RANGE_RUN_LIMIT`. A
@@ -118,7 +100,11 @@ export function handOff(
   return { oldestRunId, newestRunId: successorRunId };
 }
 
-function runBefore(
+/**
+ * The Run just before the oldest end, the target of ‹ View previous run.
+ * `undefined` at the window's oldest Run: load older Runs first.
+ */
+export function getPreviousRunId(
   range: RunRange,
   runIds: readonly string[],
 ): string | undefined {

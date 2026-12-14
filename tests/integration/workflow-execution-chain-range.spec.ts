@@ -61,7 +61,7 @@ test.describe('Workflow execution chain Run range', () => {
     await expect(eventRow(page, 'Work2')).toBeVisible();
     await expect(eventRow(page, 'Work1')).toBeVisible();
     await expect(page.getByTestId('run-strip-announcer-polite')).toContainText(
-      'Now showing latest run run-02',
+      'Added latest run run-02',
     );
 
     await handOff();
@@ -82,9 +82,8 @@ test.describe('Workflow execution chain Run range', () => {
     await handOff();
 
     await expect(card(page, runIdAt(2))).toBeVisible();
-    await expect(card(page, runIdAt(0))).toHaveAttribute(
-      'aria-current',
-      'true',
+    await expect(card(page, runIdAt(0))).toHaveAccessibleDescription(
+      /, Selected,/,
     );
     await expect(eventRow(page, 'Work1')).toBeVisible();
     await expect(eventRow(page, 'Work2')).toHaveCount(0);
