@@ -6,7 +6,7 @@
     type Transition,
     TRANSITION_ICONS,
     TRANSITION_LABELS,
-  } from './run-display';
+  } from './transitions';
 
   interface Props {
     transition: Transition;

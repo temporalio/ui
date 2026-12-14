@@ -8,6 +8,7 @@
   import { createWallClock } from '$lib/runes/wall-clock.svelte';
   import { createAnnouncer } from '$lib/stores/announcer';
   import { getValidTimeMs } from '$lib/utilities/format-time';
+  import { shortRunId } from '$lib/utilities/short-run-id';
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
   import {
@@ -31,7 +32,6 @@
     steppedLiveDuration,
     TRAILING_PADDING,
   } from './card-layout';
-  import { shortRunId } from './run-display';
   import { runRangeAnnouncement } from './run-range-labels';
 
   import JumpToLiveButton from './jump-to-live-button.svelte';

@@ -54,7 +54,7 @@ export function makeTestRun(
     runId,
     workflow,
     identity,
-    transition: null,
+    boundaryMarker: null,
     get status() {
       return status;
     },

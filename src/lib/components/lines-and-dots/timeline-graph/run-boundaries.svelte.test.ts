@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { IconLink } from '$lib/io/icon';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
 import { buildGroupSpans } from './build-time-segments';
 import { getRunBoundaries, getRunSegments } from './run-boundaries';
-import type { TimelineRun } from './timeline-run';
+import type { RunBoundaryMarker, TimelineRun } from './timeline-run';
 
 import { TimelineScale } from './timeline-scale.svelte';
 import { Timeline } from './timeline.svelte';
@@ -23,7 +24,13 @@ const groupBetween = (startOffsetMs: number, endOffsetMs: number): LazyGroup =>
     isPending: false,
   }) as unknown as LazyGroup;
 
-type AxisRun = Pick<TimelineRun, 'runId' | 'workflow' | 'transition'>;
+const marker: RunBoundaryMarker = {
+  kind: 'continuedAsNew',
+  icon: IconLink,
+  label: 'Continued as new',
+};
+
+type AxisRun = Pick<TimelineRun, 'runId' | 'workflow' | 'boundaryMarker'>;
 
 const axisRun = (
   runId: string,
@@ -37,7 +44,7 @@ const axisRun = (
     startTime: iso(startOffsetMs),
     endTime: iso(endOffsetMs),
   } as unknown as WorkflowExecution,
-  transition: runId === 'run-a' ? null : 'continuedAsNew',
+  boundaryMarker: runId === 'run-a' ? null : marker,
 });
 
 /** run-a 0–10s, idle until 50s, then run-b 50–60s and run-c 60–100s. */
@@ -108,8 +115,8 @@ describe('getRunBoundaries', () => {
     const range = threeRuns();
     withScale(range, ({ scale }) => {
       expect(rounded(getRunBoundaries(range.runs, scale))).toEqual([
-        { runId: 'run-b', px: 500, transition: 'continuedAsNew' },
-        { runId: 'run-c', px: 600, transition: 'continuedAsNew' },
+        { runId: 'run-b', px: 500, marker },
+        { runId: 'run-c', px: 600, marker },
       ]);
     });
   });
@@ -123,11 +130,11 @@ describe('getRunBoundaries', () => {
 
       expect(rounded(getRunBoundaries(range.runs, scale))).toEqual(
         rounded([
-          { runId: 'run-b', px: gapEndPx, transition: 'continuedAsNew' },
+          { runId: 'run-b', px: gapEndPx, marker },
           {
             runId: 'run-c',
             px: gapEndPx + 10_000 * expandedPxPerMs,
-            transition: 'continuedAsNew',
+            marker,
           },
         ]),
       );

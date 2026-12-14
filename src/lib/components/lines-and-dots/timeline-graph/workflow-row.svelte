@@ -2,7 +2,7 @@
   import { translate } from '$lib/i18n/translate';
   import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import { getWorkflowStatusLabel } from '$lib/utilities/get-workflow-status-label';
-  import { shortRunId } from '$lib/workflow-execution-chain/run-strip/run-display';
+  import { shortRunId } from '$lib/utilities/short-run-id';
 
   import { GUTTER, ROW_HEIGHT } from './constants';
   import { dotBox, lineBox } from './primitives';

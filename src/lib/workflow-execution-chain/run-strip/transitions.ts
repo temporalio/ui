@@ -1,10 +1,25 @@
+import type { I18nKey } from '$lib/i18n';
+import { type IconComponent, IconLink } from '$lib/io/icon';
 import { fromScreamingEnum } from '$lib/utilities/screaming-enums';
 
 import { readResetBaseRunId } from '../chain-context.svelte';
 import type { ChainRun } from '../types';
-import type { Transition } from './run-display';
 
-export type { Transition };
+export type Transition = 'continuedAsNew' | 'retry' | 'cron' | 'reset';
+
+export const TRANSITION_ICONS: Readonly<Record<Transition, IconComponent>> = {
+  continuedAsNew: IconLink,
+  retry: IconLink,
+  cron: IconLink,
+  reset: IconLink,
+};
+
+export const TRANSITION_LABELS: Readonly<Record<Transition, I18nKey>> = {
+  continuedAsNew: 'workflows.transition-continued-as-new',
+  retry: 'workflows.transition-retry',
+  cron: 'workflows.transition-cron',
+  reset: 'workflows.transition-reset',
+};
 
 const INITIATOR_TRANSITIONS: Readonly<Record<string, Transition>> = {
   Workflow: 'continuedAsNew',

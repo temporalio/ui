@@ -3,8 +3,8 @@ import type { I18nKey } from '$lib/i18n';
 import { translate } from '$lib/i18n/translate';
 import type { RunCounts } from '$lib/models/event-history/run-counts';
 import type { WorkflowStatus } from '$lib/types/workflows';
+import { shortRunId } from '$lib/utilities/short-run-id';
 
-import { shortRunId } from '../run-display';
 import type { Transition } from '../transitions';
 
 export type RunCardLoadState = 'loading' | 'partial' | 'complete' | 'error';

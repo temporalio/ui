@@ -5,11 +5,11 @@
   import { translate } from '$lib/i18n/translate';
   import { downloadEventHistorySetting } from '$lib/stores/events';
   import { exportHistory } from '$lib/utilities/export-history';
+  import { shortRunId } from '$lib/utilities/short-run-id';
   import {
     exportRunRange,
     RunRangeExportError,
   } from '$lib/workflow-execution-chain/export-run-range';
-  import { shortRunId } from '$lib/workflow-execution-chain/run-strip/run-display';
 
   import WorkflowRawHistoryLink from '../workflow-raw-history-link.svelte';
 

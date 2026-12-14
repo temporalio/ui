@@ -45,7 +45,11 @@
     selectRun,
   } from '$lib/workflow-execution-chain/run-range';
   import { RunStrip } from '$lib/workflow-execution-chain/run-strip';
-  import { transitionOf } from '$lib/workflow-execution-chain/run-strip/transitions';
+  import {
+    TRANSITION_ICONS,
+    TRANSITION_LABELS,
+    transitionOf,
+  } from '$lib/workflow-execution-chain/run-strip/transitions';
   import WorkflowChainError from '$lib/workflow-execution-chain/workflow-chain-error.svelte';
   import { WorkflowExecutionChain } from '$lib/workflow-execution-chain/workflow-execution-chain.svelte';
 
@@ -193,9 +197,17 @@
           const cardLoad = chain.cardLoads.get(runId);
           return cardLoad?.status === 'error' ? cardLoad.error : undefined;
         },
-        getTransition: () => {
+        getBoundaryMarker: () => {
           const chainRun = chain.runOf(runId);
-          return chainRun ? transitionOf(chainRun) : null;
+          const transition = chainRun ? transitionOf(chainRun) : null;
+          if (!transition) {
+            return null;
+          }
+          return {
+            kind: transition,
+            icon: TRANSITION_ICONS[transition],
+            label: translate(TRANSITION_LABELS[transition]),
+          };
         },
       },
     );

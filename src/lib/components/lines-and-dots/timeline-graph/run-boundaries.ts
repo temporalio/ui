@@ -1,12 +1,11 @@
 import type { WorkflowExecution } from '$lib/types/workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
-import type { Transition } from '$lib/workflow-execution-chain/run-strip/run-display';
 
-import type { TimelineRun } from './timeline-run';
+import type { RunBoundaryMarker, TimelineRun } from './timeline-run';
 
 import type { TimelineScale } from './timeline-scale.svelte';
 
-type AxisRun = Pick<TimelineRun, 'runId' | 'workflow' | 'transition'>;
+type AxisRun = Pick<TimelineRun, 'runId' | 'workflow' | 'boundaryMarker'>;
 type Projection = Pick<TimelineScale, 'project'>;
 
 /** One Run's stretch of the workflow row, in scale px. */
@@ -21,7 +20,7 @@ export interface RunSegment {
 export interface RunBoundary {
   runId: string;
   px: number;
-  transition: Transition | null;
+  marker: RunBoundaryMarker | null;
 }
 
 const timeMsOf = (time: string | null | undefined): number | undefined =>
@@ -46,7 +45,7 @@ export function getRunBoundaries(
     if (px === undefined) {
       continue;
     }
-    boundaries.push({ runId: run.runId, px, transition: run.transition });
+    boundaries.push({ runId: run.runId, px, marker: run.boundaryMarker });
   }
   return boundaries;
 }

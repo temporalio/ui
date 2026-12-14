@@ -1,13 +1,8 @@
 <script lang="ts">
   import Tooltip from '$lib/holocene/tooltip.svelte';
-  import { translate } from '$lib/i18n/translate';
   import type { Timestamp } from '$lib/types';
   import { formatDistanceAbbreviated } from '$lib/utilities/format-time';
-  import {
-    shortRunId,
-    TRANSITION_ICONS,
-    TRANSITION_LABELS,
-  } from '$lib/workflow-execution-chain/run-strip/run-display';
+  import { shortRunId } from '$lib/utilities/short-run-id';
 
   import { RADIUS } from './constants';
   import type { RunBoundary } from './run-boundaries';
@@ -124,16 +119,12 @@
       : boundaryX - BOUNDARY_ICON_HALF_PX}px"
     style:top="{timelineHeight}px"
   >
-    {#if boundary.transition}
-      {@const Icon = TRANSITION_ICONS[boundary.transition]}
-      <Tooltip
-        text={translate(TRANSITION_LABELS[boundary.transition])}
-        top
-        usePortal
-      >
+    {#if boundary.marker}
+      {@const Icon = boundary.marker.icon}
+      <Tooltip text={boundary.marker.label} top usePortal>
         <span
           class="flex size-5 items-center justify-center rounded-full border border-secondary bg-surface-primary text-[11px] text-tertiary shadow-sm"
-          data-transition={boundary.transition}
+          data-transition={boundary.marker.kind}
         >
           <Icon class="rotate-45" />
         </span>
