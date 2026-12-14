@@ -73,6 +73,84 @@ export function getPendingBlockY({
   return (topSectionRows + 2) * ROW_HEIGHT - RADIUS;
 }
 
+// Closed-form inverse of getRowY (both cursor segments are linear) → the
+// [start, end) row-index range to mount for a given visible band.
+export function getWindowBounds({
+  bandTop,
+  bandHeight,
+  total,
+  overscan,
+  reverseSort,
+  descStart,
+  pendingGroupCount,
+  totalForY,
+}: {
+  bandTop: number;
+  bandHeight: number;
+  total: number;
+  overscan: number;
+  reverseSort: boolean;
+  descStart: number;
+  pendingGroupCount: number;
+  totalForY: number;
+}): [number, number] {
+  if (total === 0 || !bandHeight) {
+    const cap = Math.min(total, 100);
+    return reverseSort ? [Math.max(0, total - cap), total] : [0, cap];
+  }
+  const yMin = bandTop - overscan * ROW_HEIGHT;
+  const yMax = bandTop + bandHeight + overscan * ROW_HEIGHT;
+  let start = total;
+  let end = 0;
+  if (!reverseSort) {
+    // Segment 1 [0, descStart): y = (i+2)*ROW_HEIGHT
+    const seg1Start = Math.max(0, Math.ceil(yMin / ROW_HEIGHT - 2));
+    const seg1End = Math.min(descStart, Math.floor(yMax / ROW_HEIGHT - 2) + 1);
+    if (seg1Start < seg1End) {
+      start = Math.min(start, seg1Start);
+      end = Math.max(end, seg1End);
+    }
+    // Segment 2 [descStart, N): y = (i+2+pendingGroupCount)*ROW_HEIGHT
+    const seg2Start = Math.max(
+      descStart,
+      Math.ceil(yMin / ROW_HEIGHT - 2 - pendingGroupCount),
+    );
+    const seg2End = Math.min(
+      total,
+      Math.floor(yMax / ROW_HEIGHT - 2 - pendingGroupCount) + 1,
+    );
+    if (seg2Start < seg2End) {
+      start = Math.min(start, seg2Start);
+      end = Math.max(end, seg2End);
+    }
+  } else {
+    // Segment 1 [0, descStart): i = totalForY+1 - y/ROW_HEIGHT
+    const seg1Start = Math.max(0, Math.ceil(totalForY + 1 - yMax / ROW_HEIGHT));
+    const seg1End = Math.min(
+      descStart,
+      Math.floor(totalForY + 1 - yMin / ROW_HEIGHT) + 1,
+    );
+    if (seg1Start < seg1End) {
+      start = Math.min(start, seg1Start);
+      end = Math.max(end, seg1End);
+    }
+    // Segment 2 [descStart, N): i = totalForY+1-pendingGroupCount - y/ROW_HEIGHT
+    const seg2Start = Math.max(
+      descStart,
+      Math.ceil(totalForY + 1 - pendingGroupCount - yMax / ROW_HEIGHT),
+    );
+    const seg2End = Math.min(
+      total,
+      Math.floor(totalForY + 1 - pendingGroupCount - yMin / ROW_HEIGHT) + 1,
+    );
+    if (seg2Start < seg2End) {
+      start = Math.min(start, seg2Start);
+      end = Math.max(end, seg2End);
+    }
+  }
+  return start >= end ? [0, 0] : [start, end];
+}
+
 // Rows below an open details panel are translated down by panelHeight. Convert
 // the visible display-space band back to row-space before choosing which rows
 // to mount, so the panel is not mistaken for additional row viewport.

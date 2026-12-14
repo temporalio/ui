@@ -33,22 +33,14 @@
   import EndTimeInterval from '../end-time-interval.svelte';
   import {
     EVENT_GROUP_BORDER_WIDTH,
-    EVENT_GROUP_FOOTER_SPACING,
     EVENT_GROUP_HEADER_MIN_HEIGHT,
-    EVENT_GROUP_HEADER_SPACING,
     EVENT_GROUP_INSET,
-    EVENT_GROUP_ROW_OVERFLOW,
     GUTTER,
     RADIUS,
     ROW_HEIGHT,
   } from './constants';
-  import {
-    getDescStart,
-    getPendingBlockY,
-    getRowY,
-    getTotalForY,
-    removePanelGapFromBand,
-  } from './timeline-positioning';
+  import { TimelineLayout } from './timeline-layout';
+  import { getDescStart } from './timeline-positioning';
   import type { EventGroupRow, RowId, TimelineRow } from './timeline-row';
   import {
     assignTimelineRowPool,
@@ -216,92 +208,6 @@
   // direction reversals and are ready ahead of a fast fling.
   const OVERSCAN = 12;
 
-  // Closed-form inverse of getRowY (both cursor segments are linear) → the
-  // [start, end) row-index range to mount for a given visible band.
-  // Called once per window recompute (~once per frame), not per row — the object
-  // param is free here and keeps the many args readable at the call site.
-  function getWindowBounds({
-    bandTop,
-    bandHeight,
-    total,
-    overscan,
-    reverseSort,
-    descStart,
-    pendingCount,
-    totalForY,
-  }: {
-    bandTop: number;
-    bandHeight: number;
-    total: number;
-    overscan: number;
-    reverseSort: boolean;
-    descStart: number;
-    pendingCount: number;
-    totalForY: number;
-  }): [number, number] {
-    if (total === 0 || !bandHeight) {
-      const cap = Math.min(total, 100);
-      return reverseSort ? [Math.max(0, total - cap), total] : [0, cap];
-    }
-    const yMin = bandTop - overscan * ROW_HEIGHT;
-    const yMax = bandTop + bandHeight + overscan * ROW_HEIGHT;
-    let start = total;
-    let end = 0;
-    if (!reverseSort) {
-      // Segment 1 [0, descStart): y = (i+2)*ROW_HEIGHT
-      const seg1Start = Math.max(0, Math.ceil(yMin / ROW_HEIGHT - 2));
-      const seg1End = Math.min(
-        descStart,
-        Math.floor(yMax / ROW_HEIGHT - 2) + 1,
-      );
-      if (seg1Start < seg1End) {
-        start = Math.min(start, seg1Start);
-        end = Math.max(end, seg1End);
-      }
-      // Segment 2 [descStart, N): y = (i+2+pendingCount)*ROW_HEIGHT
-      const seg2Start = Math.max(
-        descStart,
-        Math.ceil(yMin / ROW_HEIGHT - 2 - pendingCount),
-      );
-      const seg2End = Math.min(
-        total,
-        Math.floor(yMax / ROW_HEIGHT - 2 - pendingCount) + 1,
-      );
-      if (seg2Start < seg2End) {
-        start = Math.min(start, seg2Start);
-        end = Math.max(end, seg2End);
-      }
-    } else {
-      // Segment 1 [0, descStart): i = totalForY+1 - y/ROW_HEIGHT
-      const seg1Start = Math.max(
-        0,
-        Math.ceil(totalForY + 1 - yMax / ROW_HEIGHT),
-      );
-      const seg1End = Math.min(
-        descStart,
-        Math.floor(totalForY + 1 - yMin / ROW_HEIGHT) + 1,
-      );
-      if (seg1Start < seg1End) {
-        start = Math.min(start, seg1Start);
-        end = Math.max(end, seg1End);
-      }
-      // Segment 2 [descStart, N): i = totalForY+1-pendingCount - y/ROW_HEIGHT
-      const seg2Start = Math.max(
-        descStart,
-        Math.ceil(totalForY + 1 - pendingCount - yMax / ROW_HEIGHT),
-      );
-      const seg2End = Math.min(
-        total,
-        Math.floor(totalForY + 1 - pendingCount - yMin / ROW_HEIGHT) + 1,
-      );
-      if (seg2Start < seg2End) {
-        start = Math.min(start, seg2Start);
-        end = Math.max(end, seg2End);
-      }
-    }
-    return start >= end ? [0, 0] : [start, end];
-  }
-
   const firstStartTime = $derived.by(() => {
     const firstEventTime = source.firstEventTime;
 
@@ -340,14 +246,6 @@
   $effect.pre(() => {
     if (activeIdx < 0) closeGroup();
   });
-
-  // Open detail panel pushes rows below the active one down by panelHeight.
-  // reverseSort flips "below" to i < activeIdx.
-  function shiftFor(i: number): number {
-    if (activeIdx < 0 || panelHeight === 0) return 0;
-    const shifted = reverseSort ? i < activeIdx : i > activeIdx;
-    return shifted ? panelHeight : 0;
-  }
 
   let eventGroupHeaderEl = $state<HTMLDivElement | null>(null);
   let eventGroupHeaderHeight = $state(EVENT_GROUP_HEADER_MIN_HEIGHT);
@@ -397,68 +295,36 @@
     return bottomIndex;
   });
 
-  const eventGroupExpansionHeight = $derived(
-    eventGroupHeaderIndex >= 0
-      ? EVENT_GROUP_ROW_OVERFLOW +
-          eventGroupHeaderHeight +
-          EVENT_GROUP_HEADER_SPACING
-      : 0,
-  );
-
-  const windowOverscan = $derived(
-    OVERSCAN +
-      (eventGroupHeaderIndex >= 0
-        ? Math.ceil(
-            (eventGroupExpansionHeight + EVENT_GROUP_FOOTER_SPACING) /
-              ROW_HEIGHT,
-          )
-        : 0),
-  );
-
-  const isBelow = (i: number, index: number): boolean =>
-    index >= 0 && (reverseSort ? i < index : i > index);
-
-  function eventGroupShiftFor(i: number): number {
-    return (
-      (isBelow(i, eventGroupHeaderIndex) ? eventGroupExpansionHeight : 0) +
-      (isBelow(i, eventGroupBottomIndex) ? EVENT_GROUP_FOOTER_SPACING : 0)
-    );
-  }
-
-  function rowShiftFor(i: number): number {
-    return shiftFor(i) + eventGroupShiftFor(i);
-  }
-
   const descStart = $derived(
     getDescStart(rows, descMinId, loading, pendingGroupCount),
   );
 
-  const totalForY = $derived(
-    getTotalForY(rows.length, pendingGroupCount, descStart),
+  const layout = $derived(
+    new TimelineLayout({
+      rowCount: rows.length,
+      reverseSort,
+      loadingGap:
+        pendingGroupCount > 0
+          ? { index: descStart, rowCount: pendingGroupCount }
+          : undefined,
+      panel:
+        activeIdx >= 0
+          ? { rowIndex: activeIdx, height: panelHeight }
+          : undefined,
+      eventGroup:
+        selectedEventGroup && eventGroupHeaderIndex >= 0
+          ? {
+              headerIndex: eventGroupHeaderIndex,
+              bottomIndex: eventGroupBottomIndex,
+              headerHeight: eventGroupHeaderHeight,
+            }
+          : undefined,
+    }),
   );
 
-  const activePanelY = $derived(
-    activeIdx >= 0
-      ? getRowY(activeIdx, {
-          descStart,
-          pendingGroupCount,
-          totalForY,
-          reverseSort,
-        }) +
-          eventGroupShiftFor(activeIdx) +
-          1.33 * RADIUS
-      : null,
-  );
+  const windowOverscan = $derived(OVERSCAN + layout.eventGroupOverscanRows);
 
-  // Full drawn height (rows + axis + detail panel). The container is this tall and
-  // scrolls with the page.
-  const timelineHeight = $derived(
-    Math.max(ROW_HEIGHT * (rows.length + pendingGroupCount + 2), 120) +
-      panelHeight +
-      (eventGroupHeaderIndex >= 0
-        ? eventGroupExpansionHeight + EVENT_GROUP_FOOTER_SPACING
-        : 0),
-  );
+  const timelineHeight = $derived(layout.totalHeight);
   const AXIS_LABEL_ZONE = 150;
   const svgHeight = $derived(timelineHeight + AXIS_LABEL_ZONE);
 
@@ -478,11 +344,9 @@
 
   const rowWindowBand = $derived.by(() => {
     const band = visibleBand;
-    return removePanelGapFromBand({
+    return layout.toRowSpaceBand({
       bandTop: band ? band[0] : 0,
       bandHeight: band ? band[1] - band[0] : Math.min(svgHeight, 1000),
-      panelHeight,
-      panelTop: activePanelY,
     });
   });
 
@@ -559,15 +423,9 @@
   });
 
   const [windowStart, windowEnd] = $derived.by(() => {
-    return getWindowBounds({
-      bandTop: rowWindowBand.bandTop,
-      bandHeight: rowWindowBand.bandHeight,
-      total: rows.length,
+    return layout.getWindowBounds({
+      ...rowWindowBand,
       overscan: windowOverscan,
-      reverseSort,
-      descStart,
-      pendingCount: pendingGroupCount,
-      totalForY,
     });
   });
 
@@ -598,51 +456,6 @@
     });
     prevSlots = slots;
     return slots;
-  });
-
-  const getY = $derived.by(
-    () =>
-      (i: number): number =>
-        getRowY(i, {
-          descStart,
-          pendingGroupCount,
-          totalForY,
-          reverseSort,
-        }),
-  );
-
-  const eventGroupBounds = $derived.by(() => {
-    if (!selectedEventGroup || eventGroupHeaderIndex < 0) return undefined;
-
-    const headerTop =
-      getY(eventGroupHeaderIndex) +
-      shiftFor(eventGroupHeaderIndex) +
-      ROW_HEIGHT / 2 +
-      EVENT_GROUP_ROW_OVERFLOW;
-    let bottom = headerTop + eventGroupHeaderHeight;
-    if (eventGroupBottomIndex !== eventGroupHeaderIndex) {
-      bottom = Math.max(
-        bottom,
-        getY(eventGroupBottomIndex) +
-          rowShiftFor(eventGroupBottomIndex) +
-          ROW_HEIGHT / 2 +
-          4,
-      );
-    }
-    if (
-      activePanelY !== null &&
-      panelHeight > 0 &&
-      isBelow(activeIdx, eventGroupHeaderIndex) &&
-      !isBelow(activeIdx, eventGroupBottomIndex)
-    ) {
-      bottom = Math.max(bottom, activePanelY + panelHeight + 4);
-    }
-
-    return {
-      headerTop,
-      outlineTop: headerTop + eventGroupHeaderHeight,
-      outlineHeight: Math.max(0, bottom - headerTop - eventGroupHeaderHeight),
-    };
   });
 
   const selectRow = async (row: TimelineRow) => {
@@ -825,14 +638,14 @@
           </div>
         {/if}
 
-        {#if eventGroupBounds?.outlineHeight}
+        {#if layout.eventGroupBounds?.outlineHeight}
           <div
             data-testid="event-group-row-backdrop"
             class="pointer-events-none absolute rounded-b-lg border-x-2 border-b-2 border-brand bg-alpha-indigo-30"
             style:left="{eventGroupLeft}px"
-            style:top="{eventGroupBounds.outlineTop}px"
+            style:top="{layout.eventGroupBounds.outlineTop}px"
             style:width="{eventGroupWidth}px"
-            style:height="{eventGroupBounds.outlineHeight}px"
+            style:height="{layout.eventGroupBounds.outlineHeight}px"
           ></div>
         {/if}
 
@@ -848,7 +661,7 @@
               style:height="{ROW_HEIGHT}px"
               style:contain="layout"
               style:transform={slot
-                ? `translateY(${getY(slot.index) - ROW_HEIGHT / 2 + rowShiftFor(slot.index)}px)`
+                ? `translateY(${layout.getRowY(slot.index) - ROW_HEIGHT / 2}px)`
                 : undefined}
             >
               {#if slot}
@@ -868,7 +681,7 @@
           {/each}
         </ul>
 
-        {#if selectedEventGroup && eventGroupBounds}
+        {#if selectedEventGroup && layout.eventGroupBounds}
           {@const eventGroupDuration = formatDistanceAbbreviated({
             start: selectedEventGroup.initialEvent.eventTime,
             end: selectedEventGroup.isPending
@@ -881,7 +694,7 @@
             bind:this={eventGroupHeaderEl}
             class="absolute z-10 box-content flex min-w-0 items-start justify-between rounded-t-lg border-2 border-b-0 border-brand bg-surface-secondary text-sm"
             style:left="{eventGroupLeft}px"
-            style:top="{eventGroupBounds.headerTop}px"
+            style:top="{layout.eventGroupBounds.headerTop}px"
             style:width="{eventGroupWidth - 2 * EVENT_GROUP_BORDER_WIDTH}px"
             style:min-height="{EVENT_GROUP_HEADER_MIN_HEIGHT}px"
           >
@@ -928,28 +741,20 @@
           </div>
         {/if}
 
-        {#if loading && pendingGroupCount > 0}
-          {@const rectY = getPendingBlockY({
-            descStart,
-            filteredGroupsLength: rows.length,
-            reverseSort,
-          })}
-          {@const rectH = pendingGroupCount * ROW_HEIGHT + RADIUS}
+        {#if layout.skeletonBlock}
           <div
             class="absolute animate-pulse rounded bg-surface-tertiary"
             style:left="{GUTTER}px"
-            style:top="{rectY}px"
+            style:top="{layout.skeletonBlock.top}px"
             style:width="{canvasWidth - GUTTER * 2}px"
-            style:height="{rectH}px"
+            style:height="{layout.skeletonBlock.height}px"
           ></div>
         {/if}
 
-        <!-- Last child so it paints above rows; onHeight feeds shiftFor. -->
-        {#if !readOnly && activeGroup && activeRun}
-          {@const panelY =
-            getY(activeIdx) + eventGroupShiftFor(activeIdx) + 1.33 * RADIUS}
+        <!-- Last child so it paints above rows; onHeight feeds the layout's panel shift. -->
+        {#if !readOnly && activeGroup && activeRun && layout.panelTop !== null}
           <GroupDetailsRow
-            y={panelY}
+            y={layout.panelTop}
             group={activeGroup}
             {canvasWidth}
             workflowExecutionIdentity={activeRun.identity}
