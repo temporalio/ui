@@ -13,6 +13,7 @@ import type {
   WorkflowExecution,
   WorkflowExecutionIdentity,
 } from '$lib/types/workflows';
+import type { Transition } from '$lib/workflow-execution-chain/run-strip/run-display';
 
 /**
  * - `loading`: pages are still arriving.
@@ -38,6 +39,7 @@ export interface TimelineRun {
   readonly runId: string;
   readonly workflow: WorkflowExecution;
   readonly identity: WorkflowExecutionIdentity;
+  readonly transition: Transition | null;
   readonly status: TimelineRunStatus;
   readonly lazyGroups: LazyGroup[];
   readonly latestEventTimeMs: number | undefined;
@@ -71,6 +73,11 @@ function controllerStatus(
   };
 }
 
+interface ControllerTimelineRunOptions {
+  getLoadError?: () => Error | NetworkError | undefined;
+  getTransition?: () => Transition | null;
+}
+
 /**
  * Create once per controller and keep it: the source caches each Run's rows
  * against this object, so a new one throws those caches away.
@@ -81,7 +88,10 @@ function controllerStatus(
 export function createControllerTimelineRun(
   controller: WorkflowHistoryController,
   getWorkflow: () => WorkflowExecution,
-  getLoadError: () => Error | NetworkError | undefined = () => undefined,
+  {
+    getLoadError = () => undefined,
+    getTransition = () => null,
+  }: ControllerTimelineRunOptions = {},
 ): TimelineRun {
   const { history } = controller;
   return {
@@ -93,6 +103,9 @@ export function createControllerTimelineRun(
     },
     get identity() {
       return controller.workflowExecutionIdentity;
+    },
+    get transition() {
+      return getTransition();
     },
     get status() {
       return controllerStatus(controller, getLoadError);
@@ -139,6 +152,7 @@ export function createLoadedTimelineRun({
     runId: identity.runId,
     workflow,
     identity,
+    transition: null,
     status: { kind: 'loaded' },
     lazyGroups: groups,
     latestEventTimeMs,

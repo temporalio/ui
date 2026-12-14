@@ -42,6 +42,7 @@
     selectRun,
   } from '$lib/workflow-execution-chain/run-range';
   import { RunStrip } from '$lib/workflow-execution-chain/run-strip';
+  import { transitionOf } from '$lib/workflow-execution-chain/run-strip/transitions';
   import WorkflowChainError from '$lib/workflow-execution-chain/workflow-chain-error.svelte';
   import { WorkflowExecutionChain } from '$lib/workflow-execution-chain/workflow-execution-chain.svelte';
 
@@ -183,9 +184,15 @@
     return createControllerTimelineRun(
       controller,
       () => chain.runOf(runId)?.workflow ?? initialWorkflow,
-      () => {
-        const cardLoad = chain.cardLoads.get(runId);
-        return cardLoad?.status === 'error' ? cardLoad.error : undefined;
+      {
+        getLoadError: () => {
+          const cardLoad = chain.cardLoads.get(runId);
+          return cardLoad?.status === 'error' ? cardLoad.error : undefined;
+        },
+        getTransition: () => {
+          const chainRun = chain.runOf(runId);
+          return chainRun ? transitionOf(chainRun) : null;
+        },
       },
     );
   };

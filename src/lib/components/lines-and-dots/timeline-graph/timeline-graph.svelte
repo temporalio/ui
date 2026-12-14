@@ -39,6 +39,7 @@
     RADIUS,
     ROW_HEIGHT,
   } from './constants';
+  import { getRunBoundaries } from './run-boundaries';
   import { TimelineLayout } from './timeline-layout';
   import type { EventGroupRow, RowId, TimelineRow } from './timeline-row';
   import {
@@ -178,6 +179,8 @@
     if (!time) return GUTTER;
     return scale.project(validTimeToDate(time).getTime()) + GUTTER;
   };
+
+  const runBoundaries = $derived(getRunBoundaries(source.runs, scale));
 
   const toggleSegment = (segmentKey: string) => {
     const segment = timeline.collapsibleSegments.find(
@@ -595,11 +598,13 @@
           {timelineHeight}
           {startTime}
           {scale}
+          boundaries={runBoundaries}
         />
         <WorkflowRow
-          workflow={newestWorkflow}
+          runs={source.runs}
+          {scale}
+          widthPx={timelineWidth}
           y={ROW_HEIGHT}
-          length={canvasWidth}
         />
         {#if !loading}
           <!-- Anchor's left provides the gutter offset for the layer's 0-based coords. -->

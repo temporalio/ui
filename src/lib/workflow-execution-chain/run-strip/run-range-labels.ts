@@ -1,8 +1,7 @@
 import { translate } from '$lib/i18n/translate';
 
 import type { RunRange } from '../run-range';
-
-const shortRunId = (runId: string): string => runId.slice(0, 8);
+import { shortRunId } from './run-display';
 
 export const runRangeDescription = (
   { oldestRunId, newestRunId }: RunRange,

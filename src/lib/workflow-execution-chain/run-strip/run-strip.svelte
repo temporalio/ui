@@ -31,6 +31,7 @@
     steppedLiveDuration,
     TRAILING_PADDING,
   } from './card-layout';
+  import { shortRunId } from './run-display';
   import { runRangeAnnouncement } from './run-range-labels';
 
   import JumpToLiveButton from './jump-to-live-button.svelte';
@@ -230,7 +231,7 @@
     if (live) {
       announcer.announce(
         translate('workflows.announce-added-latest-run', {
-          shortId: event.runId.slice(0, 8),
+          shortId: shortRunId(event.runId),
         }),
       );
       return;

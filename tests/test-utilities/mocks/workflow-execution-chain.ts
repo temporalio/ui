@@ -33,6 +33,7 @@ export type MockRun = {
   predecessorRunId?: string;
   successorRunId?: string;
   activity: string;
+  activityCloseTime?: string;
   startTime: string;
   closeTime?: string;
   currentTime?: string;
@@ -120,7 +121,10 @@ const openEvents = (run: MockRun): HistoryEvent[] => [
   atTime(workflowTaskCompleted(), run.startTime),
   atTime(makeActivityScheduled(5, run.activity), run.startTime),
   atTime(makeActivityStarted(6, 5), run.startTime),
-  atTime(makeActivityCompleted(7, 5, 6), run.startTime),
+  atTime(
+    makeActivityCompleted(7, 5, 6),
+    run.activityCloseTime ?? run.startTime,
+  ),
 ];
 
 const closedEvents = (run: MockRun): HistoryEvent[] => [
@@ -136,6 +140,7 @@ const describeResponse = (run: MockRun): WorkflowExecutionAPIResponse => {
       ...mockWorkflow.workflowExecutionInfo,
       execution: { workflowId, runId: run.runId },
       startTime: run.startTime,
+      executionTime: run.startTime,
       closeTime: closed ? (run.closeTime ?? run.startTime) : '',
       status: closed
         ? run.successorRunId

@@ -2,8 +2,9 @@ import { fromScreamingEnum } from '$lib/utilities/screaming-enums';
 
 import { readResetBaseRunId } from '../chain-context.svelte';
 import type { ChainRun } from '../types';
+import type { Transition } from './run-display';
 
-export type Transition = 'continuedAsNew' | 'retry' | 'cron' | 'reset';
+export type { Transition };
 
 const INITIATOR_TRANSITIONS: Readonly<Record<string, Transition>> = {
   Workflow: 'continuedAsNew',

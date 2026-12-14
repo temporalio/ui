@@ -4,6 +4,7 @@ import { translate } from '$lib/i18n/translate';
 import type { RunCounts } from '$lib/models/event-history/run-counts';
 import type { WorkflowStatus } from '$lib/types/workflows';
 
+import { shortRunId } from '../run-display';
 import type { Transition } from '../transitions';
 
 export type RunCardLoadState = 'loading' | 'partial' | 'complete' | 'error';
@@ -54,7 +55,7 @@ export const runCardName = ({
   mode: RunCardMode | null;
   duration: string;
 }): string => {
-  const shortId = runId.slice(0, 8);
+  const shortId = shortRunId(runId);
   const statusLabel = status ? translate(STATUS_LABELS[status]) : '';
   if (!mode) {
     return translate('workflows.run-card-name', {

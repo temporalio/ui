@@ -46,6 +46,8 @@ export const Strings = {
     'Add (<1></1>), re-arrange (<2></2>), and remove (<3></3>), {{type}} to personalize the {{title}}.',
   'all-statuses': 'All Statuses',
   'row-accessible-name': 'Workflow {{workflowId}}: {{status}}',
+  'run-row-accessible-name':
+    'Workflow {{workflowId}}, run {{runId}}: {{status}}',
   running: 'Running',
   'timed-out': 'Timed Out',
   completed: 'Completed',
