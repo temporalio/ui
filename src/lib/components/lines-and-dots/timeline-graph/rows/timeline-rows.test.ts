@@ -5,7 +5,7 @@ import { allEventTypeOptions } from '$lib/models/event-history/get-event-categor
 import { makeTimerStarted } from '$lib/services/test-helpers/synthetic-events';
 import type { EventTypeCategory } from '$lib/types/events';
 
-import { GroupRow, rowId, type TimelineRow } from './timeline-row';
+import { rowId, type TimelineRow } from './timeline-row';
 import {
   combineRunRows,
   createRunRowBuilder,
@@ -63,7 +63,7 @@ describe('createRunRowBuilder groupRows', () => {
     expect(pending).toEqual([]);
     expect(ids(rest)).toEqual(['run-a:5', 'run-a:8']);
     for (const row of rest) {
-      expect(row).toBeInstanceOf(GroupRow);
+      expect(row.kind).toBe('group');
       expect(row.runId).toBe('run-a');
     }
   });

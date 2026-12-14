@@ -38,7 +38,7 @@ axis/      Axis               timeline-axis.svelte, workflow-row.svelte, run-bou
 | Sort, event type and status filters, `?groups=` | URL | Navigation |
 | Run range, Live mode | Chain page | Page unmount |
 | A Run's events and load status | `WorkflowHistoryController` | Controller disposal |
-| Selected event group | `WorkflowTimeline` | Selection change, or the group disappears |
+| Selected event group | `TimelineSource` | Selection change, or the group disappears |
 | Open row (details panel) | `TimelineGraph`, bound up as `activeRowId` | Row closed, or it leaves the rows |
 | Collapsed idle segments | `Timeline` | Timeline unmount |
 

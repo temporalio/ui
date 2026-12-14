@@ -224,7 +224,7 @@ function estimateUnloadedRowCount(
  */
 function findDescendingStart(rest: TimelineRow[], descMinId: number): number {
   const index = rest.findIndex(
-    (row) => Number(row.initialEvent.id) >= descMinId,
+    (row) => Number(row.group.initialEvent.id) >= descMinId,
   );
   return index === -1 ? rest.length : index;
 }
@@ -383,11 +383,9 @@ export function createRunRowBuilder(run: TimelineRun) {
         ? eventGroups.find((group) => group.key === selection.key)
         : undefined;
 
-    let { pending, rest } = partitionTimelineGroups<TimelineRow>(
-      eventGroups.map(rows.eventGroupRow),
-      loaded,
-      descMinId,
-    );
+    const partition = partitionTimelineGroups(eventGroups, loaded, descMinId);
+    let pending: TimelineRow[] = partition.pending.map(rows.eventGroupRow);
+    let rest: TimelineRow[] = partition.rest.map(rows.eventGroupRow);
 
     if (selectedEventGroup) {
       const lifecycleRows = getTimelineGroups(
@@ -412,7 +410,7 @@ export function createRunRowBuilder(run: TimelineRun) {
     const unfilteredCount = pending.length + rest.length;
     if (failedOrPendingOnly) {
       const isVisible = (row: TimelineRow) =>
-        row.kind === 'eventGroup' || isFailedOrPendingGroup(row);
+        row.kind === 'eventGroup' || isFailedOrPendingGroup(row.group);
       pending = pending.filter(isVisible);
       rest = rest.filter(isVisible);
     }

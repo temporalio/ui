@@ -13,10 +13,7 @@
   import { Badge, type BadgeColorScheme } from '$lib/io/badge';
   import { Button } from '$lib/io/button';
   import { IconClock, IconClose, IconWarning } from '$lib/io/icon';
-  import {
-    summarizeLifecycleGroups,
-    type TimelineEventGroup,
-  } from '$lib/models/event-history/timeline-event-groups';
+  import { summarizeLifecycleGroups } from '$lib/models/event-history/timeline-event-groups';
   import {
     type LazyGroup,
     materializeGroup,
@@ -45,7 +42,7 @@
     assignTimelineRowPool,
     type TimelineRowSlot,
   } from './layout/timeline-row-pool';
-  import type { EventGroupRow, RowId, TimelineRow } from './rows/timeline-row';
+  import type { RowId, TimelineRow } from './rows/timeline-row';
 
   import TimelineAxis from './axis/timeline-axis.svelte';
   import WorkflowRow from './axis/workflow-row.svelte';
@@ -62,15 +59,7 @@
     source: TimelineSource;
     collapseIdleTime?: boolean;
     activityActions?: Snippet<[PendingActivity]>;
-    // Filtering, sorting and segment layout need no EventGroup, so only the
-    // pooled rows below materialize one.
-    rows: TimelineRow[];
-    selectedEventGroup?: TimelineEventGroup<LazyGroup>;
-    onSelectEventGroup?: (row: EventGroupRow) => void;
-    onCloseEventGroup?: () => void;
     readOnly?: boolean;
-    error?: boolean;
-    reverseSort?: boolean;
     panelHeight?: number;
     activeRowId?: RowId;
     onTimelineInit?: (timeline: Timeline) => void;
@@ -80,18 +69,17 @@
     source,
     collapseIdleTime = false,
     activityActions,
-    rows,
-    selectedEventGroup,
-    onSelectEventGroup,
-    onCloseEventGroup,
     readOnly = false,
-    error = false,
-    reverseSort = false,
     panelHeight = $bindable(0),
     activeRowId = $bindable(),
     onTimelineInit,
   }: Props = $props();
 
+  // Filtering, sorting and segment layout need no EventGroup, so only the
+  // pooled rows below materialize one.
+  const rows = $derived(source.rows);
+  const selectedEventGroup = $derived(source.selectedEventGroup);
+  const reverseSort = $derived(source.reverseSort);
   const loading = $derived(source.loading);
   const latestEventTimeMs = $derived(source.latestEventTimeMs);
   const oldestWorkflow = $derived(source.oldestRun.workflow);
@@ -445,7 +433,7 @@
       return;
     }
     closeGroup();
-    onSelectEventGroup?.(row);
+    source.selectEventGroup(row);
     await tick();
     if (selectedEventGroup === row.group) {
       eventGroupHeaderEl?.querySelector('button')?.focus();
@@ -455,7 +443,7 @@
   const closeEventGroup = async () => {
     const headerRowId = rows[eventGroupHeaderIndex]?.id;
     closeGroup();
-    onCloseEventGroup?.();
+    source.closeEventGroup();
     await tick();
     if (headerRowId) {
       document.getElementById(headerRowId)?.focus();
@@ -536,7 +524,7 @@
   id="event-history-timeline-graph"
   class={twMerge(
     'relative isolate overflow-hidden rounded-lg border border-primary bg-surface-primary',
-    error && 'bg-surface-danger',
+    source.hasWorkflowTaskFailedError && 'bg-surface-danger',
   )}
   style:height="{svgHeight}px"
   bind:this={containerEl}
@@ -650,7 +638,7 @@
                 <TimelineGraphRow
                   id={slot.lazy.id}
                   group={materializeGroup(slot.lazy.group)}
-                  eventCount={slot.lazy.eventCount}
+                  eventCount={slot.lazy.group.eventCount}
                   {canvasWidth}
                   project={projectX}
                   {readOnly}

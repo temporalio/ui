@@ -1,6 +1,6 @@
 export type TimelineRowPoolGroup = {
   readonly id: string;
-  readonly version?: number;
+  readonly group: { readonly version?: number };
 };
 
 export type TimelineRowSlot<T extends TimelineRowPoolGroup> = {
@@ -55,9 +55,9 @@ export function assignTimelineRowPool<T extends TimelineRowPoolGroup>({
       slots[previous.slotIndex] =
         previous.slot.index === index &&
         previous.slot.lazy === lazy &&
-        previous.slot.version === lazy.version
+        previous.slot.version === lazy.group.version
           ? previous.slot
-          : { index, lazy, version: lazy.version };
+          : { index, lazy, version: lazy.group.version };
     } else {
       unassigned.push({ index, lazy });
     }
@@ -68,7 +68,7 @@ export function assignTimelineRowPool<T extends TimelineRowPoolGroup>({
     while (freeSlotIndex < slots.length && slots[freeSlotIndex] !== null)
       freeSlotIndex++;
     if (freeSlotIndex >= slots.length) break;
-    slots[freeSlotIndex] = { index, lazy, version: lazy.version };
+    slots[freeSlotIndex] = { index, lazy, version: lazy.group.version };
   }
 
   return slots;

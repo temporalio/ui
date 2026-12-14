@@ -3,9 +3,7 @@
 
   import EventTypeFilter from '$lib/components/lines-and-dots/event-type-filter.svelte';
   import {
-    type EventGroupRow,
     type RowId,
-    type SelectedEventGroup,
     type Timeline,
     TimelineGraph,
     type TimelineRun,
@@ -66,8 +64,6 @@
     JSON.parse(eventGroupKeysParam),
   );
 
-  let eventGroupSelection = $state<SelectedEventGroup>();
-
   const source = new TimelineSource({
     getRuns: () => runs,
     getFilters: () => ({
@@ -77,28 +73,7 @@
     }),
     getReverseSort: () => reverseSort,
     getEventGroupsVisible: () => eventGroupsVisible,
-    getSelectedEventGroup: () => eventGroupSelection,
   });
-
-  const selectedEventGroup = $derived(source.selectedEventGroup);
-
-  $effect(() => {
-    if (eventGroupSelection && !selectedEventGroup) {
-      eventGroupSelection = undefined;
-      activeRowId = undefined;
-    }
-  });
-
-  const onSelectEventGroup = ({ runId, group }: EventGroupRow) => {
-    const isSelected =
-      eventGroupSelection?.runId === runId &&
-      eventGroupSelection.key === group.key;
-    eventGroupSelection = isSelected ? undefined : { runId, key: group.key };
-  };
-
-  const onCloseEventGroup = () => {
-    eventGroupSelection = undefined;
-  };
 
   const onSort = () => {
     onSortChange(reverseSort ? 'ascending' : 'descending');
@@ -177,14 +152,8 @@
 
   <TimelineGraph
     {source}
-    rows={source.rows}
-    {selectedEventGroup}
-    {onSelectEventGroup}
-    {onCloseEventGroup}
-    {reverseSort}
     bind:activeRowId
     {collapseIdleTime}
-    error={source.hasWorkflowTaskFailedError}
     onTimelineInit={handleTimelineInit}
     {activityActions}
   />

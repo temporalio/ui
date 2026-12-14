@@ -8,7 +8,7 @@ import type { WorkflowEvent } from '$lib/types/events';
 
 import type { GroupSpan } from './group-spans';
 import { memoizeLast } from './memoize-last';
-import type { TimelineRow } from './timeline-row';
+import type { EventGroupRow, TimelineRow } from './timeline-row';
 import {
   combineEventGroupOptions,
   combineRunRows,
@@ -34,7 +34,6 @@ interface TimelineSourceInit {
   getFilters?: () => RowFilters;
   getReverseSort?: () => boolean;
   getEventGroupsVisible?: () => boolean;
-  getSelectedEventGroup?: () => SelectedEventGroup | undefined;
 }
 
 /**
@@ -46,7 +45,6 @@ export class TimelineSource {
   private readonly _getFilters: () => RowFilters;
   private readonly _getReverseSort: () => boolean;
   private readonly _getEventGroupsVisible: () => boolean;
-  private readonly _getSelectedEventGroup: () => SelectedEventGroup | undefined;
   private readonly _rowBuilders = new WeakMap<TimelineRun, RunRowBuilder>();
 
   constructor({
@@ -54,16 +52,15 @@ export class TimelineSource {
     getFilters,
     getReverseSort,
     getEventGroupsVisible,
-    getSelectedEventGroup,
   }: TimelineSourceInit) {
     this._getRuns = getRuns;
     this._getFilters = getFilters ?? (() => NO_FILTERS);
     this._getReverseSort = getReverseSort ?? (() => false);
     this._getEventGroupsVisible = getEventGroupsVisible ?? (() => false);
-    this._getSelectedEventGroup = getSelectedEventGroup ?? (() => undefined);
   }
 
   readonly runs: TimelineRun[] = $derived.by(() => this._getRuns());
+  readonly reverseSort: boolean = $derived.by(() => this._getReverseSort());
   readonly oldestRun: TimelineRun = $derived(this.runs[0]);
   readonly newestRun: TimelineRun = $derived(this.runs[this.runs.length - 1]);
 
@@ -139,22 +136,51 @@ export class TimelineSource {
       : { ...filters, eventGroupKeys };
   });
 
+  private _selection: SelectedEventGroup | undefined = $state();
+
+  /**
+   * A selection whose group has left the rows. It stays closed even if the
+   * group comes back. A plain field, so `_runRows` can set it while it runs.
+   */
+  private _lostSelection: SelectedEventGroup | undefined;
+
+  private _activeSelection(): SelectedEventGroup | undefined {
+    const selection = this._selection;
+    return selection === this._lostSelection ? undefined : selection;
+  }
+
   private readonly _runRows: RunRows[] = $derived.by(() => {
     const filters = this._filters;
-    if (!this.showEventGroups) {
-      return this.runs.map((run) =>
-        this._rowBuilderFor(run).groupRows(filters),
-      );
+    const selection = this._activeSelection();
+    const runRows = this.showEventGroups
+      ? this.runs.map((run) =>
+          this._rowBuilderFor(run).eventGroupRows(
+            filters,
+            selection,
+            this.reverseSort,
+          ),
+        )
+      : this.runs.map((run) => this._rowBuilderFor(run).groupRows(filters));
+    if (selection && !runRows.some((rows) => rows.selectedEventGroup)) {
+      this._lostSelection = selection;
     }
-    const selection = this._getSelectedEventGroup();
-    const reverseSort = this._getReverseSort();
-    return this.runs.map((run) =>
-      this._rowBuilderFor(run).eventGroupRows(filters, selection, reverseSort),
-    );
+    return runRows;
   });
 
+  /** Opens `row`'s event group, or closes it if it is already open. */
+  selectEventGroup({ runId, group }: EventGroupRow): void {
+    const selection = this._activeSelection();
+    const isSelected =
+      selection?.runId === runId && selection.key === group.key;
+    this._selection = isSelected ? undefined : { runId, key: group.key };
+  }
+
+  closeEventGroup(): void {
+    this._selection = undefined;
+  }
+
   readonly rows: TimelineRow[] = $derived.by(() =>
-    combineRunRows(this._runRows, this._getReverseSort()),
+    combineRunRows(this._runRows, this.reverseSort),
   );
 
   private readonly _concatGroupSpans = memoizeLast(
@@ -186,6 +212,6 @@ export class TimelineSource {
   readonly loadingGaps: LoadingGap[] = $derived.by(() =>
     this.showEventGroups
       ? []
-      : getLoadingGaps(this.runs, this._runRows, this._getReverseSort()),
+      : getLoadingGaps(this.runs, this._runRows, this.reverseSort),
   );
 }

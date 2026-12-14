@@ -7,7 +7,6 @@
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getValidTimeMs } from '$lib/utilities/format-time';
 
-  import { createRowFactory, type TimelineRow } from './rows/timeline-row';
   import { createLoadedTimelineRun } from './rows/timeline-run';
 
   import { TimelineSource } from './rows/timeline-source.svelte';
@@ -35,7 +34,6 @@
 
   let snapshot = $state<{
     workflow: WorkflowExecution;
-    rows: TimelineRow[];
     source: TimelineSource;
     namespace: string;
   }>();
@@ -69,11 +67,9 @@
       events: history,
       latestEventTimeMs,
     });
-    const { groupRow } = createRowFactory(run.runId);
     return {
       namespace: executionNamespace,
       workflow,
-      rows: groups.map(groupRow),
       source: new TimelineSource({ getRuns: () => [run] }),
     };
   };
@@ -105,7 +101,7 @@
     style:max-height="{viewportHeight}px"
   >
     {#key JSON.stringify( [snapshot.namespace, snapshot.workflow.id, snapshot.workflow.runId], )}
-      <TimelineGraph source={snapshot.source} rows={snapshot.rows} readOnly />
+      <TimelineGraph source={snapshot.source} readOnly />
     {/key}
   </div>
 {/if}

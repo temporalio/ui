@@ -5,11 +5,11 @@ import {
   type TimelineRowSlot,
 } from './timeline-row-pool';
 
-type Group = { id: string; version?: number };
+type Group = { id: string; group: { version?: number } };
 
 const groups: Group[] = Array.from({ length: 12 }, (_, index) => ({
   id: String(index),
-  version: 1,
+  group: { version: 1 },
 }));
 
 const assign = (
@@ -52,7 +52,10 @@ describe('assignTimelineRowPool', () => {
 
   test('updates a group in place when its content version changes', () => {
     const initial = assign(3, 4, 7);
-    const updatedGroups = groups.with(5, { ...groups[5], version: 2 });
+    const updatedGroups = groups.with(5, {
+      ...groups[5],
+      group: { version: 2 },
+    });
     const updated = assign(3, 4, 7, initial, updatedGroups);
 
     expect(updated[0]).toBe(initial[0]);
