@@ -5,9 +5,9 @@ import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowEvents } from '$lib/types/events';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
-import { buildGroupSpans } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment } from './types';
+import { buildGroupSpans } from '../rows/group-spans';
 
 import { Timeline } from './timeline.svelte';
 

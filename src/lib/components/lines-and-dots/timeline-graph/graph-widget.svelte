@@ -7,11 +7,11 @@
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getValidTimeMs } from '$lib/utilities/format-time';
 
-  import { createRowFactory, type TimelineRow } from './timeline-row';
-  import { createLoadedTimelineRun } from './timeline-run';
+  import { createRowFactory, type TimelineRow } from './rows/timeline-row';
+  import { createLoadedTimelineRun } from './rows/timeline-run';
 
+  import { TimelineSource } from './rows/timeline-source.svelte';
   import TimelineGraph from './timeline-graph.svelte';
-  import { TimelineSource } from './timeline-source.svelte';
 
   interface Props {
     namespace: string;

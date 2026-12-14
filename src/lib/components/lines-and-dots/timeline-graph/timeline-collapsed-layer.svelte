@@ -5,7 +5,7 @@
 
   import { RADIUS, ROW_HEIGHT } from './constants';
 
-  import type { TimelineScale } from './timeline-scale.svelte';
+  import type { TimelineScale } from './scale/timeline-scale.svelte';
 
   type Props = {
     scale: TimelineScale;

@@ -4,13 +4,12 @@
   import { getWorkflowStatusLabel } from '$lib/utilities/get-workflow-status-label';
   import { shortRunId } from '$lib/utilities/short-run-id';
 
-  import { GUTTER, ROW_HEIGHT } from './constants';
-  import { dotBox, lineBox } from './primitives';
+  import { GUTTER, ROW_HEIGHT } from '../constants';
+  import { dotBox, lineBox } from '../primitives';
   import { getRunSegments } from './run-boundaries';
-  import type { TimelineRun } from './timeline-run';
-  import { dotColors, strokeColor } from '../colors';
-
-  import type { TimelineScale } from './timeline-scale.svelte';
+  import { dotColors, strokeColor } from '../../colors';
+  import type { TimelineRun } from '../rows/timeline-run';
+  import type { TimelineScale } from '../scale/timeline-scale.svelte';
 
   interface Props {
     runs: readonly TimelineRun[];

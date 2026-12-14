@@ -31,6 +31,7 @@
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
   import EndTimeInterval from '../end-time-interval.svelte';
+  import { getRunBoundaries } from './axis/run-boundaries';
   import {
     EVENT_GROUP_BORDER_WIDTH,
     EVENT_GROUP_HEADER_MIN_HEIGHT,
@@ -39,24 +40,23 @@
     RADIUS,
     ROW_HEIGHT,
   } from './constants';
-  import { getRunBoundaries } from './run-boundaries';
-  import { TimelineLayout } from './timeline-layout';
-  import type { EventGroupRow, RowId, TimelineRow } from './timeline-row';
+  import { TimelineLayout } from './layout/timeline-layout';
   import {
     assignTimelineRowPool,
     type TimelineRowSlot,
-  } from './timeline-row-pool';
+  } from './layout/timeline-row-pool';
+  import type { EventGroupRow, RowId, TimelineRow } from './rows/timeline-row';
 
+  import TimelineAxis from './axis/timeline-axis.svelte';
+  import WorkflowRow from './axis/workflow-row.svelte';
   import GroupDetailsRow from './group-details-row.svelte';
-  import TimelineAxis from './timeline-axis.svelte';
+  import type { TimelineSource } from './rows/timeline-source.svelte';
+  import { TimelineScale } from './scale/timeline-scale.svelte';
+  import { Timeline } from './scale/timeline.svelte';
+  import { Viewport } from './scale/viewport.svelte';
   import TimelineCollapsedLayer from './timeline-collapsed-layer.svelte';
   import TimelineGraphRow from './timeline-graph-row.svelte';
   import TimelineIconDefs from './timeline-icon-defs.svelte';
-  import { TimelineScale } from './timeline-scale.svelte';
-  import type { TimelineSource } from './timeline-source.svelte';
-  import { Timeline } from './timeline.svelte';
-  import { Viewport } from './viewport.svelte';
-  import WorkflowRow from './workflow-row.svelte';
 
   interface Props {
     source: TimelineSource;

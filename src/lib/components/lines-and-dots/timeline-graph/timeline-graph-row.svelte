@@ -47,7 +47,7 @@
     RADIUS,
     ROW_HEIGHT,
   } from './constants';
-  import { timelineTextPosition } from './timeline-positioning';
+  import { timelineTextPosition } from './timeline-text-position';
 
   type Props = {
     id?: string;

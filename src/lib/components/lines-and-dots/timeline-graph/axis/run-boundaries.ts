@@ -1,15 +1,14 @@
 import type { WorkflowExecution } from '$lib/types/workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
 
-import type { RunBoundaryMarker, TimelineRun } from './timeline-run';
-
-import type { TimelineScale } from './timeline-scale.svelte';
+import type { RunBoundaryMarker, TimelineRun } from '../rows/timeline-run';
+import type { TimelineScale } from '../scale/timeline-scale.svelte';
 
 type AxisRun = Pick<TimelineRun, 'runId' | 'workflow' | 'boundaryMarker'>;
 type Projection = Pick<TimelineScale, 'project'>;
 
 /** One Run's stretch of the workflow row, in scale px. */
-export interface RunSegment {
+export interface AxisRunSegment {
   runId: string;
   workflow: WorkflowExecution;
   startPx: number;
@@ -59,12 +58,12 @@ export function getRunSegments(
   runs: readonly AxisRun[],
   scale: Projection,
   widthPx: number,
-): RunSegment[] {
+): AxisRunSegment[] {
   const startPxs = runs.map((run, index) =>
     index === 0 ? 0 : startPxOf(run, scale),
   );
 
-  const segments: RunSegment[] = [];
+  const segments: AxisRunSegment[] = [];
   for (const [index, run] of runs.entries()) {
     const startPx = startPxs[index] ?? segments.at(-1)?.endPx ?? 0;
     const nextStartPx = startPxs[index + 1] ?? widthPx;

@@ -11,9 +11,11 @@ import {
 } from '$lib/services/test-helpers/synthetic-events';
 import type { HistoryEvent } from '$lib/types/events';
 
-import { buildGroupSpans, buildTimeSegments } from './build-time-segments';
+import { buildGroupSpans } from './group-spans';
 import type { SelectedEventGroup } from './timeline-rows';
 import type { TimelineRun, TimelineRunStatus } from './timeline-run';
+import { buildTimeSegments } from '../scale/build-time-segments';
+import { Timeline } from '../scale/timeline.svelte';
 
 import {
   closedRunEvents,
@@ -21,10 +23,9 @@ import {
   openRunEvents,
 } from './test-helpers/make-test-run.svelte';
 import { TimelineSource } from './timeline-source.svelte';
-import { Timeline } from './timeline.svelte';
 
-vi.mock('./build-time-segments', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./build-time-segments')>();
+vi.mock('./group-spans', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./group-spans')>();
   return { ...actual, buildGroupSpans: vi.fn(actual.buildGroupSpans) };
 });
 

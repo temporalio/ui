@@ -2,15 +2,15 @@
   import { onMount, type Snippet } from 'svelte';
 
   import EventTypeFilter from '$lib/components/lines-and-dots/event-type-filter.svelte';
-  import TimelineGraph from '$lib/components/lines-and-dots/timeline-graph/timeline-graph.svelte';
-  import type {
-    EventGroupRow,
-    RowId,
-  } from '$lib/components/lines-and-dots/timeline-graph/timeline-row';
-  import type { SelectedEventGroup } from '$lib/components/lines-and-dots/timeline-graph/timeline-rows';
-  import type { TimelineRun } from '$lib/components/lines-and-dots/timeline-graph/timeline-run';
-  import { TimelineSource } from '$lib/components/lines-and-dots/timeline-graph/timeline-source.svelte';
-  import type { Timeline } from '$lib/components/lines-and-dots/timeline-graph/timeline.svelte';
+  import {
+    type EventGroupRow,
+    type RowId,
+    type SelectedEventGroup,
+    type Timeline,
+    TimelineGraph,
+    type TimelineRun,
+    TimelineSource,
+  } from '$lib/components/lines-and-dots/timeline-graph';
   import ToggleButton from '$lib/holocene/toggle-button/toggle-button.svelte';
   import ToggleButtons from '$lib/holocene/toggle-button/toggle-buttons.svelte';
   import { translate } from '$lib/i18n/translate';

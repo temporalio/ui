@@ -4,10 +4,9 @@
   import { formatDistanceAbbreviated } from '$lib/utilities/format-time';
   import { shortRunId } from '$lib/utilities/short-run-id';
 
-  import { RADIUS } from './constants';
   import type { RunBoundary } from './run-boundaries';
-
-  import type { TimelineScale } from './timeline-scale.svelte';
+  import { RADIUS } from '../constants';
+  import type { TimelineScale } from '../scale/timeline-scale.svelte';
 
   type Props = {
     x1: number;

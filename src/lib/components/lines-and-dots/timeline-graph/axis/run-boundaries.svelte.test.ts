@@ -4,13 +4,12 @@ import { IconLink } from '$lib/io/icon';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
-import { buildGroupSpans } from './build-time-segments';
 import { getRunBoundaries, getRunSegments } from './run-boundaries';
-import type { RunBoundaryMarker, TimelineRun } from './timeline-run';
-
-import { TimelineScale } from './timeline-scale.svelte';
-import { Timeline } from './timeline.svelte';
-import { Viewport } from './viewport.svelte';
+import { buildGroupSpans } from '../rows/group-spans';
+import type { RunBoundaryMarker, TimelineRun } from '../rows/timeline-run';
+import { TimelineScale } from '../scale/timeline-scale.svelte';
+import { Timeline } from '../scale/timeline.svelte';
+import { Viewport } from '../scale/viewport.svelte';
 
 const T0 = Date.UTC(2022, 0, 1, 0, 0, 0);
 const iso = (offsetMs: number): string => new Date(T0 + offsetMs).toISOString();

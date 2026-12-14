@@ -5,11 +5,11 @@
   import { page } from '$app/state';
 
   import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
-  import type { RowId } from '$lib/components/lines-and-dots/timeline-graph/timeline-row';
   import {
     createControllerTimelineRun,
+    type RowId,
     type TimelineRun,
-  } from '$lib/components/lines-and-dots/timeline-graph/timeline-run';
+  } from '$lib/components/lines-and-dots/timeline-graph';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';
   import Skeleton from '$lib/holocene/skeleton/index.svelte';

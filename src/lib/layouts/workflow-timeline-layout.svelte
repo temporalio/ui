@@ -6,8 +6,10 @@
 
   import ActivityCommands from '$lib/components/activity/activity-commands.svelte';
   import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
-  import type { RowId } from '$lib/components/lines-and-dots/timeline-graph/timeline-row';
-  import { createControllerTimelineRun } from '$lib/components/lines-and-dots/timeline-graph/timeline-run';
+  import {
+    createControllerTimelineRun,
+    type RowId,
+  } from '$lib/components/lines-and-dots/timeline-graph';
   import WorkflowError from '$lib/components/lines-and-dots/workflow-error.svelte';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';

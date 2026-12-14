@@ -6,9 +6,9 @@ import {
   EVENT_GROUP_ROW_OVERFLOW,
   RADIUS,
   ROW_HEIGHT,
-} from './constants';
-import { TimelineLayout, type TimelineLayoutInput } from './timeline-layout';
-import type { LoadingGap } from './timeline-rows';
+} from '../constants';
+import { TimelineLayout } from './timeline-layout';
+import type { LoadingGap } from '../rows/timeline-rows';
 
 const H = ROW_HEIGHT;
 
@@ -17,6 +17,16 @@ const loadingGap = (
   rowCount: number,
   runId = 'run-a',
 ): LoadingGap => ({ runId, kind: 'loading', index, rowCount });
+const layoutWithGaps = (
+  rowCount: number,
+  gaps: { index: number; rowCount: number }[],
+  reverseSort: boolean,
+): TimelineLayout =>
+  new TimelineLayout({
+    rowCount,
+    reverseSort,
+    loadingGaps: gaps.map((gap) => loadingGap(gap.index, gap.rowCount)),
+  });
 const PANEL_OFFSET = 1.33 * RADIUS;
 const HEADER_HEIGHT = 32;
 const EXPANSION =
@@ -153,6 +163,42 @@ describe('TimelineLayout rows and height', () => {
     ]);
     expect(layout.totalHeight).toBe(39 * H);
   });
+  it('offsets each row by every gap row before it', () => {
+    const gaps = [
+      { index: 2, rowCount: 10 },
+      { index: 2, rowCount: 5 },
+      { index: 4, rowCount: 20 },
+    ];
+    const ascending = layoutWithGaps(6, gaps, false);
+    expect([0, 1, 2, 3, 4, 5].map((index) => ascending.getRowY(index))).toEqual(
+      [2 * H, 3 * H, 19 * H, 20 * H, 41 * H, 42 * H],
+    );
+
+    const descending = layoutWithGaps(6, gaps, true);
+    expect(
+      [0, 1, 2, 3, 4, 5].map((index) => descending.getRowY(index)),
+    ).toEqual([42 * H, 41 * H, 25 * H, 24 * H, 3 * H, 2 * H]);
+  });
+
+  it('stacks blocks for gaps at the same index in list order', () => {
+    const gaps = [
+      { index: 2, rowCount: 10 },
+      { index: 2, rowCount: 5 },
+    ];
+    expect(
+      layoutWithGaps(4, gaps, false).gapBlocks.map((block) => block.top),
+    ).toEqual([4 * H - RADIUS, 14 * H - RADIUS]);
+    expect(
+      layoutWithGaps(4, gaps, true).gapBlocks.map((block) => block.top),
+    ).toEqual([9 * H - RADIUS, 4 * H - RADIUS]);
+  });
+
+  it('puts the skeleton block above every row when only a descending page has arrived, ascending', () => {
+    const layout = layoutWithGaps(3, [{ index: 0, rowCount: 100 }], false);
+
+    expect(layout.getRowY(0)).toBe(102 * H);
+    expect(layout.gapBlocks[0].top).toBe(2 * H - RADIUS);
+  });
 });
 
 describe('TimelineLayout open panel', () => {
@@ -209,6 +255,31 @@ describe('TimelineLayout open panel', () => {
       bandTop: 200,
       bandHeight: 100,
     });
+  });
+
+  it('removes the panel gap from a band spanning it', () => {
+    const layout = new TimelineLayout({
+      rowCount: 100,
+      reverseSort: false,
+      panel: { rowIndex: 4, height: 200 },
+    });
+    expect(layout.toRowSpaceBand({ bandTop: 100, bandHeight: 400 })).toEqual({
+      bandTop: 100,
+      bandHeight: 200,
+    });
+  });
+
+  it('maps a band inside the panel to the panel top', () => {
+    const layout = new TimelineLayout({
+      rowCount: 100,
+      reverseSort: false,
+      panel: { rowIndex: 4, height: 200 },
+    });
+    const panelTop = layout.panelTop ?? 0;
+
+    expect(
+      layout.toRowSpaceBand({ bandTop: panelTop + 50, bandHeight: 100 }),
+    ).toEqual({ bandTop: panelTop, bandHeight: 0 });
   });
 
   it('leaves the band alone with no panel open', () => {
@@ -420,47 +491,76 @@ describe('TimelineLayout getWindowBounds', () => {
     ).toEqual([17, 20]);
   });
 
-  const windowCases: [string, TimelineLayoutInput][] = [
-    ['ascending', { rowCount: 40, reverseSort: false }],
-    ['descending', { rowCount: 40, reverseSort: true }],
+  it('mounts nothing for a band that only shows gaps', () => {
+    const layout = layoutWithGaps(
+      10,
+      [
+        { index: 3, rowCount: 50 },
+        { index: 6, rowCount: 50 },
+      ],
+      false,
+    );
+
+    expect(
+      layout.getWindowBounds({
+        bandTop: 20 * H,
+        bandHeight: 10 * H,
+        overscan: 0,
+      }),
+    ).toEqual([0, 0]);
+    expect(
+      layout.getWindowBounds({
+        bandTop: 50 * H,
+        bandHeight: 10 * H,
+        overscan: 0,
+      }),
+    ).toEqual([3, 6]);
+  });
+
+  const gapLists: { index: number; rowCount: number }[][] = [
+    [],
+    [{ index: 4, rowCount: 7 }],
     [
-      'ascending with a gap',
-      {
-        rowCount: 40,
-        reverseSort: false,
-        loadingGaps: [loadingGap(15, 30)],
-      },
-    ],
-    [
-      'descending with a gap',
-      {
-        rowCount: 40,
-        reverseSort: true,
-        loadingGaps: [loadingGap(15, 30)],
-      },
+      { index: 0, rowCount: 3 },
+      { index: 5, rowCount: 9 },
+      { index: 5, rowCount: 2 },
+      { index: 12, rowCount: 6 },
+      { index: 20, rowCount: 4 },
     ],
   ];
 
-  it.each(windowCases)(
-    'contains every row whose y is in the band (%s)',
-    (_name, input) => {
-      const layout = new TimelineLayout(input);
-      for (let bandTop = 0; bandTop < layout.totalHeight; bandTop += 37) {
-        const bandHeight = 5 * H;
-        const [start, end] = layout.getWindowBounds({
-          bandTop,
-          bandHeight,
-          overscan: 0,
-        });
-        for (let index = 0; index < input.rowCount; index++) {
-          const y = layout.getRowY(index);
-          if (y < bandTop || y > bandTop + bandHeight) {
-            continue;
+  for (const [gapListIndex, gaps] of gapLists.entries()) {
+    for (const reverseSort of [false, true]) {
+      it(`mounts exactly the rows in the band (gap list ${gapListIndex}, ${reverseSort ? 'descending' : 'ascending'})`, () => {
+        const rowCount = 20;
+        const layout = layoutWithGaps(rowCount, gaps, reverseSort);
+        for (
+          let bandTop = -2 * H;
+          bandTop < layout.totalHeight + 2 * H;
+          bandTop += H / 3
+        ) {
+          for (const bandHeight of [H / 2, 3 * H, 10 * H]) {
+            const [start, end] = layout.getWindowBounds({
+              bandTop,
+              bandHeight,
+              overscan: 0,
+            });
+            for (let index = 0; index < rowCount; index++) {
+              const y = layout.getRowY(index);
+              if (y < bandTop || y > bandTop + bandHeight) {
+                continue;
+              }
+              expect(index).toBeGreaterThanOrEqual(start);
+              expect(index).toBeLessThan(end);
+            }
+            for (let index = start; index < end; index++) {
+              const y = layout.getRowY(index);
+              expect(y).toBeGreaterThanOrEqual(bandTop - H);
+              expect(y).toBeLessThanOrEqual(bandTop + bandHeight + H);
+            }
           }
-          expect(index).toBeGreaterThanOrEqual(start);
-          expect(index).toBeLessThan(end);
         }
-      }
-    },
-  );
+      });
+    }
+  }
 });

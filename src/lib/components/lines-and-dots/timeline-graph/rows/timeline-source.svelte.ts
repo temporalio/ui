@@ -5,9 +5,9 @@ import type {
   LazyGroup,
 } from '$lib/services/grouped-event-buffer';
 import type { WorkflowEvent } from '$lib/types/events';
-import { memoizeLast } from '$lib/utilities/memoize-last';
 
-import type { GroupSpan } from './build-time-segments';
+import type { GroupSpan } from './group-spans';
+import { memoizeLast } from './memoize-last';
 import type { TimelineRow } from './timeline-row';
 import {
   combineEventGroupOptions,

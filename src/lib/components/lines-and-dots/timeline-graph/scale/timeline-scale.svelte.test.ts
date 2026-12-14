@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
-import { buildGroupSpans } from './build-time-segments';
 import type { TimeSegment } from './types';
+import { buildGroupSpans } from '../rows/group-spans';
 
 import { type ScaledSegment, TimelineScale } from './timeline-scale.svelte';
 import { Timeline } from './timeline.svelte';

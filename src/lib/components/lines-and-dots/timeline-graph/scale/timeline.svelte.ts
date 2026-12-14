@@ -4,9 +4,10 @@ import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
 import { isNotNullish } from '$lib/utilities/type-predicates';
 
-import { buildTimeSegments, type GroupSpan } from './build-time-segments';
+import { buildTimeSegments } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment, TimeSegmentKey } from './types';
+import type { GroupSpan } from '../rows/group-spans';
 
 const DEFAULT_DURATION_THRESHOLD_RATIO = 0.1;
 
