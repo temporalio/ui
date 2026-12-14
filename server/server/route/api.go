@@ -25,6 +25,7 @@ package route
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -47,11 +48,7 @@ func DisableWriteMiddleware(cfgProvider *config.ConfigProviderWithRefresh) echo.
 			}
 
 			if cfg.DisableWriteActions {
-				path := c.Request().URL.Path
-				method := c.Request().Method
-
-				if method == http.MethodPost && strings.HasPrefix(path, "/api/v1/namespaces/") &&
-					strings.Contains(path, "/workflows/") && strings.Contains(path, "/query/") {
+				if c.Request().Method == http.MethodPost && isWorkflowQueryRoute(c.Request().URL) {
 					return next(c)
 				}
 
@@ -61,6 +58,36 @@ func DisableWriteMiddleware(cfgProvider *config.ConfigProviderWithRefresh) echo.
 			return next(c)
 		}
 	}
+}
+
+var workflowQueryRouteSegments = []string{"api", "v1", "namespaces", "", "workflows", "", "query", ""}
+
+func isWorkflowQueryRoute(u *url.URL) bool {
+	path := u.Path
+	if u.RawPath != "" {
+		path = u.RawPath
+	}
+
+	segments := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	if len(segments) != len(workflowQueryRouteSegments) {
+		return false
+	}
+
+	for i, want := range workflowQueryRouteSegments {
+		segment := segments[i]
+		if want != "" {
+			if segment != want {
+				return false
+			}
+			continue
+		}
+
+		if segment == "" || segment == "." || segment == ".." {
+			return false
+		}
+	}
+
+	return true
 }
 
 // SetAPIRoutes sets api routes
