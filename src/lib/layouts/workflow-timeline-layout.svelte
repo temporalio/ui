@@ -1,9 +1,13 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+
   import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
 
   import ActivityCommands from '$lib/components/activity/activity-commands.svelte';
   import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
+  import type { RowId } from '$lib/components/lines-and-dots/timeline-graph/timeline-row';
+  import { createControllerTimelineRun } from '$lib/components/lines-and-dots/timeline-graph/timeline-run';
   import WorkflowError from '$lib/components/lines-and-dots/workflow-error.svelte';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';
@@ -37,6 +41,20 @@
 
   const namespace = $derived(page.params.namespace);
   const workflow = $derived($workflowRun.workflow);
+
+  const hasWorkflow = $derived(Boolean(workflow));
+  const timelineRuns = $derived.by(() => {
+    const initialWorkflow = untrack(() => workflow);
+    if (!hasWorkflow || !initialWorkflow) {
+      return [];
+    }
+    return [
+      createControllerTimelineRun(
+        historyController,
+        () => workflow ?? initialWorkflow,
+      ),
+    ];
+  });
 
   const urlParams = $derived(parseEventFilterParams(page.url));
   $effect(() => {
@@ -84,7 +102,7 @@
   );
 
   const onEventGroupsToggle = () => {
-    activeGroupId = undefined;
+    activeRowId = undefined;
     void showTimelineEventGroups.save(!eventGroupsVisible);
   };
 
@@ -100,10 +118,10 @@
     Boolean(workflow && !workflow?.isRunning && !workflow?.isPaused),
   );
 
-  let activeGroupId = $state<string>();
+  let activeRowId = $state<RowId>();
 
   beforeNavigate(() => {
-    activeGroupId = undefined;
+    activeRowId = undefined;
   });
 
   let showDownloadPrompt = $state(false);
@@ -122,8 +140,7 @@
 {#if workflow}
   <RunTimelineHeading {namespace} {workflow} />
   <WorkflowTimeline
-    {namespace}
-    {workflow}
+    runs={timelineRuns}
     sort={$eventFilterSort}
     {onSortChange}
     collapseIdleTime={$collapseIdleTime === 'on'}
@@ -133,7 +150,7 @@
     {onEventTypeFilterChange}
     eventGroupKeys={urlParams.eventGroups}
     {eventGroupsVisible}
-    bind:activeGroupId
+    bind:activeRowId
   >
     {#snippet controls()}
       <ToggleButtons

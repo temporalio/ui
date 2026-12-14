@@ -2,15 +2,16 @@
   import { untrack } from 'svelte';
 
   import { groupEvents } from '$lib/models/event-groups';
-  import type { EventGroups } from '$lib/models/event-groups/event-groups';
   import { fetchAllEvents } from '$lib/services/events-service';
-  import { materializeGroup } from '$lib/services/grouped-event-buffer';
-  import type { ExecutionHistory } from '$lib/services/grouped-event-buffer.svelte';
   import { fetchWorkflow } from '$lib/services/workflow-service';
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getValidTimeMs } from '$lib/utilities/format-time';
 
+  import { createRowFactory, type TimelineRow } from './timeline-row';
+  import { createLoadedTimelineRun } from './timeline-run';
+
   import TimelineGraph from './timeline-graph.svelte';
+  import { TimelineSource } from './timeline-source.svelte';
 
   interface Props {
     namespace: string;
@@ -34,10 +35,9 @@
 
   let snapshot = $state<{
     workflow: WorkflowExecution;
-    groups: EventGroups;
-    history: ExecutionHistory;
+    rows: TimelineRow[];
+    source: TimelineSource;
     namespace: string;
-    latestEventTimeMs: number | undefined;
   }>();
 
   const getWorkflowAndEventHistory = async () => {
@@ -57,15 +57,24 @@
       firstEventTimeMs === undefined
         ? lastEventTimeMs
         : Math.max(firstEventTimeMs, lastEventTimeMs ?? firstEventTimeMs);
+    const groups = groupEvents(history, 'ascending', pendingActivities);
+    const run = createLoadedTimelineRun({
+      workflow,
+      identity: {
+        namespace: executionNamespace,
+        workflowId: workflow.id,
+        runId: workflow.runId,
+      },
+      groups,
+      events: history,
+      latestEventTimeMs,
+    });
+    const { groupRow } = createRowFactory(run.runId);
     return {
       namespace: executionNamespace,
       workflow,
-      groups: groupEvents(history, 'ascending', pendingActivities),
-      history: {
-        events: history,
-        materializeGroup,
-      },
-      latestEventTimeMs,
+      rows: groups.map(groupRow),
+      source: new TimelineSource({ getRuns: () => [run] }),
     };
   };
 
@@ -96,14 +105,7 @@
     style:max-height="{viewportHeight}px"
   >
     {#key JSON.stringify( [snapshot.namespace, snapshot.workflow.id, snapshot.workflow.runId], )}
-      <TimelineGraph
-        namespace={snapshot.namespace}
-        workflow={snapshot.workflow}
-        history={snapshot.history}
-        lazyGroups={snapshot.groups}
-        latestEventTimeMs={snapshot.latestEventTimeMs}
-        readOnly
-      />
+      <TimelineGraph source={snapshot.source} rows={snapshot.rows} readOnly />
     {/key}
   </div>
 {/if}

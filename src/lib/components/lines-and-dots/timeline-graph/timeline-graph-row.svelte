@@ -50,6 +50,7 @@
   import { timelineTextPosition } from './timeline-positioning';
 
   type Props = {
+    id?: string;
     group: EventGroup;
     canvasWidth: number;
     project: (time: ValidTime | undefined | null) => number;
@@ -62,6 +63,7 @@
   };
 
   let {
+    id,
     group,
     canvasWidth,
     project,
@@ -312,7 +314,7 @@
 
 <div class="absolute inset-0">
   <button
-    id={eventGroup ? eventGroup.id : undefined}
+    id={eventGroup ? id : undefined}
     type="button"
     class="event"
     aria-label={eventGroup ? undefined : accessibleName}

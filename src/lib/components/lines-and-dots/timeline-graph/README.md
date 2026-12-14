@@ -1,0 +1,44 @@
+# Timeline graph
+
+The event timeline shown on the run page, on the Workflow Execution Chain page, and as a read-only child workflow timeline inside event details. It can show one Run or a contiguous range of Runs on one time axis.
+
+## Layers
+
+Each layer imports only from the layers above it.
+
+```
+TimelineRun        timeline-run.ts      one Run's events and load status (a port)
+      │
+TimelineRow        timeline-row.ts      a row with a Run-qualified RowId
+      │
+Row pipeline       timeline-rows.ts     pure: filter, partition, combine Runs
+                   timeline-partition.ts   split rows into pending and the rest
+      │
+TimelineSource     timeline-source.svelte.ts   reactive shell over the pipeline
+      │
+Timeline / Scale   timeline.svelte.ts, timeline-scale.svelte.ts   time → x
+      │
+Components         timeline-graph.svelte and its rows
+```
+
+- **`TimelineRun`** is the only thing the timeline knows about a Run. `createControllerTimelineRun` adapts a `WorkflowHistoryController`; `createLoadedTimelineRun` adapts events fetched all at once. Create an adapter once per Run and keep it: the source caches that Run's rows against the adapter object.
+- **`TimelineRow`** is either a `GroupRow` (an Event lifecycle group) or an `EventGroupRow` (an Event group header). Event IDs restart at 1 in every Run, so rows are identified by `RowId` (`<runId>:<groupId>`), never by a group's own ID. Only `rowId()` makes a `RowId`.
+- **The row pipeline** builds each Run's rows separately, then `combineRunRows` joins them: every Run's pending rows first, then the rest, both in Run order. Each step goes through `memoizeLast`, so a Run whose events and filters haven't changed hands back the same arrays and rows. Only the Run that received events is rebuilt.
+- **`TimelineSource`** reads its Runs and filters through getters and exposes rows, scale rows, combined status, and `runOf` / `materializeGroup` for routing a row back to its Run.
+
+## Who owns what
+
+| State | Owner | Lives until |
+| --- | --- | --- |
+| Sort, event type and status filters, `?groups=` | URL | Navigation |
+| Run range, Live mode | Chain page | Page unmount |
+| A Run's events and load status | `WorkflowHistoryController` | Controller disposal |
+| Selected event group | `WorkflowTimeline` | Selection change, or the group disappears |
+| Open row (details panel) | `TimelineGraph`, bound up as `activeRowId` | Row closed, or it leaves the rows |
+| Collapsed idle segments | `Timeline` | Timeline unmount |
+
+## Rules
+
+- Compare rows and groups by `RowId` or by reference, never by a group's `id`.
+- Values passed into a memoized step are compared by identity. Pass arrays that keep their identity while unchanged: the buffer's cached arrays, store values, or arrays derived from a stable string.
+- Keep logic in the pure layers. Components wire values together and render.

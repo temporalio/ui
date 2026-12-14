@@ -3,6 +3,13 @@
 
   import EventTypeFilter from '$lib/components/lines-and-dots/event-type-filter.svelte';
   import TimelineGraph from '$lib/components/lines-and-dots/timeline-graph/timeline-graph.svelte';
+  import type {
+    EventGroupRow,
+    RowId,
+  } from '$lib/components/lines-and-dots/timeline-graph/timeline-row';
+  import type { SelectedEventGroup } from '$lib/components/lines-and-dots/timeline-graph/timeline-rows';
+  import type { TimelineRun } from '$lib/components/lines-and-dots/timeline-graph/timeline-run';
+  import { TimelineSource } from '$lib/components/lines-and-dots/timeline-graph/timeline-source.svelte';
   import type { Timeline } from '$lib/components/lines-and-dots/timeline-graph/timeline.svelte';
   import ToggleButton from '$lib/holocene/toggle-button/toggle-button.svelte';
   import ToggleButtons from '$lib/holocene/toggle-button/toggle-buttons.svelte';
@@ -13,25 +20,15 @@
     IconCollapse,
   } from '$lib/io/icon';
   import type { EventGroupKey } from '$lib/models/event-history/event-group-markers';
-  import {
-    createTimelineEventGroupFilter,
-    type TimelineEventGroup,
-  } from '$lib/models/event-history/timeline-event-groups';
-  import type { LazyGroup } from '$lib/services/grouped-event-buffer';
-  import { getWorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte.js';
   import type { EventSortOrder } from '$lib/stores/event-view';
   import type {
     EventTypeCategory,
     EventTypeFilterChange,
     PendingActivity,
   } from '$lib/types/events';
-  import type { WorkflowExecution } from '$lib/types/workflows';
-  import { isFailedOrPendingGroup } from '$lib/utilities/get-failed-or-pending';
-  import { getTimelineGroups } from '$lib/utilities/sort-timeline-groups';
 
   interface Props {
-    namespace: string;
-    workflow: WorkflowExecution;
+    runs: TimelineRun[];
     sort: EventSortOrder;
     onSortChange: (sort: EventSortOrder) => void;
     collapseIdleTime: boolean;
@@ -41,14 +38,13 @@
     onEventTypeFilterChange: (change: EventTypeFilterChange) => void;
     eventGroupKeys?: EventGroupKey[];
     eventGroupsVisible?: boolean;
-    activeGroupId?: string;
+    activeRowId?: RowId;
     controls?: Snippet;
     activityActions?: Snippet<[PendingActivity]>;
   }
 
   let {
-    namespace,
-    workflow,
+    runs,
     sort,
     onSortChange,
     collapseIdleTime,
@@ -58,137 +54,57 @@
     onEventTypeFilterChange,
     eventGroupKeys = [],
     eventGroupsVisible = false,
-    activeGroupId = $bindable(),
+    activeRowId = $bindable(),
     controls,
     activityActions,
   }: Props = $props();
 
-  const historyController = getWorkflowHistoryController();
-
   const reverseSort = $derived(sort === 'descending');
 
-  const bufferLazyGroups = $derived(
-    historyController.history.lazyGroupsWithoutWorkflowTasks,
+  const eventGroupKeysParam = $derived(JSON.stringify(eventGroupKeys));
+  const stableEventGroupKeys = $derived<EventGroupKey[]>(
+    JSON.parse(eventGroupKeysParam),
   );
 
-  const eventGroupMatcher = $derived(
-    historyController.history.eventGroupMatcher(eventGroupKeys),
-  );
+  let eventGroupSelection = $state<SelectedEventGroup>();
 
-  const filteredBufferLazyGroups = $derived(
-    bufferLazyGroups.filter(
-      (group) =>
-        eventTypes.includes(group.category) &&
-        (!eventGroupMatcher || eventGroupMatcher.hasGroup(group.id)),
-    ),
-  );
-
-  const timelineEventGroups = $derived(
-    eventGroupsVisible ? historyController.history.timelineEventGroups : [],
-  );
-  const showEventGroups = $derived(timelineEventGroups.length > 0);
-  let selectedEventGroupKey = $state<EventGroupKey>();
-
-  const filterEventGroupsByType = createTimelineEventGroupFilter<LazyGroup>();
-
-  const selectedEventGroupKeysParam = $derived(JSON.stringify(eventGroupKeys));
-  const selectedEventGroupKeys = $derived(
-    new Set<EventGroupKey>(JSON.parse(selectedEventGroupKeysParam)),
-  );
-
-  const filteredEventGroups = $derived.by(() => {
-    const selectedKeys =
-      selectedEventGroupKeys.size &&
-      historyController.history.eventGroupOptions.some(({ group }) =>
-        selectedEventGroupKeys.has(group.key),
-      )
-        ? selectedEventGroupKeys
-        : undefined;
-    return filterEventGroupsByType(
-      selectedKeys
-        ? timelineEventGroups.filter((group) => selectedKeys.has(group.key))
-        : timelineEventGroups,
-      (lifecycleGroup) =>
-        eventTypes.includes(lifecycleGroup.category) &&
-        (!failedOrPendingOnly || isFailedOrPendingGroup(lifecycleGroup)),
-    );
+  const source = new TimelineSource({
+    getRuns: () => runs,
+    getFilters: () => ({
+      eventTypes,
+      failedOrPendingOnly,
+      eventGroupKeys: stableEventGroupKeys,
+    }),
+    getReverseSort: () => reverseSort,
+    getEventGroupsVisible: () => eventGroupsVisible,
+    getSelectedEventGroup: () => eventGroupSelection,
   });
 
-  const selectedEventGroup = $derived(
-    showEventGroups && selectedEventGroupKey
-      ? filteredEventGroups.find((group) => group.key === selectedEventGroupKey)
-      : undefined,
-  );
+  const selectedEventGroup = $derived(source.selectedEventGroup);
 
   $effect(() => {
-    if (selectedEventGroupKey && !selectedEventGroup) {
-      selectedEventGroupKey = undefined;
-      activeGroupId = undefined;
+    if (eventGroupSelection && !selectedEventGroup) {
+      eventGroupSelection = undefined;
+      activeRowId = undefined;
     }
   });
 
-  const lazyGroups: LazyGroup[] = $derived.by(() => {
-    if (!showEventGroups) {
-      return getTimelineGroups(
-        filteredBufferLazyGroups,
-        reverseSort,
-        historyController.fetchComplete,
-        historyController.descMinId,
-      );
-    }
-
-    const eventGroupRows = getTimelineGroups(
-      filteredEventGroups,
-      reverseSort,
-      historyController.fetchComplete,
-      historyController.descMinId,
-    );
-    if (!selectedEventGroup) return eventGroupRows;
-
-    const lifecycleRows = getTimelineGroups(
-      selectedEventGroup.lifecycleGroups,
-      reverseSort,
-      historyController.fetchComplete,
-      historyController.descMinId,
-    );
-
-    return eventGroupRows.flatMap((group): LazyGroup[] => {
-      if (group !== selectedEventGroup) return [group];
-      return reverseSort
-        ? [...lifecycleRows, group]
-        : [group, ...lifecycleRows];
-    });
-  });
-
-  const onSelectEventGroup = (group: TimelineEventGroup) => {
-    selectedEventGroupKey =
-      selectedEventGroupKey === group.key ? undefined : group.key;
+  const onSelectEventGroup = ({ runId, group }: EventGroupRow) => {
+    const isSelected =
+      eventGroupSelection?.runId === runId &&
+      eventGroupSelection.key === group.key;
+    eventGroupSelection = isSelected ? undefined : { runId, key: group.key };
   };
 
   const onCloseEventGroup = () => {
-    selectedEventGroupKey = undefined;
+    eventGroupSelection = undefined;
   };
-
-  const hasWorkflowTaskFailedError = $derived(
-    historyController.fetchComplete &&
-      Boolean(historyController.history.workflowTaskFailedEvent),
-  );
 
   const onSort = () => {
     onSortChange(reverseSort ? 'ascending' : 'descending');
   };
 
-  // The timeline renders in normal page flow: the page (#content-wrapper)
-  // scrolls it and the controls bar sticks to the top-nav. TimelineGraph
-  // virtualizes internally via IntersectionObserver, so there's no bounded
-  // scroll container, no scroll-offset bridge, and no height plumbing here.
-  const estimatedTotalGroups = $derived.by(() => {
-    if (historyController.fetchComplete) return lazyGroups.length;
-    const totalEvents = historyController.totalExpectedEvents;
-    return Math.max(lazyGroups.length, Math.ceil(totalEvents * 0.5));
-  });
-
-  onMount(() => historyController.resume());
+  onMount(() => source.resume());
 
   let timeline = $state<Timeline>();
 
@@ -244,9 +160,8 @@
         <ToggleButton
           LeadingIcon={IconCollapse}
           data-testid="toggle-idle-time"
-          loading={historyController.loading}
-          disabled={!historyController.fetchComplete ||
-            !timeline?.hasCollapsibleSegments}
+          loading={source.loading}
+          disabled={!source.loaded || !timeline?.hasCollapsibleSegments}
           onclick={onToggleIdleTime}
           size="sm"
           variant="tertiary"
@@ -261,24 +176,18 @@
   </div>
 
   <TimelineGraph
-    {namespace}
-    {workflow}
-    history={historyController.history}
-    {lazyGroups}
-    latestEventTimeMs={historyController.history.latestEventTimeMs}
-    scaleGroups={filteredBufferLazyGroups}
+    {source}
+    rows={source.rows}
+    scaleGroups={source.scaleRows}
     {selectedEventGroup}
     {onSelectEventGroup}
     {onCloseEventGroup}
     {reverseSort}
-    bind:activeGroupId
+    bind:activeRowId
     {collapseIdleTime}
-    {failedOrPendingOnly}
-    loading={historyController.loading}
-    totalExpectedEvents={estimatedTotalGroups}
-    showLoadingRows={!showEventGroups}
-    descMinId={historyController.descMinId}
-    error={hasWorkflowTaskFailedError}
+    totalExpectedEvents={source.estimatedTotalGroups}
+    showLoadingRows={!source.showEventGroups}
+    error={source.hasWorkflowTaskFailedError}
     onTimelineInit={handleTimelineInit}
     {activityActions}
   />

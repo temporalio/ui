@@ -1,5 +1,5 @@
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
-import type { WorkflowEvents } from '$lib/types/events';
+import type { WorkflowEvent } from '$lib/types/events';
 import type { WorkflowExecution } from '$lib/types/workflows';
 import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
@@ -58,8 +58,9 @@ function findSegmentStartingAt(
 }
 
 interface TimelineInit {
-  getFullEventHistory: () => WorkflowEvents;
-  getWorkflow: () => WorkflowExecution;
+  getFirstEventTime: () => WorkflowEvent['eventTime'] | undefined;
+  getOldestWorkflow: () => WorkflowExecution;
+  getNewestWorkflow: () => WorkflowExecution;
   getLazyGroups: () => LazyGroup[];
   getCurrentTimeMs: () => number;
   getDurationThresholdRatio?: () => number;
@@ -71,8 +72,9 @@ export class Timeline {
   private _collapsedSegments = $state.raw<readonly CollapsedSegment[]>([]);
   private _hasUserToggled = false;
 
-  private _getFullEventHistory: () => WorkflowEvents;
-  private _getWorkflow: () => WorkflowExecution;
+  private _getFirstEventTime: () => WorkflowEvent['eventTime'] | undefined;
+  private _getOldestWorkflow: () => WorkflowExecution;
+  private _getNewestWorkflow: () => WorkflowExecution;
   private _getLazyGroups: () => LazyGroup[];
   private _getCurrentTimeMs: () => number;
   private _getDurationThresholdRatio: () => number;
@@ -80,16 +82,18 @@ export class Timeline {
   private _getShouldCollapseByDefault: () => boolean;
 
   constructor({
-    getFullEventHistory,
-    getWorkflow,
+    getFirstEventTime,
+    getOldestWorkflow,
+    getNewestWorkflow,
     getLazyGroups,
     getCurrentTimeMs,
     getDurationThresholdRatio,
     getLoading,
     getShouldCollapseByDefault,
   }: TimelineInit) {
-    this._getFullEventHistory = getFullEventHistory;
-    this._getWorkflow = getWorkflow;
+    this._getFirstEventTime = getFirstEventTime;
+    this._getOldestWorkflow = getOldestWorkflow;
+    this._getNewestWorkflow = getNewestWorkflow;
     this._getLazyGroups = getLazyGroups;
     this._getCurrentTimeMs = getCurrentTimeMs;
     this._getDurationThresholdRatio =
@@ -109,24 +113,24 @@ export class Timeline {
     });
   }
 
-  readonly workflow = $derived.by(() => this._getWorkflow());
+  readonly oldestWorkflow = $derived.by(() => this._getOldestWorkflow());
+  readonly newestWorkflow = $derived.by(() => this._getNewestWorkflow());
   readonly lazyGroups = $derived.by(() => this._getLazyGroups());
-  private readonly _endUnbounded = $derived(!this.workflow.endTime);
+  private readonly _endUnbounded = $derived(!this.newestWorkflow.endTime);
 
   private readonly _endMs = $derived.by(() => {
     // `||` not `??`: a running workflow's endTime is often an empty string, not
     // null — fall back to "now" so validTimeToDate doesn't throw on "".
-    const end = this.workflow.endTime || this._getCurrentTimeMs();
+    const end = this.newestWorkflow.endTime || this._getCurrentTimeMs();
     return validTimeToDate(end).getTime();
   });
 
   private readonly _startMs = $derived.by(() => {
-    // History is ascending by time, so the earliest event is the first entry.
-    const firstEventTime = this._getFullEventHistory()[0]?.eventTime;
+    const firstEventTime = this._getFirstEventTime();
 
     const startCandidates = [
       firstEventTime,
-      this.workflow.executionTime,
+      this.oldestWorkflow.executionTime,
     ].filter(isNotNullish);
 
     const earliestStartTime = startCandidates.length
@@ -136,10 +140,10 @@ export class Timeline {
       : undefined;
 
     const start =
-      (isWorkflowDelayed(this.workflow) && this.workflow.startTime
-        ? this.workflow.startTime
+      (isWorkflowDelayed(this.oldestWorkflow) && this.oldestWorkflow.startTime
+        ? this.oldestWorkflow.startTime
         : earliestStartTime) ??
-      this.workflow.startTime ??
+      this.oldestWorkflow.startTime ??
       this._endMs;
 
     return Math.min(validTimeToDate(start).getTime(), this._endMs);

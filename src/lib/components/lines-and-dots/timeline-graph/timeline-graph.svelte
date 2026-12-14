@@ -13,9 +13,7 @@
   import { Badge, type BadgeColorScheme } from '$lib/io/badge';
   import { Button } from '$lib/io/button';
   import { IconClock, IconClose } from '$lib/io/icon';
-  import type { EventGroup } from '$lib/models/event-groups/event-groups';
   import {
-    isTimelineEventGroup,
     summarizeLifecycleGroups,
     type TimelineEventGroup,
   } from '$lib/models/event-history/timeline-event-groups';
@@ -23,19 +21,13 @@
     type LazyGroup,
     materializeGroup,
   } from '$lib/services/grouped-event-buffer';
-  import type { ExecutionHistory } from '$lib/services/grouped-event-buffer.svelte';
   import type { PendingActivity } from '$lib/types/events';
-  import type {
-    WorkflowExecution,
-    WorkflowExecutionIdentity,
-  } from '$lib/types/workflows';
   import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import {
     formatDistanceAbbreviated,
     type ValidTime,
     validTimeToDate,
   } from '$lib/utilities/format-time';
-  import { isFailedOrPendingGroup } from '$lib/utilities/get-failed-or-pending';
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
   import EndTimeInterval from '../end-time-interval.svelte';
@@ -57,6 +49,7 @@
     getTotalForY,
     removePanelGapFromBand,
   } from './timeline-positioning';
+  import type { EventGroupRow, RowId, TimelineRow } from './timeline-row';
   import {
     assignTimelineRowPool,
     type TimelineRowSlot,
@@ -68,46 +61,37 @@
   import TimelineGraphRow from './timeline-graph-row.svelte';
   import TimelineIconDefs from './timeline-icon-defs.svelte';
   import { TimelineScale } from './timeline-scale.svelte';
+  import type { TimelineSource } from './timeline-source.svelte';
   import { Timeline } from './timeline.svelte';
   import { Viewport } from './viewport.svelte';
   import WorkflowRow from './workflow-row.svelte';
 
   interface Props {
-    namespace: string;
-    workflow: WorkflowExecution;
-    history: ExecutionHistory;
+    source: TimelineSource;
     collapseIdleTime?: boolean;
-    failedOrPendingOnly?: boolean;
     activityActions?: Snippet<[PendingActivity]>;
     // Filtering, sorting and segment layout need no EventGroup, so only the
     // pooled rows below materialize one.
-    lazyGroups: LazyGroup[];
-    latestEventTimeMs?: number;
+    rows: TimelineRow[];
     scaleGroups?: LazyGroup[];
     selectedEventGroup?: TimelineEventGroup<LazyGroup>;
-    onSelectEventGroup?: (group: TimelineEventGroup) => void;
+    onSelectEventGroup?: (row: EventGroupRow) => void;
     onCloseEventGroup?: () => void;
     readOnly?: boolean;
     error?: boolean;
     reverseSort?: boolean;
-    loading?: boolean;
     showLoadingRows?: boolean;
     totalExpectedEvents?: number;
-    descMinId?: number;
     panelHeight?: number;
-    activeGroupId?: string;
+    activeRowId?: RowId;
     onTimelineInit?: (timeline: Timeline) => void;
   }
 
   let {
-    namespace,
-    workflow,
-    history,
+    source,
     collapseIdleTime = false,
-    failedOrPendingOnly = false,
     activityActions,
-    lazyGroups,
-    latestEventTimeMs,
+    rows,
     scaleGroups,
     selectedEventGroup,
     onSelectEventGroup,
@@ -115,24 +99,22 @@
     readOnly = false,
     error = false,
     reverseSort = false,
-    loading = false,
     showLoadingRows = true,
     totalExpectedEvents = 0,
-    descMinId = 0,
     panelHeight = $bindable(0),
-    activeGroupId = $bindable(),
+    activeRowId = $bindable(),
     onTimelineInit,
   }: Props = $props();
 
-  const workflowExecutionIdentity: WorkflowExecutionIdentity = $derived({
-    namespace,
-    workflowId: workflow.id,
-    runId: workflow.runId,
-  });
+  const loading = $derived(source.loading);
+  const descMinId = $derived(source.descMinId);
+  const latestEventTimeMs = $derived(source.latestEventTimeMs);
+  const oldestWorkflow = $derived(source.oldestRun.workflow);
+  const newestWorkflow = $derived(source.newestRun.workflow);
 
   const closeGroup = () => {
     panelHeight = 0;
-    activeGroupId = undefined;
+    activeRowId = undefined;
   };
 
   const DOT_STROKE = 2; // dot border
@@ -183,14 +165,15 @@
 
   let currentTime = $state(
     untrack(() =>
-      getWorkflowLatestTime(workflow, Date.now(), latestEventTimeMs),
+      getWorkflowLatestTime(newestWorkflow, Date.now(), latestEventTimeMs),
     ),
   );
 
   const timeline = new Timeline({
-    getFullEventHistory: () => history.events,
-    getWorkflow: () => workflow,
-    getLazyGroups: () => scaleGroups ?? lazyGroups,
+    getFirstEventTime: () => source.firstEventTime,
+    getOldestWorkflow: () => oldestWorkflow,
+    getNewestWorkflow: () => newestWorkflow,
+    getLazyGroups: () => scaleGroups ?? rows,
     getCurrentTimeMs: () => currentTime,
     getLoading: () => loading,
     getShouldCollapseByDefault: () => collapseIdleTime,
@@ -221,23 +204,14 @@
     }
   };
 
-  const filteredLazyGroups = $derived(
-    failedOrPendingOnly
-      ? lazyGroups.filter(
-          (group) =>
-            isTimelineEventGroup(group) || isFailedOrPendingGroup(group),
-        )
-      : lazyGroups,
-  );
-
   // Unfetched skeleton rows. totalExpectedEvents is already a density-adjusted
   // group count, so subtracting the loaded count is correct.
   const pendingGroupCount = $derived.by(() => {
     if (!loading || !showLoadingRows) return 0;
     if (!totalExpectedEvents) {
-      return filteredLazyGroups.length === 0 ? 50 : 0;
+      return rows.length === 0 ? 50 : 0;
     }
-    return Math.max(0, totalExpectedEvents - filteredLazyGroups.length);
+    return Math.max(0, totalExpectedEvents - rows.length);
   });
 
   // Rows mounted beyond the viewport, so edge rows survive small scrolls and
@@ -331,27 +305,28 @@
   }
 
   const firstStartTime = $derived.by(() => {
-    const firstEventTime = history.events[0]?.eventTime;
+    const firstEventTime = source.firstEventTime;
 
     if (!firstEventTime) {
-      return workflow.executionTime;
+      return oldestWorkflow.executionTime;
     }
 
-    return firstEventTime < workflow.executionTime
+    return firstEventTime < oldestWorkflow.executionTime
       ? firstEventTime
-      : workflow.executionTime;
+      : oldestWorkflow.executionTime;
   });
 
   const startTime = $derived(
-    (!isWorkflowDelayed(workflow) && firstStartTime) || workflow.startTime,
-  );
-
-  const groupIndexMap = $derived(
-    new Map(filteredLazyGroups.map((g, i) => [g.id, i])),
+    (!isWorkflowDelayed(oldestWorkflow) && firstStartTime) ||
+      oldestWorkflow.startTime,
   );
 
   const activeIdx = $derived(
-    activeGroupId ? (groupIndexMap.get(activeGroupId) ?? -1) : -1,
+    activeRowId ? rows.findIndex((row) => row.id === activeRowId) : -1,
+  );
+
+  const activeRun = $derived(
+    activeIdx >= 0 ? source.runOf(rows[activeIdx]) : undefined,
   );
 
   // Materialized here rather than inline in the template: a GroupRecord keeps
@@ -359,8 +334,8 @@
   // alone never invalidates and the open panel would keep the EventGroup it was
   // built with, missing later pending-metadata changes.
   const activeGroup = $derived(
-    activeIdx >= 0 && filteredLazyGroups[activeIdx]
-      ? history.materializeGroup(filteredLazyGroups[activeIdx])
+    activeIdx >= 0 && rows[activeIdx]
+      ? source.materializeGroup(rows[activeIdx])
       : undefined,
   );
 
@@ -398,15 +373,25 @@
   });
 
   const eventGroupHeaderIndex = $derived(
-    selectedEventGroup ? (groupIndexMap.get(selectedEventGroup.id) ?? -1) : -1,
+    selectedEventGroup
+      ? rows.findIndex(
+          (row) =>
+            row.kind === 'eventGroup' && row.group === selectedEventGroup,
+        )
+      : -1,
   );
 
   const eventGroupBottomIndex = $derived.by(() => {
     if (!selectedEventGroup || eventGroupHeaderIndex < 0) return -1;
+    const lifecycleGroups = new Set<LazyGroup>(
+      selectedEventGroup.lifecycleGroups,
+    );
     let bottomIndex = eventGroupHeaderIndex;
-    for (const lifecycleGroup of selectedEventGroup.lifecycleGroups) {
-      const index = groupIndexMap.get(lifecycleGroup.id);
-      if (index === undefined) continue;
+    for (let index = 0; index < rows.length; index++) {
+      const row = rows[index];
+      if (row.kind !== 'group' || !lifecycleGroups.has(row.group)) {
+        continue;
+      }
       if (reverseSort ? index < bottomIndex : index > bottomIndex) {
         bottomIndex = index;
       }
@@ -447,11 +432,11 @@
   }
 
   const descStart = $derived(
-    getDescStart(filteredLazyGroups, descMinId, loading, pendingGroupCount),
+    getDescStart(rows, descMinId, loading, pendingGroupCount),
   );
 
   const totalForY = $derived(
-    getTotalForY(filteredLazyGroups.length, pendingGroupCount, descStart),
+    getTotalForY(rows.length, pendingGroupCount, descStart),
   );
 
   const activePanelY = $derived(
@@ -470,10 +455,7 @@
   // Full drawn height (rows + axis + detail panel). The container is this tall and
   // scrolls with the page.
   const timelineHeight = $derived(
-    Math.max(
-      ROW_HEIGHT * (filteredLazyGroups.length + pendingGroupCount + 2),
-      120,
-    ) +
+    Math.max(ROW_HEIGHT * (rows.length + pendingGroupCount + 2), 120) +
       panelHeight +
       (eventGroupHeaderIndex >= 0
         ? eventGroupExpansionHeight + EVENT_GROUP_FOOTER_SPACING
@@ -582,7 +564,7 @@
     return getWindowBounds({
       bandTop: rowWindowBand.bandTop,
       bandHeight: rowWindowBand.bandHeight,
-      total: filteredLazyGroups.length,
+      total: rows.length,
       overscan: windowOverscan,
       reverseSort,
       descStart,
@@ -607,10 +589,10 @@
   // Reuse the prior slot object when nothing changed, or every row re-renders.
   // Version counts as changed: a lazy group's identity is stable for the whole
   // run, so identity alone would miss a group that gained an event.
-  let prevSlots: (TimelineRowSlot<LazyGroup> | null)[] = [];
+  let prevSlots: (TimelineRowSlot<TimelineRow> | null)[] = [];
   const pool = $derived.by(() => {
     const slots = assignTimelineRowPool({
-      groups: filteredLazyGroups,
+      groups: rows,
       poolSize,
       previousSlots: prevSlots,
       windowEnd,
@@ -665,26 +647,28 @@
     };
   });
 
-  const selectGroup = async (group: EventGroup) => {
-    if (!isTimelineEventGroup(group)) {
+  const selectRow = async (row: TimelineRow) => {
+    if (row.kind === 'group') {
       panelHeight = 0;
-      activeGroupId = activeGroupId === group.id ? undefined : group.id;
+      activeRowId = activeRowId === row.id ? undefined : row.id;
       return;
     }
     closeGroup();
-    onSelectEventGroup?.(group);
+    onSelectEventGroup?.(row);
     await tick();
-    if (selectedEventGroup?.id === group.id) {
+    if (selectedEventGroup === row.group) {
       eventGroupHeaderEl?.querySelector('button')?.focus();
     }
   };
 
   const closeEventGroup = async () => {
-    const groupId = selectedEventGroup?.id;
+    const headerRowId = rows[eventGroupHeaderIndex]?.id;
     closeGroup();
     onCloseEventGroup?.();
     await tick();
-    if (groupId) document.getElementById(groupId)?.focus();
+    if (headerRowId) {
+      document.getElementById(headerRowId)?.focus();
+    }
   };
 
   type EventGroupStatusBadge = {
@@ -766,7 +750,12 @@
   style:height="{svgHeight}px"
   bind:this={containerEl}
 >
-  <EndTimeInterval {workflow} {startTime} {latestEventTimeMs} bind:currentTime>
+  <EndTimeInterval
+    workflow={newestWorkflow}
+    {startTime}
+    {latestEventTimeMs}
+    bind:currentTime
+  >
     {#snippet children({ endTime })}
       <div
         class="pointer-events-none sticky top-[120px]"
@@ -819,7 +808,11 @@
           {startTime}
           {scale}
         />
-        <WorkflowRow {workflow} y={ROW_HEIGHT} length={canvasWidth} />
+        <WorkflowRow
+          workflow={newestWorkflow}
+          y={ROW_HEIGHT}
+          length={canvasWidth}
+        />
         {#if !loading}
           <!-- Anchor's left provides the gutter offset for the layer's 0-based coords. -->
           <div class="absolute top-0" style:left="{GUTTER}px">
@@ -862,13 +855,15 @@
             >
               {#if slot}
                 <TimelineGraphRow
-                  group={materializeGroup(slot.lazy)}
+                  id={slot.lazy.id}
+                  group={materializeGroup(slot.lazy.group)}
                   eventCount={slot.lazy.eventCount}
                   {canvasWidth}
                   project={projectX}
                   {readOnly}
-                  expanded={slot.lazy.id === selectedEventGroup?.id}
-                  onSelect={selectGroup}
+                  expanded={slot.lazy.kind === 'eventGroup' &&
+                    slot.lazy.group === selectedEventGroup}
+                  onSelect={() => selectRow(slot.lazy)}
                 />
               {/if}
             </li>
@@ -938,7 +933,7 @@
         {#if loading && pendingGroupCount > 0}
           {@const rectY = getPendingBlockY({
             descStart,
-            filteredGroupsLength: filteredLazyGroups.length,
+            filteredGroupsLength: rows.length,
             reverseSort,
           })}
           {@const rectH = pendingGroupCount * ROW_HEIGHT + RADIUS}
@@ -952,15 +947,15 @@
         {/if}
 
         <!-- Last child so it paints above rows; onHeight feeds shiftFor. -->
-        {#if !readOnly && activeGroup}
+        {#if !readOnly && activeGroup && activeRun}
           {@const panelY =
             getY(activeIdx) + eventGroupShiftFor(activeIdx) + 1.33 * RADIUS}
           <GroupDetailsRow
             y={panelY}
             group={activeGroup}
             {canvasWidth}
-            {workflowExecutionIdentity}
-            {workflow}
+            workflowExecutionIdentity={activeRun.identity}
+            workflow={activeRun.workflow}
             {activityActions}
             onClose={closeGroup}
             {endTime}

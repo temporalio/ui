@@ -46,8 +46,9 @@ function makeScale({
     endTime: iso(endOffsetMs),
   } as unknown as WorkflowExecution;
   const timeline = new Timeline({
-    getFullEventHistory: () => [],
-    getWorkflow: () => workflow,
+    getFirstEventTime: () => undefined,
+    getOldestWorkflow: () => workflow,
+    getNewestWorkflow: () => workflow,
     getLazyGroups: () => lazyGroups,
     getCurrentTimeMs: () => T0 + endOffsetMs,
   });

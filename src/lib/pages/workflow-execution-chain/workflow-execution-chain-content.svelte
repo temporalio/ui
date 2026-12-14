@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
+  import { createControllerTimelineRun } from '$lib/components/lines-and-dots/timeline-graph/timeline-run';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';
   import Skeleton from '$lib/holocene/skeleton/index.svelte';
@@ -11,7 +12,6 @@
   import ToggleButtons from '$lib/holocene/toggle-button/toggle-buttons.svelte';
   import { translate } from '$lib/i18n/translate';
   import { IconDownload } from '$lib/io/icon';
-  import WorkflowHistoryProvider from '$lib/layouts/workflow-history-provider.svelte';
   import { allEventTypeOptions } from '$lib/models/event-history/get-event-categorization';
   import {
     collapseIdleTime,
@@ -121,6 +121,21 @@
     selectedRunId ? chain.controllers.get(selectedRunId) : undefined,
   );
 
+  const hasSelectedRun = $derived(Boolean(selectedRun));
+  const timelineRuns = $derived.by(() => {
+    const controller = selectedController;
+    const initialWorkflow = untrack(() => selectedRun?.workflow);
+    if (!controller || !hasSelectedRun || !initialWorkflow) {
+      return [];
+    }
+    return [
+      createControllerTimelineRun(
+        controller,
+        () => selectedRun?.workflow ?? initialWorkflow,
+      ),
+    ];
+  });
+
   let showDownloadPrompt = $state(false);
 </script>
 
@@ -142,10 +157,9 @@
       <RunStrip {chain} {selectedRunId} {live} {onSelect} {onJumpToLive} />
     {/if}
     {#if selectedRun && selectedController}
-      <WorkflowHistoryProvider controller={selectedController}>
+      {#key selectedController}
         <WorkflowTimeline
-          {namespace}
-          workflow={selectedRun.workflow}
+          runs={timelineRuns}
           sort={filterParams.sort}
           {onSortChange}
           collapseIdleTime={$collapseIdleTime === 'on'}
@@ -168,7 +182,7 @@
             </ToggleButtons>
           {/snippet}
         </WorkflowTimeline>
-      </WorkflowHistoryProvider>
+      {/key}
       <DownloadEventHistoryModal
         bind:open={showDownloadPrompt}
         {namespace}

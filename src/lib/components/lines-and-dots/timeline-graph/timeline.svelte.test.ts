@@ -40,8 +40,9 @@ function makeTimeline({
   } as unknown as WorkflowExecution;
 
   return new Timeline({
-    getFullEventHistory: () => fullEventHistory,
-    getWorkflow: () => resolvedWorkflow,
+    getFirstEventTime: () => fullEventHistory[0]?.eventTime,
+    getOldestWorkflow: () => resolvedWorkflow,
+    getNewestWorkflow: () => resolvedWorkflow,
     getLazyGroups,
     getCurrentTimeMs,
     getLoading: () => loading,
