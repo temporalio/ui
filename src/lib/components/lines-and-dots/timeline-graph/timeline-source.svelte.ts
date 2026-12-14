@@ -2,7 +2,9 @@ import type { EventGroup } from '$lib/models/event-groups/event-groups';
 import type { TimelineEventGroup } from '$lib/models/event-history/timeline-event-groups';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowEvent } from '$lib/types/events';
+import { memoizeLast } from '$lib/utilities/memoize-last';
 
+import type { GroupSpan } from './build-time-segments';
 import type { TimelineRow } from './timeline-row';
 import {
   combineRunRows,
@@ -130,9 +132,21 @@ export class TimelineSource {
     combineRunRows(this._runRows, this._getReverseSort()),
   );
 
-  readonly scaleRows: LazyGroup[] = $derived(
-    this._runRows.flatMap((runRows) => runRows.scaleRows),
+  private readonly _concatGroupSpans = memoizeLast(
+    (...runGroupSpans: GroupSpan[][]): GroupSpan[] => runGroupSpans.flat(),
   );
+
+  /**
+   * Every Run's group spans in Run order. Runs in a chain don't overlap, so
+   * this is sorted by start time. Keeps its identity while no Run's spans
+   * change.
+   */
+  readonly groupSpans: GroupSpan[] = $derived.by(() => {
+    const filters = this._getFilters();
+    return this._concatGroupSpans(
+      ...this.runs.map((run) => this._rowBuilderFor(run).groupSpans(filters)),
+    );
+  });
 
   readonly selectedEventGroup: TimelineEventGroup<LazyGroup> | undefined =
     $derived(

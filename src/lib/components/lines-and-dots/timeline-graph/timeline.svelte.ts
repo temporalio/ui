@@ -1,11 +1,10 @@
-import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowEvent } from '$lib/types/events';
 import type { WorkflowExecution } from '$lib/types/workflows';
 import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
 import { isNotNullish } from '$lib/utilities/type-predicates';
 
-import { buildGroupSpans, buildTimeSegments } from './build-time-segments';
+import { buildTimeSegments, type GroupSpan } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment, TimeSegmentKey } from './types';
 
@@ -61,7 +60,7 @@ interface TimelineInit {
   getFirstEventTime: () => WorkflowEvent['eventTime'] | undefined;
   getOldestWorkflow: () => WorkflowExecution;
   getNewestWorkflow: () => WorkflowExecution;
-  getLazyGroups: () => LazyGroup[];
+  getGroupSpans: () => GroupSpan[];
   getCurrentTimeMs: () => number;
   getDurationThresholdRatio?: () => number;
   getLoading?: () => boolean;
@@ -75,7 +74,7 @@ export class Timeline {
   private _getFirstEventTime: () => WorkflowEvent['eventTime'] | undefined;
   private _getOldestWorkflow: () => WorkflowExecution;
   private _getNewestWorkflow: () => WorkflowExecution;
-  private _getLazyGroups: () => LazyGroup[];
+  private _getGroupSpans: () => GroupSpan[];
   private _getCurrentTimeMs: () => number;
   private _getDurationThresholdRatio: () => number;
   private _getLoading: () => boolean;
@@ -85,7 +84,7 @@ export class Timeline {
     getFirstEventTime,
     getOldestWorkflow,
     getNewestWorkflow,
-    getLazyGroups,
+    getGroupSpans,
     getCurrentTimeMs,
     getDurationThresholdRatio,
     getLoading,
@@ -94,7 +93,7 @@ export class Timeline {
     this._getFirstEventTime = getFirstEventTime;
     this._getOldestWorkflow = getOldestWorkflow;
     this._getNewestWorkflow = getNewestWorkflow;
-    this._getLazyGroups = getLazyGroups;
+    this._getGroupSpans = getGroupSpans;
     this._getCurrentTimeMs = getCurrentTimeMs;
     this._getDurationThresholdRatio =
       getDurationThresholdRatio ?? (() => DEFAULT_DURATION_THRESHOLD_RATIO);
@@ -115,7 +114,6 @@ export class Timeline {
 
   readonly oldestWorkflow = $derived.by(() => this._getOldestWorkflow());
   readonly newestWorkflow = $derived.by(() => this._getNewestWorkflow());
-  readonly lazyGroups = $derived.by(() => this._getLazyGroups());
   private readonly _endUnbounded = $derived(!this.newestWorkflow.endTime);
 
   private readonly _endMs = $derived.by(() => {
@@ -158,9 +156,9 @@ export class Timeline {
       }),
   );
 
-  // Kept apart from `segments` so a clock tick, which only moves the end, skips
+  // Parsed by the caller so a clock tick, which only moves the end, skips
   // re-parsing every group's event times.
-  private readonly _groupSpans = $derived(buildGroupSpans(this.lazyGroups));
+  private readonly _groupSpans = $derived.by(() => this._getGroupSpans());
 
   readonly segments = $derived.by<TimeSegment[]>(() => {
     // While history is still streaming, the event-derived gaps shift on every

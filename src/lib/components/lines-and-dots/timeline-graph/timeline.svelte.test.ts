@@ -5,6 +5,7 @@ import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowEvents } from '$lib/types/events';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
+import { buildGroupSpans } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment } from './types';
 
@@ -43,7 +44,7 @@ function makeTimeline({
     getFirstEventTime: () => fullEventHistory[0]?.eventTime,
     getOldestWorkflow: () => resolvedWorkflow,
     getNewestWorkflow: () => resolvedWorkflow,
-    getLazyGroups,
+    getGroupSpans: () => buildGroupSpans(getLazyGroups()),
     getCurrentTimeMs,
     getLoading: () => loading,
     getShouldCollapseByDefault: () => shouldCollapseByDefault,

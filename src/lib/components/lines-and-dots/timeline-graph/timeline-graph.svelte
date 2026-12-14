@@ -73,7 +73,6 @@
     // Filtering, sorting and segment layout need no EventGroup, so only the
     // pooled rows below materialize one.
     rows: TimelineRow[];
-    scaleGroups?: LazyGroup[];
     selectedEventGroup?: TimelineEventGroup<LazyGroup>;
     onSelectEventGroup?: (row: EventGroupRow) => void;
     onCloseEventGroup?: () => void;
@@ -92,7 +91,6 @@
     collapseIdleTime = false,
     activityActions,
     rows,
-    scaleGroups,
     selectedEventGroup,
     onSelectEventGroup,
     onCloseEventGroup,
@@ -173,7 +171,7 @@
     getFirstEventTime: () => source.firstEventTime,
     getOldestWorkflow: () => oldestWorkflow,
     getNewestWorkflow: () => newestWorkflow,
-    getLazyGroups: () => scaleGroups ?? rows,
+    getGroupSpans: () => source.groupSpans,
     getCurrentTimeMs: () => currentTime,
     getLoading: () => loading,
     getShouldCollapseByDefault: () => collapseIdleTime,

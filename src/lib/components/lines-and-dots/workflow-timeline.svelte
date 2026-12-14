@@ -178,7 +178,6 @@
   <TimelineGraph
     {source}
     rows={source.rows}
-    scaleGroups={source.scaleRows}
     {selectedEventGroup}
     {onSelectEventGroup}
     {onCloseEventGroup}

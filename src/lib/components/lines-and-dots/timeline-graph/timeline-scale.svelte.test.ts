@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
+import { buildGroupSpans } from './build-time-segments';
 import type { TimeSegment } from './types';
 
 import { type ScaledSegment, TimelineScale } from './timeline-scale.svelte';
@@ -49,7 +50,7 @@ function makeScale({
     getFirstEventTime: () => undefined,
     getOldestWorkflow: () => workflow,
     getNewestWorkflow: () => workflow,
-    getLazyGroups: () => lazyGroups,
+    getGroupSpans: () => buildGroupSpans(lazyGroups),
     getCurrentTimeMs: () => T0 + endOffsetMs,
   });
   const viewport = new Viewport({ startTimeMs: 0, endTimeMs: 0, widthPx });

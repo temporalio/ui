@@ -94,7 +94,11 @@ describe('createRunRowBuilder groupRows', () => {
     );
 
     expect(ids([...runRows.pending, ...runRows.rest])).toEqual(['run-a:8']);
-    expect(runRows.scaleRows.map((group) => group.id)).toEqual(['5', '6', '8']);
+    expect(
+      createRunRowBuilder(run).groupSpans(
+        filters({ failedOrPendingOnly: true }),
+      ),
+    ).toHaveLength(3);
   });
 
   it('returns the same arrays while the Run and filters are unchanged', () => {
@@ -106,7 +110,9 @@ describe('createRunRowBuilder groupRows', () => {
     const second = builder.groupRows({ ...sameFilters });
 
     expect(second.rest).toBe(first.rest);
-    expect(second.scaleRows).toBe(first.scaleRows);
+    expect(builder.groupSpans({ ...sameFilters })).toBe(
+      builder.groupSpans(sameFilters),
+    );
   });
 
   it('keeps each row’s identity when the Run takes a batch', async () => {

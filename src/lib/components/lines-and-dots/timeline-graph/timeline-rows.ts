@@ -14,6 +14,7 @@ import {
 } from '$lib/utilities/get-failed-or-pending';
 import { memoizeLast } from '$lib/utilities/memoize-last';
 
+import { buildGroupSpans, type GroupSpan } from './build-time-segments';
 import {
   getTimelineGroups,
   joinTimelineGroupPartition,
@@ -36,13 +37,11 @@ export type SelectedEventGroup = { runId: string; key: EventGroupKey };
 
 /**
  * One Run's rows, split so several Runs' sides can be concatenated before they
- * are joined. `scaleRows` are the category-filtered groups the time scale is
- * built from, whatever the other filters hide.
+ * are joined.
  */
 export type RunRows = {
   pending: TimelineRow[];
   rest: TimelineRow[];
-  scaleRows: LazyGroup[];
   unfilteredCount: number;
   selectedEventGroup: TimelineEventGroup<LazyGroup> | undefined;
 };
@@ -110,13 +109,23 @@ export function createRunRowBuilder(run: TimelineRun) {
     },
   );
 
+  const groupSpansOf = memoizeLast(buildGroupSpans);
+
   const categoryFiltered = ({ eventTypes, eventGroupKeys }: RowFilters) =>
     categoryFilteredGroups(run.lazyGroups, eventTypes, eventGroupKeys);
 
+  /**
+   * The times the scale is built from: every category-filtered group, whatever
+   * the failed-or-pending filter hides.
+   */
+  function groupSpans(filters: RowFilters): GroupSpan[] {
+    return groupSpansOf(categoryFiltered(filters));
+  }
+
   function groupRows(filters: RowFilters): RunRows {
-    const scaleRows = categoryFiltered(filters);
+    const categoryGroups = categoryFiltered(filters);
     const visibleGroups = statusFilteredGroups(
-      scaleRows,
+      categoryGroups,
       filters.failedOrPendingOnly,
     );
     const { pending, rest } = partitionGroupRows(
@@ -127,8 +136,7 @@ export function createRunRowBuilder(run: TimelineRun) {
     return {
       pending,
       rest,
-      scaleRows,
-      unfilteredCount: scaleRows.length,
+      unfilteredCount: categoryGroups.length,
       selectedEventGroup: undefined,
     };
   }
@@ -200,11 +208,10 @@ export function createRunRowBuilder(run: TimelineRun) {
     return {
       pending,
       rest,
-      scaleRows: categoryFiltered(filters),
       unfilteredCount,
       selectedEventGroup,
     };
   }
 
-  return { groupRows, eventGroupRows };
+  return { groupRows, eventGroupRows, groupSpans };
 }

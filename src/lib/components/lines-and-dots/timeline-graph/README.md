@@ -16,15 +16,15 @@ Row pipeline       timeline-rows.ts     pure: filter, partition, combine Runs
       │
 TimelineSource     timeline-source.svelte.ts   reactive shell over the pipeline
       │
-Timeline / Scale   timeline.svelte.ts, timeline-scale.svelte.ts   time → x
+Timeline / Scale   timeline.svelte.ts, timeline-scale.svelte.ts   time → x, from the source's group spans
       │
 Components         timeline-graph.svelte and its rows
 ```
 
 - **`TimelineRun`** is the only thing the timeline knows about a Run. `createControllerTimelineRun` adapts a `WorkflowHistoryController`; `createLoadedTimelineRun` adapts events fetched all at once. Create an adapter once per Run and keep it: the source caches that Run's rows against the adapter object.
 - **`TimelineRow`** is either a `GroupRow` (an Event lifecycle group) or an `EventGroupRow` (an Event group header). Event IDs restart at 1 in every Run, so rows are identified by `RowId` (`<runId>:<groupId>`), never by a group's own ID. Only `rowId()` makes a `RowId`.
-- **The row pipeline** builds each Run's rows separately, then `combineRunRows` joins them: every Run's pending rows first, then the rest, both in Run order. Each step goes through `memoizeLast`, so a Run whose events and filters haven't changed hands back the same arrays and rows. Only the Run that received events is rebuilt.
-- **`TimelineSource`** reads its Runs and filters through getters and exposes rows, scale rows, combined status, and `runOf` / `materializeGroup` for routing a row back to its Run.
+- **The row pipeline** builds each Run's rows separately, then `combineRunRows` joins them: every Run's pending rows first, then the rest, both in Run order. Each step goes through `memoizeLast`, so a Run whose events and filters haven't changed hands back the same arrays and rows. Only the Run that received events is rebuilt. The builder also parses each Run's group times into `GroupSpan`s for the time scale, cached the same way.
+- **`TimelineSource`** reads its Runs and filters through getters and exposes rows, group spans (every Run's, in Run order), combined status, and `runOf` / `materializeGroup` for routing a row back to its Run.
 
 ## Who owns what
 
