@@ -197,7 +197,6 @@ jobs:
               for (const slug of needsCat) lines.push(`- \`${slug}\``);
               lines.push('', 'Audit team: assign a bucket (1-4) in `scripts/a11y/manifest.yml`.');
             }
-            lines.push('', '---', '', '<sub>See [DT-4048](https://temporalio.atlassian.net/browse/DT-4048) for the triage system design.</sub>');
 
             const body_md = lines.join('\n');
             if (existingComment) {
