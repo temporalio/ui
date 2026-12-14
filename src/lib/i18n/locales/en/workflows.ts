@@ -281,6 +281,12 @@ export const Strings = {
   'announce-showing-runs': 'Showing runs {{oldestRunId}} to {{newestRunId}}',
   'announce-older-runs_one': 'Loaded {{count, number}} older run',
   'announce-older-runs_other': 'Loaded {{count, number}} older runs',
+  'download-run-range-description':
+    'Downloads {{runCount, number}} runs as one .zip file, with one event history JSON file per run.',
+  'download-run-range-progress':
+    'Downloading run {{runNumber, number}} of {{runCount, number}}',
+  'download-run-range-error':
+    'Could not download run {{shortId}}. Nothing was downloaded.',
   'workflow-refresh-failed-title': "Couldn't refresh this Workflow",
   'workflow-refresh-failed-retrying':
     'Showing the last loaded data. Trying again automatically.',

@@ -310,6 +310,7 @@
         {namespace}
         {workflowId}
         runId={selectedRunId}
+        runIds={rangeRunIds}
       />
     {:else if chain.runs.length > 0}
       <Skeleton class="h-96 rounded-lg" />

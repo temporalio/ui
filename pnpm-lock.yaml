@@ -123,6 +123,9 @@ importers:
       esm-env:
         specifier: ^1.0.0
         version: 1.2.2
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.2
       hast-util-sanitize:
         specifier: ^5.0.1
         version: 5.0.2

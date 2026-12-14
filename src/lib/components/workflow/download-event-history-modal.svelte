@@ -5,6 +5,11 @@
   import { translate } from '$lib/i18n/translate';
   import { downloadEventHistorySetting } from '$lib/stores/events';
   import { exportHistory } from '$lib/utilities/export-history';
+  import {
+    exportRunRange,
+    RunRangeExportError,
+  } from '$lib/workflow-execution-chain/export-run-range';
+  import { shortRunId } from '$lib/workflow-execution-chain/run-strip/run-display';
 
   import WorkflowRawHistoryLink from '../workflow-raw-history-link.svelte';
 
@@ -13,6 +18,7 @@
     namespace: string;
     workflowId: string;
     runId: string;
+    runIds?: string[];
   }
 
   let {
@@ -20,9 +26,61 @@
     namespace,
     workflowId,
     runId,
+    runIds,
   }: Props = $props();
 
+  const exportRunIds = $derived(runIds ?? [runId]);
+  const isRange = $derived(exportRunIds.length > 1);
+
+  let progress = $state<{ runNumber: number; runCount: number }>();
+  let error = $state('');
+  let downloadAbortController: AbortController | undefined;
+
+  const downloadRunRange = async () => {
+    downloadAbortController?.abort();
+    const abortController = new AbortController();
+    downloadAbortController = abortController;
+    error = '';
+
+    try {
+      await exportRunRange({
+        namespace,
+        workflowId,
+        runIds: exportRunIds,
+        decodeSetting: $downloadEventHistorySetting,
+        onProgress: (runNumber, runCount) => {
+          progress = { runNumber, runCount };
+        },
+        signal: abortController.signal,
+      });
+      if (!abortController.signal.aborted) {
+        open = false;
+      }
+    } catch (downloadError) {
+      if (abortController.signal.aborted) {
+        return;
+      }
+      const failedRunId =
+        downloadError instanceof RunRangeExportError
+          ? downloadError.runId
+          : exportRunIds[0];
+      error = translate('workflows.download-run-range-error', {
+        shortId: shortRunId(failedRunId),
+      });
+    } finally {
+      if (downloadAbortController === abortController) {
+        downloadAbortController = undefined;
+        progress = undefined;
+      }
+    }
+  };
+
   const onDownloadClick = () => {
+    if (isRange) {
+      void downloadRunRange();
+      return;
+    }
+
     open = false;
     exportHistory({
       namespace,
@@ -31,17 +89,24 @@
       decodeSetting: $downloadEventHistorySetting,
     });
   };
+
+  const onCancel = () => {
+    downloadAbortController?.abort();
+    open = false;
+  };
 </script>
 
 <Modal
   id="download-history"
   large
   bind:open
+  bind:error
+  loading={progress !== undefined}
   confirmType="primary"
   confirmText={translate('common.download')}
   cancelText={translate('common.cancel')}
   onConfirmModal={() => onDownloadClick()}
-  onCancelModal={() => (open = false)}
+  onCancelModal={onCancel}
 >
   {#snippet titleSnippet()}
     <h3>
@@ -50,6 +115,13 @@
   {/snippet}
   {#snippet content()}
     <div class="flex flex-col gap-4">
+      {#if isRange}
+        <p>
+          {translate('workflows.download-run-range-description', {
+            runCount: exportRunIds.length,
+          })}
+        </p>
+      {/if}
       <RadioGroup
         group={downloadEventHistorySetting}
         name="decode-setting"
@@ -78,7 +150,14 @@
         />
       </RadioGroup>
 
-      <WorkflowRawHistoryLink />
+      {#if !isRange}
+        <WorkflowRawHistoryLink />
+      {/if}
     </div>
+    <p role="status" class="text-sm text-secondary">
+      {#if progress}
+        {translate('workflows.download-run-range-progress', progress)}
+      {/if}
+    </p>
   {/snippet}
 </Modal>

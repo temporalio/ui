@@ -36,6 +36,7 @@ export type FetchEventsParameters = NamespaceScopedRequest &
     signal?: AbortSignal;
     historySize?: string;
     maximumPageSize?: string;
+    notifyOnError?: boolean;
   };
 
 export const getEndpointForRawHistory = ({
@@ -71,6 +72,7 @@ export const fetchRawEvents = async ({
   onStart,
   onUpdate,
   onComplete,
+  notifyOnError,
 }: FetchEventsParameters): Promise<HistoryEvent[]> => {
   const endpoint = getEndpointForSortOrder(sort);
   const route = routeForApi(endpoint, { namespace, workflowId });
@@ -81,6 +83,7 @@ export const fetchRawEvents = async ({
           token: token as string,
           request: fetch,
           params: { 'execution.runId': runId },
+          notifyOnError,
         })) ?? { history: { events: [] } }
       );
     },
