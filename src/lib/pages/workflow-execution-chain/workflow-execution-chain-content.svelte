@@ -4,6 +4,8 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
+  import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
+  import type { RowId } from '$lib/components/lines-and-dots/timeline-graph/timeline-row';
   import {
     createControllerTimelineRun,
     type TimelineRun,
@@ -20,6 +22,7 @@
   import {
     collapseIdleTime,
     type EventSortOrder,
+    showTimelineEventGroups,
   } from '$lib/stores/event-view';
   import type { EventTypeFilterChange } from '$lib/types/events';
   import type { WorkflowExecution } from '$lib/types/workflows';
@@ -136,6 +139,7 @@
     }
     setRange(nextRange);
     selectionGeneration += 1;
+    activeRowId = undefined;
   };
 
   const onSelect = (runId: string, { extend }: { extend: boolean }) => {
@@ -216,6 +220,18 @@
     rangeRunIds.flatMap((runId) => timelineRunOf(runId) ?? []),
   );
 
+  let activeRowId = $state<RowId>();
+
+  const eventGroupsVisible = $derived(
+    $showTimelineEventGroups ??
+      timelineRuns.some((run) => run.hasUserDefinedEventGroups),
+  );
+
+  const onEventGroupsToggle = () => {
+    activeRowId = undefined;
+    void showTimelineEventGroups.save(!eventGroupsVisible);
+  };
+
   let showDownloadPrompt = $state(false);
 </script>
 
@@ -247,8 +263,34 @@
           {eventTypes}
           failedOrPendingOnly={filterParams.statusFilter}
           {onEventTypeFilterChange}
+          eventGroupKeys={filterParams.eventGroups}
+          {eventGroupsVisible}
+          bind:activeRowId
         >
-          {#snippet controls()}
+          {#snippet controls(source)}
+            <ToggleButtons
+              class={source.hasTimelineEventGroups
+                ? 'empty:hidden [&>:last-child_.menu-button-anchor>button]:rounded-r'
+                : 'empty:hidden [&_.menu-button-anchor>button]:rounded [&_.menu-button-anchor>button]:border-l'}
+            >
+              <EventGroupControls options={source.eventGroupOptions}>
+                {#snippet toggle()}
+                  {#if source.hasTimelineEventGroups}
+                    <ToggleButton
+                      data-testid="toggle-event-groups"
+                      size="sm"
+                      variant="tertiary"
+                      class="rounded-l [&:not(:last-child)]:border-r"
+                      onclick={onEventGroupsToggle}
+                    >
+                      {eventGroupsVisible
+                        ? translate('workflows.hide-event-groups')
+                        : translate('workflows.show-event-groups')}
+                    </ToggleButton>
+                  {/if}
+                {/snippet}
+              </EventGroupControls>
+            </ToggleButtons>
             <ToggleButtons>
               <ToggleButton
                 data-testid="download"

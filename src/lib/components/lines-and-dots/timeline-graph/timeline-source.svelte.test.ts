@@ -1,6 +1,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { EventGroupKey } from '$lib/models/event-history/event-group-markers';
 import {
   makeActivityGroup,
   makeTimerGroup,
@@ -11,6 +12,7 @@ import {
 import type { HistoryEvent } from '$lib/types/events';
 
 import { buildGroupSpans, buildTimeSegments } from './build-time-segments';
+import type { SelectedEventGroup } from './timeline-rows';
 import type { TimelineRun, TimelineRunStatus } from './timeline-run';
 
 import {
@@ -385,5 +387,180 @@ describe('TimelineSource.loadingGaps', () => {
     flushSync();
 
     expect(source.loadingGaps).toEqual([]);
+  });
+});
+
+const inEventGroup = (event: HistoryEvent, id: string): HistoryEvent =>
+  ({ ...event, eventGroupMarkers: [{ label: { id } }] }) as HistoryEvent;
+
+/** Activity 5 in `activityGroup` and timer 8 in `timerGroup`, when given. */
+const groupedRunEvents = ({
+  activityGroup,
+  timerGroup,
+}: {
+  activityGroup?: string;
+  timerGroup?: string;
+}): HistoryEvent[] => {
+  const [activityScheduled, ...activityRest] = makeActivityGroup(5);
+  const [timerStarted, timerFired] = makeTimerGroup(8);
+  return [
+    makeWorkflowStarted(1),
+    ...makeWorkflowTaskGroup(2),
+    activityGroup
+      ? inEventGroup(activityScheduled, activityGroup)
+      : activityScheduled,
+    ...activityRest,
+    timerGroup ? inEventGroup(timerStarted, timerGroup) : timerStarted,
+    timerFired,
+  ];
+};
+
+function makeEventGroupSource(
+  runs: TimelineRun[],
+  {
+    eventGroupKeys = [],
+    eventGroupsVisible = false,
+  }: {
+    eventGroupKeys?: EventGroupKey[];
+    eventGroupsVisible?: boolean;
+  } = {},
+) {
+  let selection = $state<SelectedEventGroup>();
+  let source!: TimelineSource;
+  cleanups.push(
+    $effect.root(() => {
+      source = new TimelineSource({
+        getRuns: () => runs,
+        getFilters: () => ({
+          eventTypes: undefined,
+          failedOrPendingOnly: false,
+          eventGroupKeys,
+        }),
+        getEventGroupsVisible: () => eventGroupsVisible,
+        getSelectedEventGroup: () => selection,
+      });
+    }),
+  );
+  return {
+    source,
+    select: (next: SelectedEventGroup | undefined) => {
+      selection = next;
+    },
+  };
+}
+
+describe('TimelineSource event groups', () => {
+  const rangeOfThree = () => [
+    testRun('a', groupedRunEvents({ activityGroup: 'A', timerGroup: 'B' })).run,
+    testRun('b', groupedRunEvents({ activityGroup: 'A' })).run,
+    testRun('c', groupedRunEvents({ timerGroup: 'C' })).run,
+  ];
+
+  it('gives each Run its own event-group rows, in its own section', () => {
+    const { source } = makeEventGroupSource(rangeOfThree(), {
+      eventGroupsVisible: true,
+    });
+
+    expect(source.rows.map((row) => row.id)).toEqual([
+      'a:event-group:label:A',
+      'a:event-group:label:B',
+      'b:event-group:label:A',
+      'c:event-group:label:C',
+    ]);
+  });
+
+  it('selects each Run’s own group with an unqualified key', () => {
+    const { source } = makeEventGroupSource(rangeOfThree(), {
+      eventGroupKeys: ['label:A'],
+    });
+
+    expect(source.rows.map((row) => row.id)).toEqual(['a:5', 'b:5']);
+  });
+
+  it('selects each Run’s own event-group row with an unqualified key', () => {
+    const { source } = makeEventGroupSource(rangeOfThree(), {
+      eventGroupKeys: ['label:A'],
+      eventGroupsVisible: true,
+    });
+
+    expect(source.rows.map((row) => row.id)).toEqual([
+      'a:event-group:label:A',
+      'b:event-group:label:A',
+    ]);
+  });
+
+  it('shows every row when no Run in the range has the keys', () => {
+    const { source } = makeEventGroupSource(rangeOfThree(), {
+      eventGroupKeys: ['label:missing'],
+    });
+
+    expect(source.rows.map((row) => row.id)).toEqual([
+      'a:5',
+      'a:8',
+      'b:5',
+      'b:8',
+      'c:5',
+      'c:8',
+    ]);
+  });
+
+  it('shows every row of a single Run without the keys', () => {
+    const { source } = makeEventGroupSource(
+      [testRun('a', groupedRunEvents({ activityGroup: 'A' })).run],
+      { eventGroupKeys: ['label:missing'] },
+    );
+
+    expect(source.rows.map((row) => row.id)).toEqual(['a:5', 'a:8']);
+  });
+
+  it('opens a selected event group in its own Run’s section', () => {
+    const { source, select } = makeEventGroupSource(rangeOfThree(), {
+      eventGroupsVisible: true,
+    });
+
+    select({ runId: 'b', key: 'label:A' });
+    flushSync();
+
+    expect(source.selectedEventGroup?.key).toBe('label:A');
+    expect(source.rows.map((row) => row.id)).toEqual([
+      'a:event-group:label:A',
+      'a:event-group:label:B',
+      'b:event-group:label:A',
+      'b:5',
+      'c:event-group:label:C',
+    ]);
+  });
+
+  it('lists each key once, labelled from the newest Run that has it', () => {
+    const runs = rangeOfThree();
+    const { source } = makeEventGroupSource(runs);
+
+    expect(
+      source.eventGroupOptions.map(({ group, eventCount }) => ({
+        key: group.key,
+        eventCount,
+      })),
+    ).toEqual([
+      { key: 'label:A', eventCount: 2 },
+      { key: 'label:B', eventCount: 1 },
+      { key: 'label:C', eventCount: 1 },
+    ]);
+    const [optionA] = source.eventGroupOptions;
+    expect(optionA.group).toBe(runs[1].eventGroupOptions[0].group);
+  });
+
+  it('keeps the option list while no Run’s options change', () => {
+    const { source } = makeEventGroupSource(rangeOfThree());
+
+    const options = source.eventGroupOptions;
+
+    expect(source.eventGroupOptions).toBe(options);
+  });
+
+  it('hands a single Run’s options back as they are', () => {
+    const { run } = testRun('a', groupedRunEvents({ activityGroup: 'A' }));
+    const { source } = makeEventGroupSource([run]);
+
+    expect(source.eventGroupOptions).toBe(run.eventGroupOptions);
   });
 });

@@ -5,6 +5,7 @@ import {
 } from '$lib/models/event-history/timeline-event-groups';
 import type {
   EventGroupMatcher,
+  EventGroupOption,
   LazyGroup,
 } from '$lib/services/grouped-event-buffer';
 import type { EventTypeCategory } from '$lib/types/events';
@@ -30,7 +31,9 @@ import {
 
 /**
  * `eventGroupKeys` is compared by identity, so pass an array that keeps its
- * identity while the keys are unchanged.
+ * identity while the keys are unchanged. A Run's builder applies the keys
+ * strictly: a Run with none of them has no rows. Pass them through
+ * `getEventGroupKeysInRange` first, so keys no Run has are ignored.
  */
 export type RowFilters = {
   eventTypes: EventTypeCategory[] | undefined;
@@ -64,6 +67,56 @@ export function filterGroupsByCategory(
       (!eventTypes || eventTypes.includes(group.category)) &&
       (!eventGroupMatcher || eventGroupMatcher.hasGroup(group.id)),
   );
+}
+
+const NO_EVENT_GROUP_KEYS: readonly EventGroupKey[] = [];
+
+/**
+ * The keys to filter by: all of `keys` when any Run has at least one of them,
+ * otherwise none, so a link with keys the range doesn't have shows every row.
+ * Returns `keys` itself or one shared empty array, keeping identity stable.
+ */
+export function getEventGroupKeysInRange(
+  keys: readonly EventGroupKey[],
+  runs: TimelineRun[],
+): readonly EventGroupKey[] {
+  if (keys.length === 0) {
+    return NO_EVENT_GROUP_KEYS;
+  }
+  const hasAnyKey = runs.some((run) =>
+    run.eventGroupOptions.some(({ group }) => keys.includes(group.key)),
+  );
+  return hasAnyKey ? keys : NO_EVENT_GROUP_KEYS;
+}
+
+/**
+ * One option per event group key across Runs given oldest first, in order of
+ * first appearance. The label comes from the newest Run with the key, and the
+ * event count is every Run's, since a key selects each Run's own group.
+ */
+export function combineEventGroupOptions(
+  ...runOptions: EventGroupOption[][]
+): EventGroupOption[] {
+  if (runOptions.length === 1) {
+    return runOptions[0];
+  }
+  const combined = new Map<EventGroupKey, EventGroupOption>();
+  for (const options of runOptions) {
+    for (const option of options) {
+      const existing = combined.get(option.group.key);
+      combined.set(
+        option.group.key,
+        existing
+          ? {
+              ...existing,
+              group: option.group,
+              eventCount: existing.eventCount + option.eventCount,
+            }
+          : option,
+      );
+    }
+  }
+  return [...combined.values()];
 }
 
 export function combineRunRows(
@@ -197,12 +250,16 @@ export function createRunRowBuilder(run: TimelineRun) {
       lazyGroups: LazyGroup[],
       eventTypes: EventTypeCategory[] | undefined,
       eventGroupKeys: readonly EventGroupKey[],
-    ) =>
-      filterGroupsByCategory(
-        lazyGroups,
-        eventTypes,
-        run.eventGroupMatcher(eventGroupKeys),
-      ),
+    ) => {
+      const eventGroupMatcher =
+        eventGroupKeys.length > 0
+          ? run.eventGroupMatcher(eventGroupKeys)
+          : undefined;
+      if (eventGroupKeys.length > 0 && !eventGroupMatcher) {
+        return [];
+      }
+      return filterGroupsByCategory(lazyGroups, eventTypes, eventGroupMatcher);
+    },
   );
 
   const statusFilteredGroups = memoizeLast(getFailedOrPendingGroups<LazyGroup>);
@@ -258,13 +315,8 @@ export function createRunRowBuilder(run: TimelineRun) {
     const loaded = isRunLoaded(run);
     const descMinId = descMinIdOf(run.status);
 
-    const hasSelectedKeys =
-      eventGroupKeys.length > 0 &&
-      run.eventGroupOptions.some(({ group }) =>
-        eventGroupKeys.includes(group.key),
-      );
     const eventGroups = filterEventGroupsByType(
-      hasSelectedKeys
+      eventGroupKeys.length > 0
         ? run.timelineEventGroups.filter((group) =>
             eventGroupKeys.includes(group.key),
           )

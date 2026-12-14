@@ -76,6 +76,9 @@ export function makeTestRun(
     get eventGroupOptions() {
       return history.eventGroupOptions;
     },
+    get hasUserDefinedEventGroups() {
+      return history.hasUserDefinedEventGroups;
+    },
     eventGroupMatcher: (keys) => history.eventGroupMatcher(keys),
     materializeGroup: (group) => history.materializeGroup(group),
     resume: () => {

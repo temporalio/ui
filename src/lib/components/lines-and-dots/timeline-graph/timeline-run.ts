@@ -47,6 +47,7 @@ export interface TimelineRun {
   readonly workflowTaskFailedEvent: WorkflowEvent | undefined;
   readonly timelineEventGroups: TimelineEventGroup<LazyGroup>[];
   readonly eventGroupOptions: EventGroupOption[];
+  readonly hasUserDefinedEventGroups: boolean;
   eventGroupMatcher(
     keys: readonly EventGroupKey[],
   ): EventGroupMatcher | undefined;
@@ -128,6 +129,9 @@ export function createControllerTimelineRun(
     get eventGroupOptions() {
       return history.eventGroupOptions;
     },
+    get hasUserDefinedEventGroups() {
+      return history.hasUserDefinedEventGroups;
+    },
     eventGroupMatcher: (keys) => history.eventGroupMatcher(keys),
     materializeGroup: (group) => history.materializeGroup(group),
     resume: () => controller.resume(),
@@ -160,6 +164,7 @@ export function createLoadedTimelineRun({
     workflowTaskFailedEvent: undefined,
     timelineEventGroups: [],
     eventGroupOptions: [],
+    hasUserDefinedEventGroups: false,
     eventGroupMatcher: () => undefined,
     materializeGroup: (group) => group as EventGroup,
     resume: () => {},

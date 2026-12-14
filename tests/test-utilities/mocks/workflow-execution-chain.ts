@@ -34,6 +34,7 @@ export type MockRun = {
   successorRunId?: string;
   activity: string;
   activityCloseTime?: string;
+  activityEventGroup?: string;
   startTime: string;
   closeTime?: string;
   currentTime?: string;
@@ -114,12 +115,22 @@ const closeEvent = (run: MockRun): HistoryEvent =>
     run.closeTime ?? run.startTime,
   );
 
+const activityScheduled = (run: MockRun): HistoryEvent => {
+  const event = makeActivityScheduled(5, run.activity);
+  return run.activityEventGroup
+    ? ({
+        ...event,
+        eventGroupMarkers: [{ label: { id: run.activityEventGroup } }],
+      } as HistoryEvent)
+    : event;
+};
+
 const openEvents = (run: MockRun): HistoryEvent[] => [
   startedEvent(run),
   atTime(makeWorkflowTaskScheduled(2), run.startTime),
   atTime(makeWorkflowTaskStarted(3, 2), run.startTime),
   atTime(workflowTaskCompleted(), run.startTime),
-  atTime(makeActivityScheduled(5, run.activity), run.startTime),
+  atTime(activityScheduled(run), run.startTime),
   atTime(makeActivityStarted(6, 5), run.startTime),
   atTime(
     makeActivityCompleted(7, 5, 6),

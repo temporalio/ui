@@ -39,7 +39,7 @@
     eventGroupKeys?: EventGroupKey[];
     eventGroupsVisible?: boolean;
     activeRowId?: RowId;
-    controls?: Snippet;
+    controls?: Snippet<[TimelineSource]>;
     activityActions?: Snippet<[PendingActivity]>;
   }
 
@@ -171,7 +171,7 @@
             : translate('workflows.hide-idle-time')}
         </ToggleButton>
       </ToggleButtons>
-      {@render controls?.()}
+      {@render controls?.(source)}
     </div>
   </div>
 

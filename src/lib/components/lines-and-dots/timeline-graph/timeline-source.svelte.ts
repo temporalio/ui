@@ -1,14 +1,19 @@
 import type { EventGroup } from '$lib/models/event-groups/event-groups';
 import type { TimelineEventGroup } from '$lib/models/event-history/timeline-event-groups';
-import type { LazyGroup } from '$lib/services/grouped-event-buffer';
+import type {
+  EventGroupOption,
+  LazyGroup,
+} from '$lib/services/grouped-event-buffer';
 import type { WorkflowEvent } from '$lib/types/events';
 import { memoizeLast } from '$lib/utilities/memoize-last';
 
 import type { GroupSpan } from './build-time-segments';
 import type { TimelineRow } from './timeline-row';
 import {
+  combineEventGroupOptions,
   combineRunRows,
   createRunRowBuilder,
+  getEventGroupKeysInRange,
   getLoadingGaps,
   type LoadingGap,
   type RowFilters,
@@ -101,14 +106,41 @@ export class TimelineSource {
     return builder;
   }
 
-  readonly showEventGroups: boolean = $derived.by(
-    () =>
-      this._getEventGroupsVisible() &&
-      this.runs.some((run) => run.timelineEventGroups.length > 0),
+  readonly hasTimelineEventGroups: boolean = $derived(
+    this.runs.some((run) => run.timelineEventGroups.length > 0),
   );
 
-  private readonly _runRows: RunRows[] = $derived.by(() => {
+  readonly showEventGroups: boolean = $derived.by(
+    () => this._getEventGroupsVisible() && this.hasTimelineEventGroups,
+  );
+
+  private readonly _combineEventGroupOptions = memoizeLast(
+    combineEventGroupOptions,
+  );
+
+  /**
+   * One option per event group key in the range, labelled from the newest Run
+   * that has it. Keeps its identity while no Run's options change.
+   */
+  readonly eventGroupOptions: EventGroupOption[] = $derived.by(() =>
+    this._combineEventGroupOptions(
+      ...this.runs.map((run) => run.eventGroupOptions),
+    ),
+  );
+
+  private readonly _filters: RowFilters = $derived.by(() => {
     const filters = this._getFilters();
+    const eventGroupKeys = getEventGroupKeysInRange(
+      filters.eventGroupKeys,
+      this.runs,
+    );
+    return eventGroupKeys === filters.eventGroupKeys
+      ? filters
+      : { ...filters, eventGroupKeys };
+  });
+
+  private readonly _runRows: RunRows[] = $derived.by(() => {
+    const filters = this._filters;
     if (!this.showEventGroups) {
       return this.runs.map((run) =>
         this._rowBuilderFor(run).groupRows(filters),
@@ -135,7 +167,7 @@ export class TimelineSource {
    * change.
    */
   readonly groupSpans: GroupSpan[] = $derived.by(() => {
-    const filters = this._getFilters();
+    const filters = this._filters;
     return this._concatGroupSpans(
       ...this.runs.map((run) => this._rowBuilderFor(run).groupSpans(filters)),
     );
