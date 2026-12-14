@@ -4,7 +4,10 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
-  import { createControllerTimelineRun } from '$lib/components/lines-and-dots/timeline-graph/timeline-run';
+  import {
+    createControllerTimelineRun,
+    type TimelineRun,
+  } from '$lib/components/lines-and-dots/timeline-graph/timeline-run';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';
   import Skeleton from '$lib/holocene/skeleton/index.svelte';
@@ -13,11 +16,13 @@
   import { translate } from '$lib/i18n/translate';
   import { IconDownload } from '$lib/io/icon';
   import { allEventTypeOptions } from '$lib/models/event-history/get-event-categorization';
+  import type { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte';
   import {
     collapseIdleTime,
     type EventSortOrder,
   } from '$lib/stores/event-view';
   import type { EventTypeFilterChange } from '$lib/types/events';
+  import type { WorkflowExecution } from '$lib/types/workflows';
   import {
     parseEventFilterParams,
     updateEventFilterParams,
@@ -27,6 +32,15 @@
   import ChainHeader from '$lib/workflow-execution-chain/chain-header.svelte';
   import ChainMismatchWarning from '$lib/workflow-execution-chain/chain-mismatch-warning.svelte';
   import ChainSkeleton from '$lib/workflow-execution-chain/chain-skeleton.svelte';
+  import {
+    endsAtLatestRun,
+    handOff,
+    isSameRange,
+    jumpToLive,
+    runIdsInRange,
+    type RunRange,
+    selectRun,
+  } from '$lib/workflow-execution-chain/run-range';
   import { RunStrip } from '$lib/workflow-execution-chain/run-strip';
   import WorkflowChainError from '$lib/workflow-execution-chain/workflow-chain-error.svelte';
   import { WorkflowExecutionChain } from '$lib/workflow-execution-chain/workflow-execution-chain.svelte';
@@ -69,6 +83,7 @@
 
     return function disposeChain() {
       mounted = false;
+      unsubscribeFromHandOffs();
       chain.dispose();
     };
   });
@@ -97,50 +112,95 @@
     );
   };
 
-  let pinnedRunId = $state<string | null>(null);
-  const live = $derived(pinnedRunId === null);
-  const selectedRunId = $derived(pinnedRunId ?? chain.latestRunId);
+  let range = $state<RunRange>();
+  let selectionGeneration = $state(0);
 
-  const pin = (runId: string | null) => {
-    pinnedRunId = runId;
-    chain.prioritizeRun(runId);
+  const currentRange = $derived(
+    range ?? (chain.latestRunId ? jumpToLive(chain.latestRunId) : undefined),
+  );
+  const windowRunIds = () => chain.runs.map((run) => run.runId);
+  const rangeRunIds = $derived(
+    currentRange ? runIdsInRange(currentRange, windowRunIds()) : [],
+  );
+  const live = $derived(
+    !currentRange || endsAtLatestRun(currentRange, chain.latestRunId),
+  );
+  const selectedRunId = $derived(currentRange?.newestRunId ?? null);
+
+  const setRange = (nextRange: RunRange) => {
+    range = nextRange;
+    chain.prioritizeRange(runIdsInRange(nextRange, windowRunIds()));
+  };
+
+  const selectRange = (nextRange: RunRange) => {
+    if (currentRange && isSameRange(currentRange, nextRange)) {
+      return;
+    }
+    setRange(nextRange);
+    selectionGeneration += 1;
   };
 
   const onSelect = (runId: string) => {
-    pin(runId === chain.latestRunId ? null : runId);
+    selectRange(selectRun(runId));
   };
 
   const onJumpToLive = () => {
-    pin(null);
+    if (!chain.latestRunId) {
+      return;
+    }
+    selectRange(jumpToLive(chain.latestRunId));
   };
 
-  const selectedRun = $derived(
-    chain.runs.find((run) => run.runId === selectedRunId),
-  );
-  const selectedController = $derived(
-    selectedRunId ? chain.controllers.get(selectedRunId) : undefined,
-  );
-
-  const hasSelectedRun = $derived(Boolean(selectedRun));
-  const timelineRuns = $derived.by(() => {
-    const controller = selectedController;
-    const initialWorkflow = untrack(() => selectedRun?.workflow);
-    if (!controller || !hasSelectedRun || !initialWorkflow) {
-      return [];
+  // Subscribed during init, before the strip's effect subscribes, so the strip
+  // reads the extended range when it announces the hand-off.
+  const unsubscribeFromHandOffs = chain.subscribe((event) => {
+    if (event.type !== 'handOff') {
+      return;
     }
-    return [
-      createControllerTimelineRun(
-        controller,
-        () => selectedRun?.workflow ?? initialWorkflow,
-        () => {
-          const cardLoad = chain.cardLoads.get(
-            controller.workflowExecutionIdentity.runId,
-          );
-          return cardLoad?.status === 'error' ? cardLoad.error : undefined;
-        },
-      ),
-    ];
+    const nextRange = handOff(range, windowRunIds(), event.runId);
+    if (nextRange && nextRange !== range) {
+      setRange(nextRange);
+    }
   });
+
+  const timelineRunsByController = new WeakMap<
+    WorkflowHistoryController,
+    TimelineRun
+  >();
+
+  const createTimelineRun = (
+    controller: WorkflowHistoryController,
+    initialWorkflow: WorkflowExecution,
+  ): TimelineRun => {
+    const { runId } = controller.workflowExecutionIdentity;
+    return createControllerTimelineRun(
+      controller,
+      () => chain.runOf(runId)?.workflow ?? initialWorkflow,
+      () => {
+        const cardLoad = chain.cardLoads.get(runId);
+        return cardLoad?.status === 'error' ? cardLoad.error : undefined;
+      },
+    );
+  };
+
+  const timelineRunOf = (runId: string): TimelineRun | undefined => {
+    const controller = chain.controllers.get(runId);
+    const workflow = chain.runOf(runId)?.workflow;
+    if (!controller || !workflow) {
+      return undefined;
+    }
+    const cached = timelineRunsByController.get(controller);
+    if (cached) {
+      return cached;
+    }
+    const timelineRun = untrack(() => createTimelineRun(controller, workflow));
+    timelineRunsByController.set(controller, timelineRun);
+    return timelineRun;
+  };
+
+  const timelineRuns = $derived(
+    rangeRunIds.flatMap((runId) => timelineRunOf(runId) ?? []),
+  );
 
   let showDownloadPrompt = $state(false);
 </script>
@@ -162,8 +222,8 @@
     {:else}
       <RunStrip {chain} {selectedRunId} {live} {onSelect} {onJumpToLive} />
     {/if}
-    {#if selectedRun && selectedController}
-      {#key selectedController}
+    {#if selectedRunId && timelineRuns.length > 0}
+      {#key selectionGeneration}
         <WorkflowTimeline
           runs={timelineRuns}
           sort={filterParams.sort}
@@ -193,7 +253,7 @@
         bind:open={showDownloadPrompt}
         {namespace}
         {workflowId}
-        runId={selectedRun.runId}
+        runId={selectedRunId}
       />
     {:else if chain.runs.length > 0}
       <Skeleton class="h-96 rounded-lg" />

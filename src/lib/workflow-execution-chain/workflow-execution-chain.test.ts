@@ -792,14 +792,14 @@ describe('WorkflowExecutionChain', () => {
       expect(controllerIds()).toEqual(['run-3', 'run-2']);
     });
 
-    it('prioritizeRun starts a queued Run at once and gates the queue on it', async () => {
+    it('prioritizeRange starts a queued Run at once and gates the queue on it', async () => {
       server.holdLoads = true;
       server.addChain(runIds(4));
       const chain = track(await loadChain(server));
       server.controllers.get('run-4')!.firstEvent();
       await settle();
 
-      chain.prioritizeRun('run-1');
+      chain.prioritizeRange(['run-1']);
       await settle();
       expect(controllerIds()).toEqual(['run-4', 'run-3', 'run-1']);
 
@@ -816,7 +816,7 @@ describe('WorkflowExecutionChain', () => {
       server.addChain(runIds(3));
       const chain = createChain(server);
       track(chain);
-      chain.prioritizeRun('run-1');
+      chain.prioritizeRange(['run-1']);
       void chain.load();
       await settle();
 
@@ -970,6 +970,74 @@ describe('WorkflowExecutionChain', () => {
       expect(chain.cardLoads.get('run-2')).toEqual({ status: 'loaded' });
     });
 
+    describe('range loading', () => {
+      it('loads range Runs newest first, two at a time, with the Latest Run outside the limit', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(8));
+        const chain = track(await loadChain(server));
+
+        chain.prioritizeRange(runIds(8).slice(3));
+        await settle();
+        expect(controllerIds()).toEqual(['run-8', 'run-7', 'run-6']);
+
+        await finishLoad('run-7');
+        expect(controllerIds()).toEqual(['run-8', 'run-7', 'run-6', 'run-5']);
+
+        await finishLoad('run-6');
+        expect(controllerIds()).toEqual([
+          'run-8',
+          'run-7',
+          'run-6',
+          'run-5',
+          'run-4',
+        ]);
+        expect(chain.cardLoads.get('run-3')).toEqual({ status: 'queued' });
+      });
+
+      it('holds the background until every range Run shows something', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(8));
+        const chain = track(await loadChain(server));
+
+        chain.prioritizeRange(['run-6', 'run-7', 'run-8']);
+        server.controllers.get('run-8')!.firstEvent();
+        server.controllers.get('run-7')!.firstEvent();
+        await settle();
+        expect(server.controllers.has('run-5')).toBe(false);
+
+        await finishLoad('run-6');
+        expect(server.controllers.has('run-5')).toBe(true);
+      });
+
+      it('moves a waiting Run back to the background when it leaves the range', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(8));
+        const chain = track(await loadChain(server));
+        chain.prioritizeRange(['run-3', 'run-4', 'run-5']);
+        await settle();
+        expect(controllerIds()).toEqual(['run-8', 'run-5', 'run-4']);
+
+        chain.prioritizeRange(['run-8']);
+        await finishLoad('run-5');
+
+        expect(server.controllers.has('run-3')).toBe(false);
+        expect(chain.cardLoads.get('run-3')).toEqual({ status: 'queued' });
+      });
+
+      it('starts a range Run as soon as the walk reaches it', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(5));
+        const chain = createChain(server);
+        track(chain);
+        chain.prioritizeRange(['run-2', 'run-3']);
+        void chain.load();
+        await settle();
+
+        expect(controllerIds()).toEqual(['run-5', 'run-3', 'run-2']);
+        expect(chain.cardLoads.get('run-4')).toEqual({ status: 'queued' });
+      });
+    });
+
     describe('closed Run history', () => {
       const closedRunIds = runIds(21);
       const releasedRunIds = () =>
@@ -1013,11 +1081,11 @@ describe('WorkflowExecutionChain', () => {
         );
       });
 
-      it('loads a released Run again when it is pinned', async () => {
+      it('loads a released Run again when it enters the range', async () => {
         const chain = await loadTwentyCards();
         const released = server.controllers.get('run-3')!;
 
-        chain.prioritizeRun('run-3');
+        chain.prioritizeRange(['run-3']);
         await settle();
 
         const reloaded = server.controllers.get('run-3')!;
@@ -1026,20 +1094,42 @@ describe('WorkflowExecutionChain', () => {
         expect(chain.controllers.has('run-3')).toBe(true);
       });
 
-      it('keeps a Run that was pinned over the least recently used', async () => {
+      it('keeps a Run that was in the range over the least recently used', async () => {
         const chain = await loadTwentyCards();
 
-        chain.prioritizeRun('run-3');
+        chain.prioritizeRange(['run-3']);
         await settle();
-        chain.prioritizeRun(null);
+        chain.prioritizeRange(['run-22']);
         await settle();
 
         expect(keptRunIds(chain)).toEqual(['run-3', ...runIds(21).slice(12)]);
       });
 
-      it('never releases the pinned or Latest Run, or an open Run', async () => {
+      it('keeps every Run of a range larger than the limit, reloading released ones', async () => {
+        const chain = await loadTwentyCards();
+        const released = releasedRunIds();
+        const rangeRunIds = closedRunIds.slice(2);
+
+        chain.prioritizeRange(rangeRunIds);
+        await settle();
+
+        expect(keptRunIds(chain)).toEqual(rangeRunIds);
+        for (const runId of released) {
+          expect(server.controllers.get(runId)!.load).toHaveBeenCalledOnce();
+        }
+        for (const runId of rangeRunIds) {
+          expect(chain.cardLoadOf(runId)).toEqual({ status: 'loaded' });
+        }
+
+        chain.prioritizeRange(['run-22']);
+        await settle();
+
+        expect(keptRunIds(chain)).toHaveLength(10);
+      });
+
+      it('never releases a range Run or the Latest Run, or an open Run', async () => {
         const chain = await loadTwentyCards({ openLatest: true });
-        chain.prioritizeRun('run-3');
+        chain.prioritizeRange(['run-3']);
         await settle();
 
         expect(chain.controllers.has('run-3')).toBe(true);
@@ -1366,7 +1456,7 @@ describe('WorkflowExecutionChain', () => {
     it('keeps refreshing through running → paused → running while pinned elsewhere', async () => {
       server.addChain(['run-1', 'run-2']);
       const chain = track(await loadChain(server));
-      chain.prioritizeRun('run-1');
+      chain.prioritizeRange(['run-1']);
       const controller = server.controllers.get('run-2')!;
 
       const paused = setLatestWorkflow('run-2', { isPaused: true });
@@ -1771,15 +1861,15 @@ describe('WorkflowExecutionChain', () => {
     });
   });
 
-  describe('prioritizeRun(null)', () => {
+  describe('prioritizeRange back to the Latest Run', () => {
     it('gates the queue on the Latest Run again', async () => {
       server.holdLoads = true;
       server.addChain(runIds(4));
       const chain = track(await loadChain(server));
-      chain.prioritizeRun('run-1');
+      chain.prioritizeRange(['run-1']);
       await settle();
 
-      chain.prioritizeRun(null);
+      chain.prioritizeRange(['run-4']);
       server.controllers.get('run-4')!.firstEvent();
       await settle();
 

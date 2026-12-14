@@ -204,6 +204,9 @@ test.describe('Workflow execution chain page', () => {
     await expect(
       page.getByRole('button', { name: /^Event WorkB:/ }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^Event WorkA:/ }),
+    ).toBeVisible();
     await expect(page.getByTestId('zoom-in')).toHaveText(/Ascending/);
     const url = new URL(page.url());
     expect(url.searchParams.get('sort')).toBe('ascending');

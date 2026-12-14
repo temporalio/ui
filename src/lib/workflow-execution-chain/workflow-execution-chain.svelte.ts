@@ -110,6 +110,10 @@ export class WorkflowExecutionChain {
     return this._follower.latestRunId;
   }
 
+  runOf(runId: string): ChainRun | undefined {
+    return this._context.records.get(runId)?.run ?? undefined;
+  }
+
   get pendingSuccessorRunId(): string | null {
     return this._follower.pendingSuccessorRunId;
   }
@@ -178,8 +182,9 @@ export class WorkflowExecutionChain {
     return this._window.loadOlder(onRunAdded);
   }
 
-  prioritizeRun(runId: string | null): void {
-    this._cards.prioritizeRun(runId);
+  /** `runIds` is the Run range in chain order, oldest first. */
+  prioritizeRange(runIds: readonly string[]): void {
+    this._cards.prioritizeRange(runIds);
   }
 
   cardLoadOf(runId: string): CardLoad {
