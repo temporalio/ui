@@ -47,7 +47,7 @@ tls:
   caData: {{ env "TEMPORAL_TLS_SERVER_CA_CERT_DATA" | default (env "TEMPORAL_TLS_CA_DATA") }}
   certData: {{ env "TEMPORAL_TLS_CLIENT_CERT_DATA" | default (env "TEMPORAL_TLS_CERT_DATA") }}
   keyData: {{ env "TEMPORAL_TLS_CLIENT_KEY_DATA" | default (env "TEMPORAL_TLS_KEY_DATA") }}
-  enableHostVerification: {{ if env "TEMPORAL_TLS_DISABLE_HOST_VERIFICATION" }}{{ eq (env "TEMPORAL_TLS_DISABLE_HOST_VERIFICATION") "false" }}{{ else if env "TEMPORAL_TLS_ENABLE_HOST_VERIFICATION" }}{{ env "TEMPORAL_TLS_ENABLE_HOST_VERIFICATION" }}{{ else }}false{{ end }}
+  enableHostVerification: {{ if env "TEMPORAL_TLS_DISABLE_HOST_VERIFICATION" }}{{ not (has (env "TEMPORAL_TLS_DISABLE_HOST_VERIFICATION" | trim | lower) (list "true" "1")) }}{{ else if env "TEMPORAL_TLS_ENABLE_HOST_VERIFICATION" }}{{ env "TEMPORAL_TLS_ENABLE_HOST_VERIFICATION" }}{{ else }}false{{ end }}
   serverName: {{ env "TEMPORAL_TLS_SERVER_NAME" | default "" }}
 uiServerTLS:
   certFile: {{ env "TEMPORAL_UI_SERVER_TLS_CERT" | default "" }}

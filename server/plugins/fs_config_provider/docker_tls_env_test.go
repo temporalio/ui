@@ -119,6 +119,28 @@ func (s *DockerTLSEnvSuite) TestDisableHostVerificationFalseEnablesHostVerificat
 	s.True(cfg.TLS.EnableHostVerification)
 }
 
+func (s *DockerTLSEnvSuite) TestDisableHostVerificationAcceptsTrueAndOneInAnyCase() {
+	for _, v := range []string{"true", "TRUE", "True", "1"} {
+		s.T().Setenv("TEMPORAL_TLS_DISABLE_HOST_VERIFICATION", v)
+
+		var cfg config.Config
+		s.NoError(Load(dockerConfigDir, &cfg, "docker"))
+
+		s.False(cfg.TLS.EnableHostVerification, "value %q", v)
+	}
+}
+
+func (s *DockerTLSEnvSuite) TestDisableHostVerificationOtherValuesKeepHostVerification() {
+	for _, v := range []string{"false", "FALSE", "False", "0", "no", "yes", "typo"} {
+		s.T().Setenv("TEMPORAL_TLS_DISABLE_HOST_VERIFICATION", v)
+
+		var cfg config.Config
+		s.NoError(Load(dockerConfigDir, &cfg, "docker"))
+
+		s.True(cfg.TLS.EnableHostVerification, "value %q", v)
+	}
+}
+
 // TestStandardNamesTakePrecedence verifies that when both the standard and
 // legacy names are set, the standard envconfig name wins.
 func (s *DockerTLSEnvSuite) TestStandardNamesTakePrecedence() {
