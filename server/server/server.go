@@ -40,6 +40,7 @@ import (
 	"github.com/temporalio/ui-server/v2/server/cors"
 	"github.com/temporalio/ui-server/v2/server/csrf"
 	"github.com/temporalio/ui-server/v2/server/headers"
+	"github.com/temporalio/ui-server/v2/server/hostcheck"
 	"github.com/temporalio/ui-server/v2/server/route"
 	"github.com/temporalio/ui-server/v2/server/server_options"
 	"github.com/temporalio/ui-server/v2/server/tlsutil"
@@ -103,6 +104,7 @@ func NewServer(opts ...server_options.ServerOption) *Server {
 	e.Use(csrf.EnsureTokenCookie(csrfCookieSecure))
 	e.Use(middleware.CSRFWithConfig(csrf.MiddlewareConfig(cfgProvider, csrfCookieSecure)))
 
+	e.Pre(hostcheck.Middleware(cfgProvider))
 	e.Pre(route.PublicPath(cfg.PublicPath))
 	route.SetHealthRoute(e)
 	route.SetAPIRoutes(e, cfgProvider, serverOpts.APIMiddleware)
