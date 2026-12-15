@@ -83,6 +83,18 @@ describe('getServerNotice', () => {
     expect(getServerNotice(undefined, settings())).toBeNull();
   });
 
+  it('returns null when the server already runs the recommended version', () => {
+    expect(
+      getServerNotice(cluster({ recommended: '1.29.1' }), settings()),
+    ).toBeNull();
+  });
+
+  it('returns null when the recommended version is older', () => {
+    expect(
+      getServerNotice(cluster({ recommended: '1.28.4' }), settings()),
+    ).toBeNull();
+  });
+
   it('returns null with no recommended version', () => {
     expect(
       getServerNotice(cluster({ recommended: null }), settings()),

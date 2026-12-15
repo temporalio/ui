@@ -1,6 +1,8 @@
 import type { GetClusterInfoResponse } from '$lib/types';
 import type { Settings } from '$lib/types/global';
 
+import { meetsMinimumVersion } from './version-check';
+
 export const UPGRADE_DISTRIBUTIONS = [
   'cli',
   'docker',
@@ -85,6 +87,7 @@ export const getServerNotice = (
   if (!current || !recommended || current !== cluster?.serverVersion) {
     return null;
   }
+  if (meetsMinimumVersion(recommended, current)) return null;
 
   const alerts = versionInfo?.alerts ?? [];
   if (!alerts.length) return null;
