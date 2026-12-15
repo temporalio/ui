@@ -81,7 +81,6 @@
   // pooled rows below materialize one.
   const rows = $derived(source.rows);
   const selectedEventGroup = $derived(source.selectedEventGroup);
-  const reverseSort = $derived(source.reverseSort);
   const loading = $derived(source.loading);
   const latestEventTimeMs = $derived(source.latestEventTimeMs);
   const newestWorkflow = $derived(source.newestRun.workflow);
@@ -240,14 +239,12 @@
       selectedEventGroup.lifecycleGroups,
     );
     let bottomIndex = eventGroupHeaderIndex;
-    for (let index = 0; index < rows.length; index++) {
-      const row = rows[index];
-      if (row.kind !== 'group' || !lifecycleGroups.has(row.group)) {
-        continue;
+    while (bottomIndex + 1 < rows.length) {
+      const nextRow = rows[bottomIndex + 1];
+      if (nextRow.kind !== 'group' || !lifecycleGroups.has(nextRow.group)) {
+        break;
       }
-      if (reverseSort ? index < bottomIndex : index > bottomIndex) {
-        bottomIndex = index;
-      }
+      bottomIndex++;
     }
     return bottomIndex;
   });
@@ -255,7 +252,6 @@
   const layout = $derived(
     new TimelineLayout({
       rowCount: rows.length,
-      reverseSort,
       loadingGaps: source.loadingGaps,
       panel:
         activeIdx >= 0

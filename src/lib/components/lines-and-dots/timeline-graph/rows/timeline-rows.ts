@@ -58,7 +58,7 @@ type PartitionableGroup = {
 type TimelineGroupPartition<T> = { pending: T[]; rest: T[] };
 
 /**
- * Splits groups into the pending ones the timeline lifts to one end and the
+ * Splits groups into the pending ones the timeline lifts to the top and the
  * rest, each side keeping event-ID order.
  *
  * Once loaded, every open group is pending. While loading, only an open group
@@ -85,26 +85,6 @@ export const partitionTimelineGroups = <T extends PartitionableGroup>(
   }
   return { pending, rest };
 };
-
-/**
- * Pending groups go at the top of the screen: first in ascending order, last in
- * descending order, which the timeline draws bottom-up.
- */
-export const joinTimelineGroupPartition = <T>(
-  { pending, rest }: TimelineGroupPartition<T>,
-  reverseSort: boolean,
-): T[] => (reverseSort ? [...rest, ...pending] : [...pending, ...rest]);
-
-export const getTimelineGroups = <T extends PartitionableGroup>(
-  groups: T[],
-  reverseSort: boolean,
-  loaded: boolean,
-  descMinId: number,
-): T[] =>
-  joinTimelineGroupPartition(
-    partitionTimelineGroups(groups, loaded, descMinId),
-    reverseSort,
-  );
 
 export function filterGroupsByCategory(
   groups: LazyGroup[],
@@ -171,17 +151,33 @@ export function combineEventGroupOptions(
   return [...combined.values()];
 }
 
+/**
+ * Every Run's rows in on-screen order, top row first: all pending rows, then
+ * the rest. Descending walks the Runs newest first and each Run's rows
+ * backwards, so the newest row comes first.
+ */
 export function combineRunRows(
   runRows: RunRows[],
   reverseSort: boolean,
 ): TimelineRow[] {
-  const pending: TimelineRow[] = [];
-  const rest: TimelineRow[] = [];
-  for (const rows of runRows) {
-    pending.push(...rows.pending);
-    rest.push(...rows.rest);
-  }
-  return joinTimelineGroupPartition({ pending, rest }, reverseSort);
+  const combined: TimelineRow[] = [];
+  const append = (side: 'pending' | 'rest') => {
+    if (!reverseSort) {
+      for (const rows of runRows) {
+        combined.push(...rows[side]);
+      }
+      return;
+    }
+    for (let runIndex = runRows.length - 1; runIndex >= 0; runIndex--) {
+      const sideRows = runRows[runIndex][side];
+      for (let index = sideRows.length - 1; index >= 0; index--) {
+        combined.push(sideRows[index]);
+      }
+    }
+  };
+  append('pending');
+  append('rest');
+  return combined;
 }
 
 export type LoadingGapKind = 'loading' | 'error';
@@ -218,26 +214,22 @@ function estimateUnloadedRowCount(
 }
 
 /**
- * Index within a Run's rest rows of its first row from the descending cursor.
- * Uses `initialEvent.id`, a real sequential event ID: a timer's or signal's
- * group ID can point at an earlier event.
+ * How many of a Run's rest rows, in event order, came from the ascending
+ * cursor: all of them until the descending cursor's first page arrives. Uses
+ * `initialEvent.id`, a real sequential event ID: a timer's or signal's group
+ * ID can point at an earlier event.
  */
-function findDescendingStart(rest: TimelineRow[], descMinId: number): number {
+function countAscendingCursorRows(
+  rest: TimelineRow[],
+  descMinId: number,
+): number {
+  if (!descMinId) {
+    return rest.length;
+  }
   const index = rest.findIndex(
     (row) => Number(row.group.initialEvent.id) >= descMinId,
   );
   return index === -1 ? rest.length : index;
-}
-
-function findGapIndexInRest(
-  rest: TimelineRow[],
-  descMinId: number,
-  reverseSort: boolean,
-): number {
-  if (descMinId) {
-    return findDescendingStart(rest, descMinId);
-  }
-  return reverseSort ? 0 : rest.length;
 }
 
 function getGapSize(
@@ -256,10 +248,10 @@ function getGapSize(
 
 /**
  * One gap per Run still loading or failed, in row order, at row indexes of
- * `combineRunRows`' output. A Run's gap opens where its rows from the
- * descending cursor start. With no descending page yet it goes below every
- * loaded row of the Run: after its last row ascending, before its first row
- * descending (descending draws rows bottom-up).
+ * `combineRunRows`' output. A Run's gap sits between its rows from the
+ * ascending cursor and its rows from the descending cursor. With no
+ * descending page yet every loaded row is from the ascending cursor, so the
+ * gap goes below them ascending and above them descending.
  */
 export function getLoadingGaps(
   runs: TimelineRun[],
@@ -267,22 +259,32 @@ export function getLoadingGaps(
   reverseSort: boolean,
 ): LoadingGap[] {
   const gaps: LoadingGap[] = [];
-  let restStart = reverseSort
-    ? 0
-    : runRows.reduce((total, rows) => total + rows.pending.length, 0);
-  for (const [runIndex, run] of runs.entries()) {
-    const rows = runRows[runIndex];
-    const size = getGapSize(run.status, rows);
+  const runIndexes = [...runs.keys()];
+  if (reverseSort) {
+    runIndexes.reverse();
+  }
+  let blockStart = runRows.reduce(
+    (total, rows) => total + rows.pending.length,
+    0,
+  );
+  for (const runIndex of runIndexes) {
+    const run = runs[runIndex];
+    const { rest } = runRows[runIndex];
+    const size = getGapSize(run.status, runRows[runIndex]);
     if (size) {
+      const ascendingCount = countAscendingCursorRows(
+        rest,
+        descMinIdOf(run.status),
+      );
       gaps.push({
         runId: run.runId,
         index:
-          restStart +
-          findGapIndexInRest(rows.rest, descMinIdOf(run.status), reverseSort),
+          blockStart +
+          (reverseSort ? rest.length - ascendingCount : ascendingCount),
         ...size,
       });
     }
-    restStart += rows.rest.length;
+    blockStart += rest.length;
   }
   return gaps;
 }
@@ -388,20 +390,23 @@ export function createRunRowBuilder(run: TimelineRun) {
     let rest: TimelineRow[] = partition.rest.map(rows.eventGroupRow);
 
     if (selectedEventGroup) {
-      const lifecycleRows = getTimelineGroups(
+      const lifecycle = partitionTimelineGroups(
         selectedEventGroup.lifecycleGroups,
-        reverseSort,
         loaded,
         descMinId,
-      ).map(rows.groupRow);
+      );
+      const lifecyclePending = lifecycle.pending.map(rows.groupRow);
+      const lifecycleRest = lifecycle.rest.map(rows.groupRow);
+      // combineRunRows copies each side backwards when descending, so the
+      // header goes last here to come out above its lifecycle rows.
       const expand = (side: TimelineRow[]) =>
         side.flatMap((row): TimelineRow[] => {
           if (row.kind !== 'eventGroup' || row.group !== selectedEventGroup) {
             return [row];
           }
           return reverseSort
-            ? [...lifecycleRows, row]
-            : [row, ...lifecycleRows];
+            ? [...lifecycleRest, ...lifecyclePending, row]
+            : [row, ...lifecyclePending, ...lifecycleRest];
         });
       pending = expand(pending);
       rest = expand(rest);

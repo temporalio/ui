@@ -24,7 +24,6 @@ export type OpenEventGroup = {
 
 export type TimelineLayoutInput = {
   rowCount: number;
-  reverseSort: boolean;
   loadingGaps?: readonly LoadingGap[];
   panel?: OpenPanel;
   eventGroup?: OpenEventGroup;
@@ -59,14 +58,11 @@ type RowGap = {
 };
 
 /**
- * Rows and gaps share one sequence of slots, one row tall each: row i sits at
- * slot i plus the gap rows before it. Ascending, slot 0 is drawn at the top;
- * descending, the last slot is.
+ * Rows and gaps share one sequence of slots, one row tall each, slot 0 at the
+ * top: row i sits at slot i plus the gap rows before it.
  */
 type SlotLayout = {
   gaps: readonly RowGap[];
-  slotCount: number;
-  reverseSort: boolean;
 };
 
 function getGapRowCount(gaps: readonly RowGap[]): number {
@@ -77,13 +73,8 @@ function getGapRowCount(gaps: readonly RowGap[]): number {
   return rowCount;
 }
 
-function getSlotY(
-  slot: number,
-  { slotCount, reverseSort }: SlotLayout,
-): number {
-  return reverseSort
-    ? (slotCount + 1 - slot) * ROW_HEIGHT
-    : (slot + 2) * ROW_HEIGHT;
+function getSlotY(slot: number): number {
+  return (slot + 2) * ROW_HEIGHT;
 }
 
 function getRowSlot(index: number, gaps: readonly RowGap[]): number {
@@ -99,7 +90,7 @@ function getRowSlot(index: number, gaps: readonly RowGap[]): number {
 
 /** y (px) of the center line of the row at `index`. */
 function getRowY(index: number, slotLayout: SlotLayout): number {
-  return getSlotY(getRowSlot(index, slotLayout.gaps), slotLayout);
+  return getSlotY(getRowSlot(index, slotLayout.gaps));
 }
 
 /** Top and height (px) of the block drawn over each gap, in `gaps` order. */
@@ -110,11 +101,8 @@ function getGapBlocks(
   return slotLayout.gaps.map(({ index, rowCount }) => {
     const firstSlot = index + gapRowsBefore;
     gapRowsBefore += rowCount;
-    const topSlot = slotLayout.reverseSort
-      ? firstSlot + rowCount - 1
-      : firstSlot;
     return {
-      top: getSlotY(topSlot, slotLayout) - RADIUS,
+      top: getSlotY(firstSlot) - RADIUS,
       height: rowCount * ROW_HEIGHT + RADIUS,
     };
   });
@@ -137,19 +125,14 @@ function getWindowBounds({
   overscan: number;
   slotLayout: SlotLayout;
 }): [number, number] {
-  const { reverseSort, slotCount, gaps } = slotLayout;
+  const { gaps } = slotLayout;
   if (rowCount === 0 || !bandHeight) {
-    const cap = Math.min(rowCount, 100);
-    return reverseSort ? [Math.max(0, rowCount - cap), rowCount] : [0, cap];
+    return [0, Math.min(rowCount, 100)];
   }
   const yMin = bandTop - overscan * ROW_HEIGHT;
   const yMax = bandTop + bandHeight + overscan * ROW_HEIGHT;
-  const firstSlot = reverseSort
-    ? Math.ceil(slotCount + 1 - yMax / ROW_HEIGHT)
-    : Math.ceil(yMin / ROW_HEIGHT - 2);
-  const lastSlot = reverseSort
-    ? Math.floor(slotCount + 1 - yMin / ROW_HEIGHT)
-    : Math.floor(yMax / ROW_HEIGHT - 2);
+  const firstSlot = Math.ceil(yMin / ROW_HEIGHT - 2);
+  const lastSlot = Math.floor(yMax / ROW_HEIGHT - 2);
 
   let start = rowCount;
   let end = 0;
@@ -211,8 +194,9 @@ function removePanelGapFromBand({
 /**
  * Row geometry for one render of the timeline: where each row sits, a block
  * for each Run's unloaded rows or error row, and the extra space an open details panel
- * or a selected event group takes. Rows are positioned by index; a row's y is
- * the center line of its dots, in px from the top of the canvas.
+ * or a selected event group takes. Rows are positioned by index, index 0 at
+ * the top; a row's y is the center line of its dots, in px from the top of
+ * the canvas.
  */
 export class TimelineLayout {
   readonly totalHeight: number;
@@ -222,7 +206,6 @@ export class TimelineLayout {
   readonly eventGroupOverscanRows: number;
 
   private readonly _rowCount: number;
-  private readonly _reverseSort: boolean;
   private readonly _slotLayout: SlotLayout;
   private readonly _panel: OpenPanel | undefined;
   private readonly _eventGroup: OpenEventGroup | undefined;
@@ -230,19 +213,13 @@ export class TimelineLayout {
 
   constructor({
     rowCount,
-    reverseSort,
     loadingGaps = [],
     panel,
     eventGroup,
   }: TimelineLayoutInput) {
     this._rowCount = rowCount;
-    this._reverseSort = reverseSort;
     const gapRowCount = getGapRowCount(loadingGaps);
-    this._slotLayout = {
-      gaps: loadingGaps,
-      slotCount: rowCount + gapRowCount,
-      reverseSort,
-    };
+    this._slotLayout = { gaps: loadingGaps };
     this._panel = panel;
     this._eventGroup = eventGroup;
     this._eventGroupExpansionHeight = eventGroup
@@ -311,7 +288,7 @@ export class TimelineLayout {
     if (anchorIndex < 0) {
       return false;
     }
-    return this._reverseSort ? index < anchorIndex : index > anchorIndex;
+    return index > anchorIndex;
   }
 
   private _getPanelShift(index: number): number {

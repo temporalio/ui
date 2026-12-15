@@ -132,7 +132,7 @@ describe('TimelineSource', () => {
     expect(source.rows.map(({ id }) => id)).toContain('run-b:9');
     const nextClosedRows = source.rows.filter(({ runId }) => runId === 'run-a');
     expect(nextClosedRows).toHaveLength(closedRows.length);
-    for (const [index, row] of nextClosedRows.entries()) {
+    for (const [index, row] of nextClosedRows.toReversed().entries()) {
       expect(row).toBe(closedRows[index]);
     }
   });
@@ -264,7 +264,7 @@ describe('TimelineSource.loadingGaps', () => {
     expect(source.loadingGaps).toEqual([]);
   });
 
-  it('opens a Run’s gap where its descending-cursor rows start', () => {
+  it('opens a Run’s gap between its ascending-cursor and descending-cursor rows', () => {
     const run = testRun('run-a', splitLoadEvents(), loading(100, 40));
     const { source, setReverseSort } = makeSource([run.run]);
 
@@ -275,12 +275,13 @@ describe('TimelineSource.loadingGaps', () => {
 
     setReverseSort(true);
     flushSync();
+    expect(source.rows.map((row) => row.group.id)).toEqual(['102', '100', '5']);
     expect(source.loadingGaps).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 1, rowCount: 17 },
+      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 17 },
     ]);
   });
 
-  it('puts the gap below every loaded row with no descending page yet', () => {
+  it('puts the gap on the newer side of every loaded row with no descending page yet', () => {
     const run = testRun('run-a', closedRunEvents(), loading(0, 20));
     const { source, setReverseSort } = makeSource([run.run]);
 
@@ -290,6 +291,7 @@ describe('TimelineSource.loadingGaps', () => {
 
     setReverseSort(true);
     flushSync();
+    expect(source.rows.map((row) => row.group.id)).toEqual(['8', '5']);
     expect(source.loadingGaps).toEqual([
       { runId: 'run-a', kind: 'loading', index: 0, rowCount: 8 },
     ]);
@@ -297,11 +299,57 @@ describe('TimelineSource.loadingGaps', () => {
 
   it('opens the gap below pending rows, between the cursors', () => {
     const run = testRun('run-a', openRunEvents(), loading(6, 20));
-    const { source } = makeSource([run.run]);
+    const { source, setReverseSort } = makeSource([run.run]);
 
     expect(source.rows.map((row) => row.group.id)).toEqual(['8', '5', '6']);
     expect(source.loadingGaps).toEqual([
       { runId: 'run-a', kind: 'loading', index: 2, rowCount: 7 },
+    ]);
+
+    setReverseSort(true);
+    flushSync();
+    expect(source.rows.map((row) => row.group.id)).toEqual(['8', '6', '5']);
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 7 },
+    ]);
+  });
+
+  it('places a loading Run with pending rows and an errored Run in both sorts', () => {
+    const errored = testRun('run-a', splitLoadEvents(), {
+      kind: 'partial',
+      descMinId: 100,
+      totalExpectedEvents: 40,
+      error: new Error('boom'),
+    });
+    const open = testRun('run-b', openRunEvents(), loading(6, 20));
+    const { source, setReverseSort } = makeSource([errored.run, open.run]);
+
+    expect(source.rows.map((row) => row.id)).toEqual([
+      'run-b:8',
+      'run-a:5',
+      'run-a:100',
+      'run-a:102',
+      'run-b:5',
+      'run-b:6',
+    ]);
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-a', kind: 'error', index: 2, rowCount: 1 },
+      { runId: 'run-b', kind: 'loading', index: 5, rowCount: 7 },
+    ]);
+
+    setReverseSort(true);
+    flushSync();
+    expect(source.rows.map((row) => row.id)).toEqual([
+      'run-b:8',
+      'run-b:6',
+      'run-b:5',
+      'run-a:102',
+      'run-a:100',
+      'run-a:5',
+    ]);
+    expect(source.loadingGaps).toEqual([
+      { runId: 'run-b', kind: 'loading', index: 2, rowCount: 7 },
+      { runId: 'run-a', kind: 'error', index: 5, rowCount: 1 },
     ]);
   });
 
@@ -322,9 +370,18 @@ describe('TimelineSource.loadingGaps', () => {
 
     setReverseSort(true);
     flushSync();
+    expect(source.rows.map((row) => row.id)).toEqual([
+      'run-c:8',
+      'run-c:5',
+      'run-b:102',
+      'run-b:100',
+      'run-b:5',
+      'run-a:8',
+      'run-a:5',
+    ]);
     expect(source.loadingGaps).toEqual([
-      { runId: 'run-b', kind: 'loading', index: 3, rowCount: 17 },
-      { runId: 'run-c', kind: 'loading', index: 5, rowCount: 8 },
+      { runId: 'run-c', kind: 'loading', index: 0, rowCount: 8 },
+      { runId: 'run-b', kind: 'loading', index: 4, rowCount: 17 },
     ]);
   });
 
@@ -417,9 +474,11 @@ function makeEventGroupSource(
   {
     eventGroupKeys = [],
     eventGroupsVisible = false,
+    reverseSort = false,
   }: {
     eventGroupKeys?: EventGroupKey[];
     eventGroupsVisible?: boolean;
+    reverseSort?: boolean;
   } = {},
 ) {
   let visible = $state(eventGroupsVisible);
@@ -434,6 +493,7 @@ function makeEventGroupSource(
           failedOrPendingOnly: false,
           eventGroupKeys,
         }),
+        getReverseSort: () => reverseSort,
         getEventGroupsVisible: () => visible,
         getEventGroupSelection: () => selection,
       });
@@ -532,6 +592,40 @@ describe('TimelineSource event groups', () => {
       'c:event-group:label:C',
     ]);
   });
+
+  it.each([
+    { reverseSort: false, lifecycle: ['a:11', 'a:5', 'a:8'] },
+    { reverseSort: true, lifecycle: ['a:11', 'a:8', 'a:5'] },
+  ])(
+    'lifts a pending event group and puts its lifecycle rows below its header (reverseSort $reverseSort)',
+    ({ reverseSort, lifecycle }) => {
+      const [activityScheduled, ...activityRest] = makeActivityGroup(5);
+      const [timerStarted, timerFired] = makeTimerGroup(8);
+      const latest = testRun('a', [
+        makeWorkflowStarted(1),
+        ...makeWorkflowTaskGroup(2),
+        inEventGroup(activityScheduled, 'A'),
+        ...activityRest,
+        inEventGroup(timerStarted, 'A'),
+        timerFired,
+        inEventGroup(makeTimerStarted(11), 'A'),
+      ]);
+      const older = testRun('b', groupedRunEvents({ activityGroup: 'B' }));
+      const { source, setEventGroupSelection } = makeEventGroupSource(
+        [older.run, latest.run],
+        { eventGroupsVisible: true, reverseSort },
+      );
+
+      setEventGroupSelection({ runId: 'a', key: 'label:A' });
+      flushSync();
+
+      expect(source.rows.map((row) => row.id)).toEqual([
+        'a:event-group:label:A',
+        ...lifecycle,
+        'b:event-group:label:B',
+      ]);
+    },
+  );
 
   it('closes the open event group when the selection is cleared', () => {
     const { source, setEventGroupSelection } = makeEventGroupSource(
