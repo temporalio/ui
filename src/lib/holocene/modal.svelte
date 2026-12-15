@@ -55,17 +55,28 @@
   let modalElement = $state<HTMLDialogElement>();
   let releaseClickGuard: (() => void) | undefined;
 
-  const swallowClick = (event: MouseEvent) => {
-    event.stopPropagation();
-    event.preventDefault();
-  };
-
   // The page is no longer inert once close() runs, but the modal is still on
-  // screen while it fades out, so clicks during the fade must not reach it.
+  // screen while it fades out. A pointer click inside the fading modal's box,
+  // such as a second click on Cancel, must not reach the page under it.
+  // Clicks elsewhere go through at once.
   const guardClicksWhileClosing = () => {
     releaseClickGuard?.();
-    const transitions = modalElement?.getAnimations() ?? [];
+    if (!modalElement) return;
+    const transitions = modalElement.getAnimations();
     if (!transitions.length) return;
+
+    const box = modalElement.getBoundingClientRect();
+    const swallowClick = (event: MouseEvent) => {
+      if (event.detail === 0) return;
+      const inside =
+        event.clientX >= box.left &&
+        event.clientX <= box.right &&
+        event.clientY >= box.top &&
+        event.clientY <= box.bottom;
+      if (!inside) return;
+      event.stopPropagation();
+      event.preventDefault();
+    };
 
     window.addEventListener('click', swallowClick, true);
     const release = () => {
