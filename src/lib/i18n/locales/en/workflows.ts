@@ -93,7 +93,7 @@ export const Strings = {
   'reset-disabled-pending-children':
     'Cannot reset workflows with pending children.',
   'reset-disabled-no-events':
-    'Cannot reset workflows without WorkflowTaskStarted, WorkflowTaskCompleted, or WorkflowTaskTimedOut events.',
+    'Cannot reset workflows without an event after a WorkflowTaskScheduled or WorkflowTaskStarted event.',
   'signal-disabled':
     'Signaling workflows is not enabled, please contact your administrator for assistance.',
   'update-disabled':
