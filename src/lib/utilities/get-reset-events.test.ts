@@ -130,6 +130,31 @@ describe('getResetEvents', () => {
     expect(resetEventIds(history)).toEqual(['50', '51', '52']);
   });
 
+  it('returns a signal after a timed out workflow task when earlier history is not loaded', () => {
+    const history = [
+      ...toHistory(['WorkflowExecutionStarted', 'WorkflowTaskScheduled']),
+      ...toHistory(['WorkflowTaskTimedOut', 'WorkflowExecutionSignaled'], 40),
+    ];
+
+    expect(resetEventIds(history)).toEqual(['40', '41']);
+  });
+
+  it('skips a signal after a completed workflow task when earlier history is not loaded', () => {
+    const history = [
+      ...toHistory(['WorkflowExecutionStarted', 'WorkflowTaskScheduled']),
+      ...toHistory(
+        [
+          'WorkflowTaskStarted',
+          'WorkflowTaskCompleted',
+          'WorkflowExecutionSignaled',
+        ],
+        60,
+      ),
+    ];
+
+    expect(resetEventIds(history)).toEqual(['60', '61']);
+  });
+
   it('falls back to the event type when the previous event is not loaded', () => {
     const history = [
       ...toHistory(['WorkflowExecutionStarted', 'WorkflowTaskScheduled']),
