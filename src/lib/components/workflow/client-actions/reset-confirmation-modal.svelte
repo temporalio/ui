@@ -15,7 +15,7 @@
   import type { WorkflowEvents } from '$lib/types/events';
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getIdentity } from '$lib/utilities/core-context';
-  import { isNetworkError } from '$lib/utilities/is-network-error';
+  import { getResetErrorMessage } from '$lib/utilities/get-reset-error-message';
   import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   interface Props {
@@ -75,9 +75,7 @@
       triggerRefresh(Action.Reset);
       hideResetModal();
     } catch (err) {
-      error = isNetworkError(err)
-        ? (err.message ?? translate('common.unknown-error'))
-        : translate('common.unknown-error');
+      error = getResetErrorMessage(err);
     } finally {
       loading = false;
     }
