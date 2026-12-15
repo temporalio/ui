@@ -53,9 +53,43 @@
   }: Props = $props();
 
   let modalElement = $state<HTMLDialogElement>();
+  let releaseClickGuard: (() => void) | undefined;
+
+  // The page is no longer inert once close() runs, but the modal is still on
+  // screen while it fades out. A pointer click inside the fading modal's box,
+  // such as a second click on Cancel, must not reach the page under it.
+  // Clicks elsewhere go through at once.
+  const guardClicksWhileClosing = () => {
+    releaseClickGuard?.();
+    if (!modalElement) return;
+    const transitions = modalElement.getAnimations();
+    if (!transitions.length) return;
+
+    const box = modalElement.getBoundingClientRect();
+    const swallowClick = (event: MouseEvent) => {
+      if (event.detail === 0) return;
+      const inside =
+        event.clientX >= box.left &&
+        event.clientX <= box.right &&
+        event.clientY >= box.top &&
+        event.clientY <= box.bottom;
+      if (!inside) return;
+      event.stopPropagation();
+      event.preventDefault();
+    };
+
+    window.addEventListener('click', swallowClick, true);
+    const release = () => {
+      window.removeEventListener('click', swallowClick, true);
+      if (releaseClickGuard === release) releaseClickGuard = undefined;
+    };
+    releaseClickGuard = release;
+    Promise.allSettled(transitions.map((t) => t.finished)).then(release);
+  };
 
   const toggleModal = (open: boolean, modal: HTMLDialogElement | undefined) => {
     if (open) {
+      releaseClickGuard?.();
       modal?.showModal();
     } else {
       modal?.close();
@@ -66,10 +100,13 @@
     toggleModal(open, modalElement);
   });
 
+  $effect(() => () => releaseClickGuard?.());
+
   // Escape, backdrop, the close icon, the cancel button and the parent flipping
   // `open` all end up here via the dialog's native close event.
   const handleClose = () => {
     error = '';
+    guardClicksWhileClosing();
     if (!open) return; // the parent already closed us, the user did not cancel
     open = false;
     onCancelModal?.();
@@ -100,13 +137,7 @@
   {id}
   onclose={handleClose}
   bind:this={modalElement}
-  class={merge(
-    'body',
-    'transition-all duration-200 ease-out',
-    open && 'scale-100 opacity-100',
-    !open && 'scale-95 opacity-0',
-    className,
-  )}
+  class={merge('body', className)}
   class:large
   class:hightlightNav
   aria-modal="true"
@@ -174,10 +205,53 @@
 <style lang="postcss">
   .body {
     @apply z-50 w-full max-w-lg overflow-y-auto rounded-lg border border-tertiary bg-background-primary p-0 text-primary shadow-xl md:h-max;
+
+    scale: 0.95;
   }
 
   .body::backdrop {
-    @apply cursor-pointer bg-surface-overlay-neutral backdrop-blur-[8px] transition-opacity duration-200;
+    @apply cursor-pointer bg-surface-overlay-neutral backdrop-blur-[8px];
+  }
+
+  .body,
+  .body::backdrop {
+    opacity: 0;
+    transition:
+      opacity 200ms ease-out,
+      scale 200ms ease-out,
+      overlay 200ms ease-out allow-discrete,
+      display 200ms ease-out allow-discrete;
+  }
+
+  .body:not([open]) {
+    @apply pointer-events-none;
+  }
+
+  .body[open],
+  .body[open]::backdrop {
+    opacity: 1;
+  }
+
+  .body[open] {
+    scale: 1;
+  }
+
+  @starting-style {
+    .body[open],
+    .body[open]::backdrop {
+      opacity: 0;
+    }
+
+    .body[open] {
+      scale: 0.95;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .body,
+    .body::backdrop {
+      transition: none;
+    }
   }
 
   .body.hightlightNav::backdrop {
