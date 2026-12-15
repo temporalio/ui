@@ -77,6 +77,34 @@ describe('getResetEvents', () => {
     expect(resetEventIds(history)).toEqual(['3', '4', '5']);
   });
 
+  it('returns a signal recorded while a failed workflow task is retried', () => {
+    const history = toHistory([
+      'WorkflowExecutionStarted',
+      'WorkflowTaskScheduled',
+      'WorkflowTaskStarted',
+      'WorkflowTaskFailed',
+      'WorkflowExecutionSignaled',
+      'WorkflowTaskScheduled',
+      'WorkflowTaskStarted',
+      'WorkflowTaskFailed',
+    ]);
+
+    expect(resetEventIds(history)).toEqual(['3', '4', '5', '7', '8']);
+  });
+
+  it('returns nothing after a completed workflow task until the next one is scheduled', () => {
+    const history = toHistory([
+      'WorkflowExecutionStarted',
+      'WorkflowTaskScheduled',
+      'WorkflowTaskStarted',
+      'WorkflowTaskCompleted',
+      'TimerStarted',
+      'WorkflowExecutionSignaled',
+    ]);
+
+    expect(resetEventIds(history)).toEqual(['3', '4']);
+  });
+
   it('returns nothing when no workflow task has been scheduled', () => {
     const history = toHistory([
       'WorkflowExecutionStarted',

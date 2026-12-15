@@ -2,12 +2,6 @@ import type { WorkflowEvent } from '$lib/types/events';
 
 import { isResetEvent } from './is-event-type';
 
-const workflowTaskClosedEventTypes = [
-  'WorkflowTaskCompleted',
-  'WorkflowTaskFailed',
-  'WorkflowTaskTimedOut',
-];
-
 const isImmediatelyAfter = (
   event: WorkflowEvent,
   previousEvent: WorkflowEvent | undefined,
@@ -19,9 +13,9 @@ const isImmediatelyAfter = (
 };
 
 /**
- * The server accepts an event as a reset point when a workflow task is still
- * pending after the event before it. That includes workflow task events and
- * any signal or update recorded while a scheduled task waits for a worker.
+ * The server accepts an event as a reset point when a workflow task is pending
+ * after the event before it. A failed or timed out task stays pending because
+ * the server retries it, so only WorkflowTaskCompleted ends it.
  */
 export const getResetEvents = (events: WorkflowEvent[]): WorkflowEvent[] => {
   const resetEvents: WorkflowEvent[] = [];
@@ -32,16 +26,17 @@ export const getResetEvents = (events: WorkflowEvent[]): WorkflowEvent[] => {
       workflowTaskPending = event.id === '1' ? false : undefined;
     }
 
+    if (event.eventType === 'WorkflowTaskScheduled') {
+      workflowTaskPending = true;
+      continue;
+    }
+
     const isResetPoint = workflowTaskPending ?? isResetEvent(event);
     if (isResetPoint) {
       resetEvents.push(event);
     }
 
-    if (event.eventType === 'WorkflowTaskScheduled') {
-      workflowTaskPending = true;
-      continue;
-    }
-    if (workflowTaskClosedEventTypes.includes(event.eventType)) {
+    if (event.eventType === 'WorkflowTaskCompleted') {
       workflowTaskPending = false;
     }
   }
