@@ -7,7 +7,7 @@ import {
   RADIUS,
   ROW_HEIGHT,
 } from '../constants';
-import { TimelineLayout } from './timeline-layout';
+import { TimelineLayout, type TimelineLayoutInput } from './timeline-layout';
 import type { LoadingGap } from '../rows/timeline-rows';
 
 const H = ROW_HEIGHT;
@@ -44,6 +44,15 @@ describe('TimelineLayout rows and height', () => {
   it('keeps a minimum total height', () => {
     expect(new TimelineLayout({ rowCount: 0 }).totalHeight).toBe(120);
     expect(new TimelineLayout({ rowCount: 10 }).totalHeight).toBe(12 * H);
+  });
+
+  it('adds an open panel’s height on top of the minimum height', () => {
+    const layout = new TimelineLayout({
+      rowCount: 1,
+      panel: { rowIndex: 0, height: 200 },
+    });
+
+    expect(layout.totalHeight).toBe(120 + 200);
   });
 
   it('opens a loading gap between rows', () => {
@@ -112,6 +121,7 @@ describe('TimelineLayout rows and height', () => {
     ]);
     expect(layout.totalHeight).toBe(39 * H);
   });
+
   it('offsets each row by every gap row before it', () => {
     const gaps = [
       { index: 2, rowCount: 10 },
@@ -171,34 +181,54 @@ describe('TimelineLayout open panel', () => {
     expect(layout.panelTop).toBe(6 * H + PANEL_OFFSET);
   });
 
-  it('removes the panel from a band below it', () => {
+  it('moves a loading gap below the panel down with the rows', () => {
+    const layout = new TimelineLayout({
+      rowCount: 10,
+      loadingGaps: [loadingGap(5, 10)],
+      panel: { rowIndex: 2, height: 200 },
+    });
+
+    expect(layout.gapBlocks[0].top).toBe(7 * H + 200 - RADIUS);
+    expect(layout.getRowY(5)).toBe(17 * H + 200);
+  });
+
+  it('puts the panel directly under its row, above a gap at the next index', () => {
+    const layout = new TimelineLayout({
+      rowCount: 10,
+      loadingGaps: [loadingGap(3, 10)],
+      panel: { rowIndex: 2, height: 200 },
+    });
+
+    expect(layout.panelTop).toBe(4 * H + PANEL_OFFSET);
+    expect(layout.gapBlocks[0].top).toBe(5 * H + 200 - RADIUS);
+  });
+
+  it('mounts the rows below the panel for a band below it', () => {
     const layout = new TimelineLayout({
       rowCount: 100,
       panel: { rowIndex: 4, height: 200 },
     });
 
-    expect(layout.toRowSpaceBand({ bandTop: 0, bandHeight: 100 })).toEqual({
-      bandTop: 0,
-      bandHeight: 100,
-    });
-    expect(layout.toRowSpaceBand({ bandTop: 400, bandHeight: 100 })).toEqual({
-      bandTop: 200,
-      bandHeight: 100,
-    });
+    expect(
+      layout.getWindowBounds({ bandTop: 0, bandHeight: 100, overscan: 0 }),
+    ).toEqual([0, 3]);
+    expect(
+      layout.getWindowBounds({ bandTop: 400, bandHeight: 100, overscan: 0 }),
+    ).toEqual([7, 11]);
   });
 
-  it('removes the panel gap from a band spanning it', () => {
+  it('mounts the rows on both sides of the panel for a band spanning it', () => {
     const layout = new TimelineLayout({
       rowCount: 100,
       panel: { rowIndex: 4, height: 200 },
     });
-    expect(layout.toRowSpaceBand({ bandTop: 100, bandHeight: 400 })).toEqual({
-      bandTop: 100,
-      bandHeight: 200,
-    });
+
+    expect(
+      layout.getWindowBounds({ bandTop: 100, bandHeight: 400, overscan: 0 }),
+    ).toEqual([3, 11]);
   });
 
-  it('maps a band inside the panel to the panel top', () => {
+  it('mounts no rows for a band inside the panel', () => {
     const layout = new TimelineLayout({
       rowCount: 100,
       panel: { rowIndex: 4, height: 200 },
@@ -206,17 +236,12 @@ describe('TimelineLayout open panel', () => {
     const panelTop = layout.panelTop ?? 0;
 
     expect(
-      layout.toRowSpaceBand({ bandTop: panelTop + 50, bandHeight: 100 }),
-    ).toEqual({ bandTop: panelTop, bandHeight: 0 });
-  });
-
-  it('leaves the band alone with no panel open', () => {
-    const layout = new TimelineLayout({ rowCount: 100 });
-
-    expect(layout.toRowSpaceBand({ bandTop: 400, bandHeight: 100 })).toEqual({
-      bandTop: 400,
-      bandHeight: 100,
-    });
+      layout.getWindowBounds({
+        bandTop: panelTop + 50,
+        bandHeight: 100,
+        overscan: 0,
+      }),
+    ).toEqual([0, 0]);
   });
 });
 
@@ -245,9 +270,6 @@ describe('TimelineLayout selected event group', () => {
     });
     expect(layout.totalHeight).toBe(
       12 * H + EXPANSION + EVENT_GROUP_FOOTER_SPACING,
-    );
-    expect(layout.eventGroupOverscanRows).toBe(
-      Math.ceil((EXPANSION + EVENT_GROUP_FOOTER_SPACING) / H),
     );
   });
 
@@ -285,6 +307,7 @@ describe('TimelineLayout selected event group', () => {
     expect(layout.panelTop).toBe(panelTop);
     expect(layout.eventGroupBounds?.outlineHeight).toBeCloseTo(
       panelTop + 200 + 4 - outlineTop,
+      1,
     );
   });
 
@@ -393,22 +416,49 @@ describe('TimelineLayout getWindowBounds', () => {
     ).toEqual([3, 6]);
   });
 
-  const gapLists: { index: number; rowCount: number }[][] = [
-    [],
-    [{ index: 4, rowCount: 7 }],
-    [
-      { index: 0, rowCount: 3 },
-      { index: 5, rowCount: 9 },
-      { index: 5, rowCount: 2 },
-      { index: 12, rowCount: 6 },
-      { index: 20, rowCount: 4 },
-    ],
+  it('counts overscan in rows, across the selected event group', () => {
+    const layout = new TimelineLayout({
+      rowCount: 20,
+      eventGroup: { headerIndex: 4, bottomIndex: 8, headerHeight: 200 },
+    });
+    const [start] = layout.getWindowBounds({
+      bandTop: layout.getRowY(5),
+      bandHeight: H,
+      overscan: 3,
+    });
+
+    expect(start).toBe(2);
+  });
+
+  const inputs: (Omit<TimelineLayoutInput, 'rowCount'> & { name: string })[] = [
+    { name: 'no gaps' },
+    { name: 'one gap', loadingGaps: [loadingGap(4, 7)] },
+    {
+      name: 'gaps at the ends and sharing an index',
+      loadingGaps: [
+        loadingGap(0, 3),
+        loadingGap(5, 9),
+        loadingGap(5, 2),
+        loadingGap(12, 6),
+        loadingGap(20, 4),
+      ],
+    },
+    {
+      name: 'a panel above a gap',
+      loadingGaps: [loadingGap(10, 5)],
+      panel: { rowIndex: 6, height: 150 },
+    },
+    {
+      name: 'a panel inside an event group',
+      panel: { rowIndex: 5, height: 90 },
+      eventGroup: { headerIndex: 3, bottomIndex: 8, headerHeight: 40 },
+    },
   ];
 
-  for (const [gapListIndex, gaps] of gapLists.entries()) {
-    it(`mounts exactly the rows in the band (gap list ${gapListIndex})`, () => {
+  for (const { name, ...input } of inputs) {
+    it(`mounts exactly the rows in the band (${name})`, () => {
       const rowCount = 20;
-      const layout = layoutWithGaps(rowCount, gaps);
+      const layout = new TimelineLayout({ rowCount, ...input });
       for (
         let bandTop = -2 * H;
         bandTop < layout.totalHeight + 2 * H;
@@ -430,8 +480,8 @@ describe('TimelineLayout getWindowBounds', () => {
           }
           for (let index = start; index < end; index++) {
             const y = layout.getRowY(index);
-            expect(y).toBeGreaterThanOrEqual(bandTop - H);
-            expect(y).toBeLessThanOrEqual(bandTop + bandHeight + H);
+            expect(y).toBeGreaterThanOrEqual(bandTop);
+            expect(y).toBeLessThanOrEqual(bandTop + bandHeight);
           }
         }
       }

@@ -10,6 +10,8 @@ import type { LoadingGap, LoadingGapKind } from '../rows/timeline-rows';
 const MIN_TIMELINE_HEIGHT = 120;
 const PANEL_OFFSET = 1.33 * RADIUS;
 const EVENT_GROUP_OUTLINE_PADDING = 4;
+const FIRST_ROW_TOP = 1.5 * ROW_HEIGHT;
+const UNKNOWN_BAND_ROW_LIMIT = 100;
 
 export type OpenPanel = {
   rowIndex: number;
@@ -48,305 +50,271 @@ export type Band = {
 };
 
 /**
- * Space for rows that aren't loaded yet, or for a Run's error row, opened
- * before the row at `index`. Gaps are listed in row order; several may share
- * an index.
+ * Space that isn't a row: a Run's skeleton or error row, the details panel
+ * under the open row, or the space the selected event group's header and
+ * footer open. `rowsAbove` is how many rows sit above it.
  */
-type RowGap = {
-  index: number;
-  rowCount: number;
+type Spacer =
+  | { kind: 'gap'; rowsAbove: number; height: number; gap: LoadingGap }
+  | { kind: 'panel'; rowsAbove: number; height: number }
+  | { kind: 'eventGroupHeader'; rowsAbove: number; height: number }
+  | { kind: 'eventGroupFooter'; rowsAbove: number; height: number };
+
+/** Consecutive rows with nothing between them. */
+type RowRange = {
+  kind: 'rows';
+  firstIndex: number;
+  count: number;
+  height: number;
 };
 
-/**
- * Rows and gaps share one sequence of slots, one row tall each, slot 0 at the
- * top: row i sits at slot i plus the gap rows before it.
- */
-type SlotLayout = {
-  gaps: readonly RowGap[];
+type LayoutItem = RowRange | Spacer;
+
+type PlacedItem<Item extends LayoutItem = LayoutItem> = Item & { top: number };
+
+const SPACER_ORDER: Record<Spacer['kind'], number> = {
+  panel: 0,
+  eventGroupHeader: 1,
+  eventGroupFooter: 2,
+  gap: 3,
 };
 
-function getGapRowCount(gaps: readonly RowGap[]): number {
-  let rowCount = 0;
-  for (const gap of gaps) {
-    rowCount += gap.rowCount;
+function getSpacers({
+  loadingGaps = [],
+  panel,
+  eventGroup,
+}: TimelineLayoutInput): Spacer[] {
+  const spacers: Spacer[] = loadingGaps.map((gap) => ({
+    kind: 'gap',
+    rowsAbove: gap.index,
+    height: gap.rowCount * ROW_HEIGHT,
+    gap,
+  }));
+  if (panel) {
+    spacers.push({
+      kind: 'panel',
+      rowsAbove: panel.rowIndex + 1,
+      height: panel.height,
+    });
   }
-  return rowCount;
+  if (eventGroup) {
+    spacers.push(
+      {
+        kind: 'eventGroupHeader',
+        rowsAbove: eventGroup.headerIndex + 1,
+        height:
+          EVENT_GROUP_ROW_OVERFLOW +
+          eventGroup.headerHeight +
+          EVENT_GROUP_HEADER_SPACING,
+      },
+      {
+        kind: 'eventGroupFooter',
+        rowsAbove: eventGroup.bottomIndex + 1,
+        height: EVENT_GROUP_FOOTER_SPACING,
+      },
+    );
+  }
+  return spacers.sort(
+    (a, b) =>
+      a.rowsAbove - b.rowsAbove || SPACER_ORDER[a.kind] - SPACER_ORDER[b.kind],
+  );
 }
 
-function getSlotY(slot: number): number {
-  return (slot + 2) * ROW_HEIGHT;
-}
-
-function getRowSlot(index: number, gaps: readonly RowGap[]): number {
-  let slot = index;
-  for (const gap of gaps) {
-    if (gap.index > index) {
-      break;
+/** Rows and spacers in on-screen order, each with its top (px). */
+function placeItems(rowCount: number, spacers: Spacer[]): PlacedItem[] {
+  const items: PlacedItem[] = [];
+  let top = FIRST_ROW_TOP;
+  let rowsPlaced = 0;
+  const place = (item: LayoutItem) => {
+    items.push({ ...item, top });
+    top += item.height;
+  };
+  const placeRowsUntil = (rowIndex: number) => {
+    const count = Math.min(rowIndex, rowCount) - rowsPlaced;
+    if (count <= 0) {
+      return;
     }
-    slot += gap.rowCount;
+    place({
+      kind: 'rows',
+      firstIndex: rowsPlaced,
+      count,
+      height: count * ROW_HEIGHT,
+    });
+    rowsPlaced += count;
+  };
+  for (const spacer of spacers) {
+    placeRowsUntil(spacer.rowsAbove);
+    place(spacer);
   }
-  return slot;
+  placeRowsUntil(rowCount);
+  return items;
 }
 
-/** y (px) of the center line of the row at `index`. */
-function getRowY(index: number, slotLayout: SlotLayout): number {
-  return getSlotY(getRowSlot(index, slotLayout.gaps));
+function isRowRange(item: PlacedItem): item is PlacedItem<RowRange> {
+  return item.kind === 'rows';
 }
 
-/** Top and height (px) of the block drawn over each gap, in `gaps` order. */
-function getGapBlocks(
-  slotLayout: SlotLayout,
-): { top: number; height: number }[] {
-  let gapRowsBefore = 0;
-  return slotLayout.gaps.map(({ index, rowCount }) => {
-    const firstSlot = index + gapRowsBefore;
-    gapRowsBefore += rowCount;
-    return {
-      top: getSlotY(firstSlot) - RADIUS,
-      height: rowCount * ROW_HEIGHT + RADIUS,
-    };
-  });
+/** Index of the last item for which `isAtOrBefore` holds, or -1. */
+function findLast<Item>(
+  items: readonly Item[],
+  isAtOrBefore: (item: Item) => boolean,
+): number {
+  let low = 0;
+  let high = items.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (isAtOrBefore(items[middle])) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low - 1;
 }
 
 /**
- * The [start, end) row-index range to mount for a visible band: the inverse
- * of getRowY, solved in closed form over each run of rows between gaps.
+ * The header sits in the space its spacer opens. The outline runs from below
+ * the header to the footer's spacer, so it covers the group's rows and a panel
+ * open on any of them.
  */
-function getWindowBounds({
-  bandTop,
-  bandHeight,
-  rowCount,
-  overscan,
-  slotLayout,
-}: {
-  bandTop: number;
-  bandHeight: number;
-  rowCount: number;
-  overscan: number;
-  slotLayout: SlotLayout;
-}): [number, number] {
-  const { gaps } = slotLayout;
-  if (rowCount === 0 || !bandHeight) {
-    return [0, Math.min(rowCount, 100)];
+function getEventGroupBounds(
+  eventGroup: OpenEventGroup,
+  headerItem: PlacedItem,
+  footerItem: PlacedItem,
+): EventGroupBounds {
+  const headerTop = headerItem.top + EVENT_GROUP_ROW_OVERFLOW;
+  const outlineTop = headerTop + eventGroup.headerHeight;
+  if (eventGroup.bottomIndex === eventGroup.headerIndex) {
+    return { headerTop, outlineTop, outlineHeight: 0 };
   }
-  const yMin = bandTop - overscan * ROW_HEIGHT;
-  const yMax = bandTop + bandHeight + overscan * ROW_HEIGHT;
-  const firstSlot = Math.ceil(yMin / ROW_HEIGHT - 2);
-  const lastSlot = Math.floor(yMax / ROW_HEIGHT - 2);
-
-  let start = rowCount;
-  let end = 0;
-  const addRun = (runStart: number, runEnd: number, gapRowsBefore: number) => {
-    const visibleStart = Math.max(runStart, firstSlot - gapRowsBefore);
-    const visibleEnd = Math.min(runEnd, lastSlot - gapRowsBefore + 1);
-    if (visibleStart < visibleEnd) {
-      start = Math.min(start, visibleStart);
-      end = Math.max(end, visibleEnd);
-    }
-  };
-
-  let runStart = 0;
-  let gapRowsBefore = 0;
-  for (const gap of gaps) {
-    const runEnd = Math.min(gap.index, rowCount);
-    if (runStart < runEnd) {
-      addRun(runStart, runEnd, gapRowsBefore);
-      runStart = runEnd;
-    }
-    gapRowsBefore += gap.rowCount;
-  }
-  addRun(runStart, rowCount, gapRowsBefore);
-
-  return start >= end ? [0, 0] : [start, end];
-}
-
-// Rows below an open details panel are translated down by panelHeight. Convert
-// the visible display-space band back to row-space before choosing which rows
-// to mount, so the panel is not mistaken for additional row viewport.
-function removePanelGapFromBand({
-  bandHeight,
-  bandTop,
-  panelHeight,
-  panelTop,
-}: {
-  bandHeight: number;
-  bandTop: number;
-  panelHeight: number;
-  panelTop: number | null;
-}): { bandHeight: number; bandTop: number } {
-  if (panelTop === null || panelHeight <= 0) return { bandHeight, bandTop };
-
-  const panelBottom = panelTop + panelHeight;
-  const toRowSpace = (displayY: number) => {
-    if (displayY <= panelTop) return displayY;
-    if (displayY >= panelBottom) return displayY - panelHeight;
-    return panelTop;
-  };
-  const rowTop = toRowSpace(bandTop);
-  const rowBottom = toRowSpace(bandTop + bandHeight);
-
   return {
-    bandHeight: Math.max(0, rowBottom - rowTop),
-    bandTop: rowTop,
+    headerTop,
+    outlineTop,
+    outlineHeight: footerItem.top + EVENT_GROUP_OUTLINE_PADDING - outlineTop,
   };
 }
 
 /**
- * Row geometry for one render of the timeline: where each row sits, a block
- * for each Run's unloaded rows or error row, and the extra space an open details panel
- * or a selected event group takes. Rows are positioned by index, index 0 at
- * the top; a row's y is the center line of its dots, in px from the top of
- * the canvas.
+ * Geometry for one render of the timeline. Rows, loading gaps, the details
+ * panel and the selected event group's header and footer are laid out as one
+ * list of items in on-screen order, each placed below the one before it. Rows
+ * are positioned by index, index 0 at the top; a row's y is the center line of
+ * its dots, in px from the top of the canvas.
  */
 export class TimelineLayout {
   readonly totalHeight: number;
   readonly panelTop: number | null;
   readonly gapBlocks: GapBlock[];
   readonly eventGroupBounds: EventGroupBounds | undefined;
-  readonly eventGroupOverscanRows: number;
 
   private readonly _rowCount: number;
-  private readonly _slotLayout: SlotLayout;
-  private readonly _panel: OpenPanel | undefined;
-  private readonly _eventGroup: OpenEventGroup | undefined;
-  private readonly _eventGroupExpansionHeight: number;
+  private readonly _rowRanges: PlacedItem<RowRange>[];
 
-  constructor({
-    rowCount,
-    loadingGaps = [],
-    panel,
-    eventGroup,
-  }: TimelineLayoutInput) {
+  constructor(input: TimelineLayoutInput) {
+    const { rowCount, eventGroup } = input;
+    const items = placeItems(rowCount, getSpacers(input));
     this._rowCount = rowCount;
-    const gapRowCount = getGapRowCount(loadingGaps);
-    this._slotLayout = { gaps: loadingGaps };
-    this._panel = panel;
-    this._eventGroup = eventGroup;
-    this._eventGroupExpansionHeight = eventGroup
-      ? EVENT_GROUP_ROW_OVERFLOW +
-        eventGroup.headerHeight +
-        EVENT_GROUP_HEADER_SPACING
-      : 0;
+    this._rowRanges = items.filter(isRowRange);
 
-    const eventGroupExtraHeight = eventGroup
-      ? this._eventGroupExpansionHeight + EVENT_GROUP_FOOTER_SPACING
-      : 0;
-    this.eventGroupOverscanRows = Math.ceil(eventGroupExtraHeight / ROW_HEIGHT);
-    this.totalHeight =
-      Math.max(ROW_HEIGHT * (rowCount + gapRowCount + 2), MIN_TIMELINE_HEIGHT) +
-      (panel?.height ?? 0) +
-      eventGroupExtraHeight;
+    let contentBottom = FIRST_ROW_TOP;
+    let spacingHeight = 0;
+    let panelItem: PlacedItem | undefined;
+    let headerItem: PlacedItem | undefined;
+    let footerItem: PlacedItem | undefined;
+    this.gapBlocks = [];
+    for (const item of items) {
+      contentBottom = item.top + item.height;
+      switch (item.kind) {
+        case 'rows':
+          break;
+        case 'gap':
+          this.gapBlocks.push({
+            runId: item.gap.runId,
+            kind: item.gap.kind,
+            top: item.top + ROW_HEIGHT / 2 - RADIUS,
+            height: item.height + RADIUS,
+          });
+          break;
+        case 'panel':
+          spacingHeight += item.height;
+          panelItem = item;
+          break;
+        case 'eventGroupHeader':
+          spacingHeight += item.height;
+          headerItem = item;
+          break;
+        case 'eventGroupFooter':
+          spacingHeight += item.height;
+          footerItem = item;
+          break;
+      }
+    }
 
-    this.panelTop = panel
-      ? this._getBaseRowY(panel.rowIndex) +
-        this._getEventGroupShift(panel.rowIndex) +
-        PANEL_OFFSET
+    this.totalHeight = Math.max(
+      contentBottom + ROW_HEIGHT / 2,
+      MIN_TIMELINE_HEIGHT + spacingHeight,
+    );
+    this.panelTop = panelItem
+      ? panelItem.top - ROW_HEIGHT / 2 + PANEL_OFFSET
       : null;
-    this.gapBlocks = getGapBlocks(this._slotLayout).map((block, index) => ({
-      runId: loadingGaps[index].runId,
-      kind: loadingGaps[index].kind,
-      ...block,
-    }));
-    this.eventGroupBounds = this._buildEventGroupBounds();
+    this.eventGroupBounds =
+      eventGroup && headerItem && footerItem
+        ? getEventGroupBounds(eventGroup, headerItem, footerItem)
+        : undefined;
   }
 
   getRowY(index: number): number {
-    return (
-      this._getBaseRowY(index) +
-      this._getPanelShift(index) +
-      this._getEventGroupShift(index)
-    );
+    const range =
+      this._rowRanges[
+        findLast(this._rowRanges, (candidate) => candidate.firstIndex <= index)
+      ];
+    return range.top + (index - range.firstIndex + 0.5) * ROW_HEIGHT;
   }
 
-  toRowSpaceBand(band: Band): Band {
-    return removePanelGapFromBand({
-      ...band,
-      panelHeight: this._panel?.height ?? 0,
-      panelTop: this.panelTop,
-    });
-  }
-
+  /**
+   * The [start, end) row-index range to mount: every row whose center line is
+   * in the band, plus `overscan` rows on each side.
+   */
   getWindowBounds({
     bandTop,
     bandHeight,
     overscan,
   }: Band & { overscan: number }): [number, number] {
-    return getWindowBounds({
-      bandTop,
-      bandHeight,
-      overscan,
-      rowCount: this._rowCount,
-      slotLayout: this._slotLayout,
+    const rowCount = this._rowCount;
+    if (rowCount === 0 || !bandHeight) {
+      return [0, Math.min(rowCount, UNKNOWN_BAND_ROW_LIMIT)];
+    }
+    const firstVisible = this._countRowsAbove(bandTop, {
+      includeRowAtY: false,
     });
-  }
-
-  private _getBaseRowY(index: number): number {
-    return getRowY(index, this._slotLayout);
-  }
-
-  private _isBelow(index: number, anchorIndex: number): boolean {
-    if (anchorIndex < 0) {
-      return false;
+    const endVisible = this._countRowsAbove(bandTop + bandHeight, {
+      includeRowAtY: true,
+    });
+    if (firstVisible >= endVisible) {
+      return [0, 0];
     }
-    return index > anchorIndex;
+    return [
+      Math.max(0, firstVisible - overscan),
+      Math.min(rowCount, endVisible + overscan),
+    ];
   }
 
-  private _getPanelShift(index: number): number {
-    if (!this._panel || this._panel.height === 0) {
+  /** How many rows have their center line above `y` (or at it, if included). */
+  private _countRowsAbove(
+    y: number,
+    { includeRowAtY }: { includeRowAtY: boolean },
+  ): number {
+    const range =
+      this._rowRanges[
+        findLast(this._rowRanges, (candidate) => candidate.top <= y)
+      ];
+    if (!range) {
       return 0;
     }
-    return this._isBelow(index, this._panel.rowIndex) ? this._panel.height : 0;
-  }
-
-  private _getEventGroupShift(index: number): number {
-    if (!this._eventGroup) {
-      return 0;
-    }
-    const { headerIndex, bottomIndex } = this._eventGroup;
-    return (
-      (this._isBelow(index, headerIndex)
-        ? this._eventGroupExpansionHeight
-        : 0) +
-      (this._isBelow(index, bottomIndex) ? EVENT_GROUP_FOOTER_SPACING : 0)
-    );
-  }
-
-  private _buildEventGroupBounds(): EventGroupBounds | undefined {
-    if (!this._eventGroup) {
-      return undefined;
-    }
-    const { headerIndex, bottomIndex, headerHeight } = this._eventGroup;
-    const headerTop =
-      this._getBaseRowY(headerIndex) +
-      this._getPanelShift(headerIndex) +
-      ROW_HEIGHT / 2 +
-      EVENT_GROUP_ROW_OVERFLOW;
-    let bottom = headerTop + headerHeight;
-    if (bottomIndex !== headerIndex) {
-      bottom = Math.max(
-        bottom,
-        this.getRowY(bottomIndex) +
-          ROW_HEIGHT / 2 +
-          EVENT_GROUP_OUTLINE_PADDING,
-      );
-    }
-    const panel = this._panel;
-    if (
-      panel &&
-      this.panelTop !== null &&
-      panel.height > 0 &&
-      this._isBelow(panel.rowIndex, headerIndex) &&
-      !this._isBelow(panel.rowIndex, bottomIndex)
-    ) {
-      bottom = Math.max(
-        bottom,
-        this.panelTop + panel.height + EVENT_GROUP_OUTLINE_PADDING,
-      );
-    }
-    return {
-      headerTop,
-      outlineTop: headerTop + headerHeight,
-      outlineHeight: Math.max(0, bottom - headerTop - headerHeight),
-    };
+    const rowsFromRangeTop = (y - range.top) / ROW_HEIGHT - 0.5;
+    const rowsAbove = includeRowAtY
+      ? Math.floor(rowsFromRangeTop) + 1
+      : Math.ceil(rowsFromRangeTop);
+    return range.firstIndex + Math.min(range.count, Math.max(0, rowsAbove));
   }
 }

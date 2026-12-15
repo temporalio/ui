@@ -268,8 +268,6 @@
     }),
   );
 
-  const windowOverscan = $derived(OVERSCAN + layout.eventGroupOverscanRows);
-
   const timelineHeight = $derived(layout.totalHeight);
   const AXIS_LABEL_ZONE = 150;
   const svgHeight = $derived(timelineHeight + AXIS_LABEL_ZONE);
@@ -288,12 +286,11 @@
     visibleBand ? visibleBand[1] - visibleBand[0] : timelineHeight,
   );
 
-  const rowWindowBand = $derived.by(() => {
-    const band = visibleBand;
-    return layout.toRowSpaceBand({
-      bandTop: band ? band[0] : 0,
-      bandHeight: band ? band[1] - band[0] : Math.min(svgHeight, 1000),
-    });
+  const rowWindowBand = $derived({
+    bandTop: visibleBand ? visibleBand[0] : 0,
+    bandHeight: visibleBand
+      ? visibleBand[1] - visibleBand[0]
+      : Math.min(svgHeight, 1000),
   });
 
   let scroller: HTMLElement | null = null;
@@ -371,7 +368,7 @@
   const [windowStart, windowEnd] = $derived.by(() => {
     return layout.getWindowBounds({
       ...rowWindowBand,
-      overscan: windowOverscan,
+      overscan: OVERSCAN,
     });
   });
 
@@ -383,7 +380,7 @@
   const poolSize = $derived.by(() => {
     return (
       Math.ceil(rowWindowBand.bandHeight / ROW_HEIGHT) +
-      2 * windowOverscan +
+      2 * OVERSCAN +
       POOL_SLACK
     );
   });
@@ -715,7 +712,7 @@
           {/if}
         {/each}
 
-        <!-- Last child so it paints above rows; onHeight feeds the layout's panel shift. -->
+        <!-- Last child so it paints above rows; onHeight sizes the panel's space in the layout. -->
         {#if !readOnly && activeGroup && activeRun && layout.panelTop !== null}
           <GroupDetailsRow
             y={layout.panelTop}
