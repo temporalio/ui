@@ -53,9 +53,32 @@
   }: Props = $props();
 
   let modalElement = $state<HTMLDialogElement>();
+  let releaseClickGuard: (() => void) | undefined;
+
+  const swallowClick = (event: MouseEvent) => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+
+  // The page is no longer inert once close() runs, but the modal is still on
+  // screen while it fades out, so clicks during the fade must not reach it.
+  const guardClicksWhileClosing = () => {
+    releaseClickGuard?.();
+    const transitions = modalElement?.getAnimations() ?? [];
+    if (!transitions.length) return;
+
+    window.addEventListener('click', swallowClick, true);
+    const release = () => {
+      window.removeEventListener('click', swallowClick, true);
+      if (releaseClickGuard === release) releaseClickGuard = undefined;
+    };
+    releaseClickGuard = release;
+    Promise.allSettled(transitions.map((t) => t.finished)).then(release);
+  };
 
   const toggleModal = (open: boolean, modal: HTMLDialogElement | undefined) => {
     if (open) {
+      releaseClickGuard?.();
       modal?.showModal();
     } else {
       modal?.close();
@@ -66,10 +89,13 @@
     toggleModal(open, modalElement);
   });
 
+  $effect(() => () => releaseClickGuard?.());
+
   // Escape, backdrop, the close icon, the cancel button and the parent flipping
   // `open` all end up here via the dialog's native close event.
   const handleClose = () => {
     error = '';
+    guardClicksWhileClosing();
     if (!open) return; // the parent already closed us, the user did not cancel
     open = false;
     onCancelModal?.();
