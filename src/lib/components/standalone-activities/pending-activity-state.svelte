@@ -21,6 +21,8 @@
     PENDING_ACTIVITY_STATE_PAUSED: 'standalone-activities.run-state-paused',
     PENDING_ACTIVITY_STATE_PAUSE_REQUESTED:
       'standalone-activities.run-state-pause-requested',
+    PENDING_ACTIVITY_STATE_HANDED_OFF:
+      'standalone-activities.run-state-handed-off',
   };
 
   const stateColors: Record<PendingActivityState, string> = {
@@ -30,6 +32,7 @@
     PENDING_ACTIVITY_STATE_CANCEL_REQUESTED: 'bg-surface-warning text-warning',
     PENDING_ACTIVITY_STATE_PAUSED: 'bg-surface-warning text-warning',
     PENDING_ACTIVITY_STATE_PAUSE_REQUESTED: 'bg-surface-warning text-warning',
+    PENDING_ACTIVITY_STATE_HANDED_OFF: 'bg-surface-warning text-warning',
   };
 
   let { runState, class: className, ...rest }: Props = $props();

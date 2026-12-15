@@ -15,7 +15,8 @@ export type ActivityExecutionStatus =
   keyof typeof import('@temporalio/proto').temporal.api.enums.v1.ActivityExecutionStatus;
 
 export type PendingActivityState =
-  keyof typeof import('@temporalio/proto').temporal.api.enums.v1.PendingActivityState;
+  | keyof typeof import('@temporalio/proto').temporal.api.enums.v1.PendingActivityState
+  | 'PENDING_ACTIVITY_STATE_HANDED_OFF'; // TODO: remove once the proto enum includes this state
 
 export type ActivityIdReusePolicy =
   keyof typeof import('@temporalio/proto').temporal.api.enums.v1.ActivityIdReusePolicy;
@@ -79,6 +80,8 @@ export interface ActivityExecutionInfo extends Omit<
   | 'executionTime'
   | 'startDelay'
   | 'lastFailure'
+  | 'handoffTime'
+  | 'handoffOptions'
 > {
   status: ActivityExecutionStatus;
   runState?: PendingActivityState;
@@ -95,6 +98,12 @@ export interface ActivityExecutionInfo extends Omit<
   sdkVersion?: string;
   executionTime?: string;
   startDelay?: string;
+  handoffTime?: string | null;
+  handoffOptions?: {
+    startToHandoffTimeout?: string | null;
+    handoffToCloseTimeout?: string | null;
+    heartbeatTimeout?: string | null;
+  } | null;
   startedByPrincipal?: ResolvedPrincipal | null;
   lastWorkerPrincipal?: ResolvedPrincipal | null;
   closedByPrincipal?: ResolvedPrincipal | null;
