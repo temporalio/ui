@@ -15,7 +15,7 @@
   import type { WorkflowEvents } from '$lib/types/events';
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getIdentity } from '$lib/utilities/core-context';
-  import { getResetErrorMessage } from '$lib/utilities/get-reset-error-message';
+  import { isNetworkError } from '$lib/utilities/is-network-error';
   import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   interface Props {
@@ -49,6 +49,16 @@
     excludeUpdates = false;
     $eventId = '';
     reason = '';
+  };
+
+  const getResetErrorMessage = (err: unknown): string => {
+    if (!isNetworkError(err) || !err.message) {
+      return translate('common.unknown-error');
+    }
+    if (err.message.includes('must be at the boundary')) {
+      return translate('workflows.reset-event-not-at-boundary');
+    }
+    return err.message;
   };
 
   const reset = async () => {
