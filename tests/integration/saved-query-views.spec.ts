@@ -53,6 +53,12 @@ const selectCustomView = async (page: Page, testId: string) => {
   await page.getByTestId(testId).click();
 };
 
+const confirmViewModal = async (page: Page, label: string) => {
+  const modal = page.getByLabel(label);
+  await modal.getByTestId('confirm-modal-button').click();
+  await expect(modal).toBeHidden();
+};
+
 const getLastViewedSavedQueryIds = (page: Page) =>
   page.evaluate(() =>
     JSON.parse(localStorage.getItem('last-viewed-saved-query-ids') ?? '{}'),
@@ -200,10 +206,7 @@ test.describe('Saved Query Views', () => {
 
     await page.getByTestId('create-view-button').click();
     await page.getByTestId('workflow-save-view-modal-input').fill('My View');
-    await page
-      .getByLabel('Save as New View')
-      .getByTestId('confirm-modal-button')
-      .click();
+    await confirmViewModal(page, 'Save as New View');
 
     await expect
       .poll(() => getQueryParam(page.url()))
@@ -227,10 +230,7 @@ test.describe('Saved Query Views', () => {
     await page.getByTestId('edit-view-button').click();
 
     await page.getByTestId('workflow-edit-view-modal-input').fill('My View 2');
-    await page
-      .getByLabel('Edit View')
-      .getByTestId('confirm-modal-button')
-      .click();
+    await confirmViewModal(page, 'Edit View');
 
     await expectSelectedView(page, 'My View 2');
     await expect
@@ -264,10 +264,7 @@ test.describe('Saved Query Views', () => {
     await page
       .getByTestId('workflow-save-view-modal-input')
       .fill('Original view');
-    await page
-      .getByLabel('Save as New View')
-      .getByTestId('confirm-modal-button')
-      .click();
+    await confirmViewModal(page, 'Save as New View');
 
     await expect
       .poll(() => getQueryParam(page.url()))
@@ -378,10 +375,7 @@ test.describe('Saved Query Views', () => {
     await page
       .getByTestId('workflow-edit-view-modal-input')
       .fill('Updated First View');
-    await page
-      .getByLabel('Edit View')
-      .getByTestId('confirm-modal-button')
-      .click();
+    await confirmViewModal(page, 'Edit View');
     await expect(lastViewedView).toContainText('Updated First View');
 
     await page.getByTestId('all').click();
@@ -416,10 +410,7 @@ test.describe('Saved Query Views', () => {
 
     await page.getByTestId('create-view-button').click();
     await page.getByTestId('workflow-save-view-modal-input').fill('My View');
-    await page
-      .getByLabel('Save as New View')
-      .getByTestId('confirm-modal-button')
-      .click();
+    await confirmViewModal(page, 'Save as New View');
 
     await expectSelectedView(page, 'My View');
     await expect(page.getByTestId('save-view-button')).toHaveCount(0);
@@ -627,10 +618,7 @@ test.describe('Saved Query Views', () => {
 
     await page.getByTestId('create-view-button').click();
     await page.getByTestId('workflow-save-view-modal-input').fill('My View');
-    await page
-      .getByLabel('Save as New View')
-      .getByTestId('confirm-modal-button')
-      .click();
+    await confirmViewModal(page, 'Save as New View');
 
     await expectSelectedView(page, 'My View');
 
