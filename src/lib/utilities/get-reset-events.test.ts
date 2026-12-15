@@ -114,6 +114,22 @@ describe('getResetEvents', () => {
     expect(resetEventIds(history)).toEqual([]);
   });
 
+  it('returns a signal after a failed workflow task when earlier history is not loaded', () => {
+    const history = [
+      ...toHistory(['WorkflowExecutionStarted', 'WorkflowTaskScheduled']),
+      ...toHistory(
+        [
+          'WorkflowTaskStarted',
+          'WorkflowTaskFailed',
+          'WorkflowExecutionSignaled',
+        ],
+        50,
+      ),
+    ];
+
+    expect(resetEventIds(history)).toEqual(['50', '51', '52']);
+  });
+
   it('falls back to the event type when the previous event is not loaded', () => {
     const history = [
       ...toHistory(['WorkflowExecutionStarted', 'WorkflowTaskScheduled']),
