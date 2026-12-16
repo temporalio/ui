@@ -143,6 +143,10 @@ describe('toOutboundLinkRow', () => {
         'temporal.api.workflowservice.v1.SignalWithStartWorkflowExecutionRequest',
       ),
     );
+    scheduled.nexusOperationScheduledEventAttributes = {
+      ...scheduled.nexusOperationScheduledEventAttributes,
+      service: 'temporal.api.workflowservice.v1.WorkflowService',
+    };
     const completed = {
       id: '6',
       name: 'NexusOperationCompleted',

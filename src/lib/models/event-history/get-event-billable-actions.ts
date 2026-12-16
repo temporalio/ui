@@ -1,4 +1,5 @@
-import { SYSTEM_NEXUS_ENDPOINT } from '$lib/system-nexus-endpoints/types';
+import { systemNexusEventType } from '$lib/system-nexus-endpoints';
+import { signalWithStartWorkflow } from '$lib/system-nexus-endpoints/signal-with-start-workflow/definition';
 import type { WorkflowEvent } from '$lib/types/events';
 import { isWorkflowTaskFailedEventDueToReset } from '$lib/utilities/get-workflow-task-failed-event';
 import {
@@ -42,12 +43,8 @@ export const getEventBillableActions = (
     // Don't charge for signaled with start workflows
     if (isWorkflowExecutionSignaledEvent(event) && event.id !== '2') return 1;
     if (isNexusOperationScheduledEvent(event)) {
-      const { endpoint, service, operation } =
-        event.nexusOperationScheduledEventAttributes ?? {};
       if (
-        endpoint === SYSTEM_NEXUS_ENDPOINT &&
-        service === 'temporal.api.workflowservice.v1.WorkflowService' &&
-        operation === 'SignalWithStartWorkflowExecution'
+        systemNexusEventType(event) === signalWithStartWorkflow.operationName
       ) {
         // Successful operations are counted by the target workflow's start or signal event.
         // Skip the caller's scheduled event to avoid counting the action twice.

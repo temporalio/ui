@@ -73,6 +73,7 @@ const targetFromSignalLink = (
 
 export const signalWithStartWorkflow: SystemNexusOperationDefinition = {
   kind: 'signal-with-start-workflow',
+  serviceName: 'temporal.api.workflowservice.v1.WorkflowService',
   operationName: 'SignalWithStartWorkflowExecution',
   requestMessageType: REQUEST_MESSAGE_TYPE,
   responseMessageType: RESPONSE_MESSAGE_TYPE,

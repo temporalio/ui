@@ -424,6 +424,30 @@ describe('systemNexusEventType', () => {
       ),
     ).toBeNull();
   });
+
+  it.each([
+    { name: 'another', service: 'another-service' },
+    {
+      name: 'a different version of the',
+      service: 'temporal.api.workflowservice.v2.WorkflowService',
+    },
+    { name: 'an empty', service: '' },
+    { name: 'a missing', service: undefined },
+  ])('does not recognize $name service', ({ service }) => {
+    const event = scheduledEvent({ workflowId: 'target-workflow-id' });
+    event.nexusOperationScheduledEventAttributes = {
+      ...event.nexusOperationScheduledEventAttributes,
+      service,
+    };
+
+    expect(systemNexusEventType(event)).toBeNull();
+    expect(resolveSystemNexusEvent(event)).toBeNull();
+    expect(
+      resolveSystemNexusEvent(completedEvent({ runId: 'target-run-id' }), {
+        initiatingEvent: event,
+      }),
+    ).toBeNull();
+  });
 });
 
 describe('systemNexusTargetLink', () => {
