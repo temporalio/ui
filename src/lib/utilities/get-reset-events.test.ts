@@ -77,7 +77,7 @@ describe('getResetEvents', () => {
     expect(resetEventIds(history)).toEqual(['3', '4', '5']);
   });
 
-  it('returns a signal recorded while a failed workflow task is retried', () => {
+  it('skips a signal flushed with a failed workflow task', () => {
     const history = toHistory([
       'WorkflowExecutionStarted',
       'WorkflowTaskScheduled',
@@ -89,7 +89,106 @@ describe('getResetEvents', () => {
       'WorkflowTaskFailed',
     ]);
 
-    expect(resetEventIds(history)).toEqual(['3', '4', '5', '7', '8']);
+    expect(resetEventIds(history)).toEqual(['3', '4', '7', '8']);
+  });
+
+  it('returns a signal recorded after a failed task was rescheduled', () => {
+    const history = toHistory([
+      'WorkflowExecutionStarted',
+      'WorkflowTaskScheduled',
+      'WorkflowTaskStarted',
+      'WorkflowTaskFailed',
+      'WorkflowTaskScheduled',
+      'WorkflowExecutionSignaled',
+      'WorkflowTaskStarted',
+      'WorkflowTaskCompleted',
+    ]);
+
+    expect(resetEventIds(history)).toEqual(['3', '4', '6', '7', '8']);
+  });
+
+  it('skips chained buffered events flushed with a failed workflow task', () => {
+    const history = toHistory([
+      'WorkflowExecutionStarted',
+      'WorkflowTaskScheduled',
+      'WorkflowTaskStarted',
+      'WorkflowTaskFailed',
+      'WorkflowExecutionSignaled',
+      'TimerFired',
+      'WorkflowTaskScheduled',
+      'WorkflowTaskStarted',
+      'WorkflowTaskCompleted',
+    ]);
+
+    expect(resetEventIds(history)).toEqual(['3', '4', '8', '9']);
+  });
+
+  it('skips a transient activity started event written with its result', () => {
+    const history = [
+      ...toHistory([
+        'WorkflowExecutionStarted',
+        'WorkflowTaskScheduled',
+        'WorkflowTaskStarted',
+        'WorkflowTaskCompleted',
+      ]),
+      {
+        id: '5',
+        eventId: '5',
+        eventType: 'ActivityTaskScheduled',
+        activityTaskScheduledEventAttributes: {
+          retryPolicy: { maximumAttempts: 3 },
+        },
+      } as unknown as WorkflowEvent,
+      ...toHistory(['WorkflowTaskScheduled'], 6),
+      {
+        id: '7',
+        eventId: '7',
+        eventType: 'ActivityTaskStarted',
+        activityTaskStartedEventAttributes: { scheduledEventId: '5' },
+      } as unknown as WorkflowEvent,
+      {
+        id: '8',
+        eventId: '8',
+        eventType: 'ActivityTaskCompleted',
+        activityTaskCompletedEventAttributes: { scheduledEventId: '5' },
+      } as unknown as WorkflowEvent,
+      ...toHistory(['WorkflowTaskStarted', 'WorkflowTaskCompleted'], 9),
+    ];
+
+    expect(resetEventIds(history)).toEqual(['3', '4', '8', '9', '10']);
+  });
+
+  it('returns an activity started event recorded in its own batch', () => {
+    const history = [
+      ...toHistory([
+        'WorkflowExecutionStarted',
+        'WorkflowTaskScheduled',
+        'WorkflowTaskStarted',
+        'WorkflowTaskCompleted',
+      ]),
+      {
+        id: '5',
+        eventId: '5',
+        eventType: 'ActivityTaskScheduled',
+        activityTaskScheduledEventAttributes: {},
+      } as unknown as WorkflowEvent,
+      ...toHistory(['WorkflowTaskScheduled'], 6),
+      {
+        id: '7',
+        eventId: '7',
+        eventType: 'ActivityTaskStarted',
+        activityTaskStartedEventAttributes: { scheduledEventId: '5' },
+      } as unknown as WorkflowEvent,
+      {
+        id: '8',
+        eventId: '8',
+        eventType: 'ActivityTaskCompleted',
+        activityTaskCompletedEventAttributes: { scheduledEventId: '5' },
+      } as unknown as WorkflowEvent,
+      ...toHistory(['WorkflowTaskStarted', 'WorkflowTaskCompleted'], 9),
+    ];
+
+    expect(resetEventIds(history)).toEqual(['3', '4', '7', '8', '9', '10']);
   });
 
   it('returns nothing after a completed workflow task until the next one is scheduled', () => {
@@ -114,7 +213,7 @@ describe('getResetEvents', () => {
     expect(resetEventIds(history)).toEqual([]);
   });
 
-  it('returns a signal after a failed workflow task when earlier history is not loaded', () => {
+  it('skips a signal flushed with a failed workflow task when earlier history is not loaded', () => {
     const history = [
       ...toHistory(['WorkflowExecutionStarted', 'WorkflowTaskScheduled']),
       ...toHistory(
@@ -127,16 +226,16 @@ describe('getResetEvents', () => {
       ),
     ];
 
-    expect(resetEventIds(history)).toEqual(['50', '51', '52']);
+    expect(resetEventIds(history)).toEqual(['50', '51']);
   });
 
-  it('returns a signal after a timed out workflow task when earlier history is not loaded', () => {
+  it('skips a signal flushed with a timed out workflow task when earlier history is not loaded', () => {
     const history = [
       ...toHistory(['WorkflowExecutionStarted', 'WorkflowTaskScheduled']),
       ...toHistory(['WorkflowTaskTimedOut', 'WorkflowExecutionSignaled'], 40),
     ];
 
-    expect(resetEventIds(history)).toEqual(['40', '41']);
+    expect(resetEventIds(history)).toEqual(['40']);
   });
 
   it('skips a signal after a completed workflow task when earlier history is not loaded', () => {
