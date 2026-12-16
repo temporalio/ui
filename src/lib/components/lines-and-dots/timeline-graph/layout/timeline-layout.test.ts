@@ -34,6 +34,7 @@ describe('TimelineLayout rows and height', () => {
   it('places rows from the top with no loading gap', () => {
     const layout = new TimelineLayout({ rowCount: 3 });
 
+    expect(layout.workflowRowY).toBe(H);
     expect(layout.getRowY(0)).toBe(2 * H);
     expect(layout.getRowY(2)).toBe(4 * H);
     expect(layout.gapBlocks).toEqual([]);

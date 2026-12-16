@@ -10,7 +10,7 @@ import type { LoadingGap, LoadingGapKind } from '../rows/timeline-rows';
 const MIN_TIMELINE_HEIGHT = 120;
 const PANEL_OFFSET = 1.33 * RADIUS;
 const EVENT_GROUP_OUTLINE_PADDING = 4;
-const FIRST_ROW_TOP = 1.5 * ROW_HEIGHT;
+const CANVAS_TOP_PADDING = ROW_HEIGHT / 2;
 const UNKNOWN_BAND_ROW_LIMIT = 100;
 
 export type OpenPanel = {
@@ -50,11 +50,13 @@ export type Band = {
 };
 
 /**
- * Space that isn't a row: a Run's skeleton or error row, the details panel
- * under the open row, or the space the selected event group's header and
- * footer open. `rowsAbove` is how many rows sit above it.
+ * Space that isn't a row: the workflow row at the top, a Run's skeleton or
+ * error row, the details panel under the open row, or the space the selected
+ * event group's header and footer open. `rowsAbove` is how many rows sit above
+ * it.
  */
 type Spacer =
+  | { kind: 'workflowRow'; rowsAbove: 0; height: number }
   | { kind: 'gap'; rowsAbove: number; height: number; gap: LoadingGap }
   | { kind: 'panel'; rowsAbove: number; height: number }
   | { kind: 'eventGroupHeader'; rowsAbove: number; height: number }
@@ -73,10 +75,11 @@ type LayoutItem = RowRange | Spacer;
 type PlacedItem<Item extends LayoutItem = LayoutItem> = Item & { top: number };
 
 const SPACER_ORDER: Record<Spacer['kind'], number> = {
-  panel: 0,
-  eventGroupHeader: 1,
-  eventGroupFooter: 2,
-  gap: 3,
+  workflowRow: 0,
+  panel: 1,
+  eventGroupHeader: 2,
+  eventGroupFooter: 3,
+  gap: 4,
 };
 
 function getSpacers({
@@ -84,12 +87,17 @@ function getSpacers({
   panel,
   eventGroup,
 }: TimelineLayoutInput): Spacer[] {
-  const spacers: Spacer[] = loadingGaps.map((gap) => ({
-    kind: 'gap',
-    rowsAbove: gap.index,
-    height: gap.rowCount * ROW_HEIGHT,
-    gap,
-  }));
+  const spacers: Spacer[] = [
+    { kind: 'workflowRow', rowsAbove: 0, height: ROW_HEIGHT },
+  ];
+  for (const gap of loadingGaps) {
+    spacers.push({
+      kind: 'gap',
+      rowsAbove: gap.index,
+      height: gap.rowCount * ROW_HEIGHT,
+      gap,
+    });
+  }
   if (panel) {
     spacers.push({
       kind: 'panel',
@@ -123,7 +131,7 @@ function getSpacers({
 /** Rows and spacers in on-screen order, each with its top (px). */
 function placeItems(rowCount: number, spacers: Spacer[]): PlacedItem[] {
   const items: PlacedItem[] = [];
-  let top = FIRST_ROW_TOP;
+  let top = CANVAS_TOP_PADDING;
   let rowsPlaced = 0;
   const place = (item: LayoutItem) => {
     items.push({ ...item, top });
@@ -195,14 +203,15 @@ function getEventGroupBounds(
 }
 
 /**
- * Geometry for one render of the timeline. Rows, loading gaps, the details
- * panel and the selected event group's header and footer are laid out as one
- * list of items in on-screen order, each placed below the one before it. Rows
- * are positioned by index, index 0 at the top; a row's y is the center line of
- * its dots, in px from the top of the canvas.
+ * Geometry for one render of the timeline. The workflow row, rows, loading
+ * gaps, the details panel and the selected event group's header and footer are
+ * laid out as one list of items in on-screen order, each placed below the one
+ * before it. Rows are positioned by index, index 0 at the top; a row's y is the
+ * center line of its dots, in px from the top of the canvas.
  */
 export class TimelineLayout {
   readonly totalHeight: number;
+  readonly workflowRowY: number;
   readonly panelTop: number | null;
   readonly gapBlocks: GapBlock[];
   readonly eventGroupBounds: EventGroupBounds | undefined;
@@ -216,8 +225,9 @@ export class TimelineLayout {
     this._rowCount = rowCount;
     this._rowRanges = items.filter(isRowRange);
 
-    let contentBottom = FIRST_ROW_TOP;
+    let contentBottom = CANVAS_TOP_PADDING;
     let spacingHeight = 0;
+    let workflowRowY = 0;
     let panelItem: PlacedItem | undefined;
     let headerItem: PlacedItem | undefined;
     let footerItem: PlacedItem | undefined;
@@ -226,6 +236,9 @@ export class TimelineLayout {
       contentBottom = item.top + item.height;
       switch (item.kind) {
         case 'rows':
+          break;
+        case 'workflowRow':
+          workflowRowY = item.top + item.height / 2;
           break;
         case 'gap':
           this.gapBlocks.push({
@@ -250,6 +263,7 @@ export class TimelineLayout {
       }
     }
 
+    this.workflowRowY = workflowRowY;
     this.totalHeight = Math.max(
       contentBottom + ROW_HEIGHT / 2,
       MIN_TIMELINE_HEIGHT + spacingHeight,

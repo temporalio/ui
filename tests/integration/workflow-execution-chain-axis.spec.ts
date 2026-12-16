@@ -14,17 +14,17 @@ const card = (page: Page, runId: string) =>
 
 const segments = (page: Page) => page.getByTestId('workflow-row-segment');
 
-const boundaries = (page: Page) => page.getByTestId('run-boundary');
-
-const boundary = (page: Page, runId: string) =>
-  page.locator(`[data-testid="run-boundary"][data-run-id="${runId}"]`);
+const runSegment = (page: Page, runId: string) =>
+  page.getByRole('img', {
+    name: new RegExp(`^Workflow chain-workflow, run ${runId}: `),
+  });
 
 const idleTimeToggle = (page: Page) => page.getByTestId('toggle-idle-time');
 
-const leftOf = async (page: Page, runId: string) => {
-  const box = await boundary(page, runId).boundingBox();
+const segmentStartOf = async (page: Page, runId: string) => {
+  const box = await runSegment(page, runId).locator('.tl-line').boundingBox();
   if (!box) {
-    throw new Error(`Boundary for ${runId} has no box`);
+    throw new Error(`Workflow row segment for ${runId} has no box`);
   }
   return box.x;
 };
@@ -75,52 +75,34 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('Workflow execution chain timeline axis', () => {
-  test('a range of one shows one workflow row segment and no boundary', async ({
-    page,
-  }) => {
+  test('a range of one shows one workflow row segment', async ({ page }) => {
     await expect(segments(page)).toHaveCount(1);
     await expect(segments(page)).toHaveAccessibleName(
       /^Workflow chain-workflow: /,
     );
-    await expect(boundaries(page)).toHaveCount(0);
   });
 
-  test('a range of three shows a segment per Run and two boundaries', async ({
-    page,
-  }) => {
+  test('a range of three shows a segment per Run', async ({ page }) => {
     await card(page, 'run-01').click({ modifiers: ['Shift'] });
 
     await expect(segments(page)).toHaveCount(3);
     for (const runId of ['run-01', 'run-02', 'run-03']) {
-      await expect(
-        page.getByRole('img', {
-          name: new RegExp(`^Workflow chain-workflow, run ${runId}: `),
-        }),
-      ).toBeVisible();
+      await expect(runSegment(page, runId)).toBeVisible();
     }
-    await expect(boundaries(page)).toHaveCount(2);
-    await expect(boundary(page, 'run-02')).toHaveText('run-02');
-    await expect(boundary(page, 'run-03')).toHaveText('run-03');
-    await expect(
-      boundary(page, 'run-02').locator('[data-transition="continuedAsNew"]'),
-    ).toBeVisible();
   });
 
-  test('Hide idle time collapses the gap between Runs and keeps its boundary', async ({
-    page,
-  }) => {
+  test('Hide idle time collapses the gap between Runs', async ({ page }) => {
     await card(page, 'run-01').click({ modifiers: ['Shift'] });
-    await expect(boundaries(page)).toHaveCount(2);
+    await expect(segments(page)).toHaveCount(3);
     await expect(idleTimeToggle(page)).toContainText('Show idle time');
-    await expect(boundary(page, 'run-02')).toBeVisible();
-    await expect(boundary(page, 'run-03')).toBeVisible();
-    const collapsedLeft = await leftOf(page, 'run-02');
+    await expect(runSegment(page, 'run-02')).toBeVisible();
+    const collapsedStart = await segmentStartOf(page, 'run-02');
 
     await idleTimeToggle(page).click();
 
     await expect(idleTimeToggle(page)).toContainText('Hide idle time');
     await expect
-      .poll(() => leftOf(page, 'run-02'))
-      .toBeGreaterThan(collapsedLeft);
+      .poll(() => segmentStartOf(page, 'run-02'))
+      .toBeGreaterThan(collapsedStart);
   });
 });

@@ -27,7 +27,6 @@
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
   import EndTimeInterval from '../end-time-interval.svelte';
-  import { getRunBoundaries } from './axis/run-boundaries';
   import {
     EVENT_GROUP_BORDER_WIDTH,
     EVENT_GROUP_HEADER_MIN_HEIGHT,
@@ -163,8 +162,6 @@
     if (!time) return GUTTER;
     return scale.project(validTimeToDate(time).getTime()) + GUTTER;
   };
-
-  const runBoundaries = $derived(getRunBoundaries(source.runs, scale));
 
   const toggleSegment = (segmentKey: string) => {
     const segment = timeline.collapsibleSegments.find(
@@ -564,13 +561,12 @@
           {timelineHeight}
           {startTime}
           {scale}
-          boundaries={runBoundaries}
         />
         <WorkflowRow
           runs={source.runs}
           {scale}
           widthPx={timelineWidth}
-          y={ROW_HEIGHT}
+          y={layout.workflowRowY}
         />
         {#if !loading}
           <!-- Anchor's left provides the gutter offset for the layer's 0-based coords. -->
