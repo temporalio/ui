@@ -1,6 +1,6 @@
+import type { PaginatedRequest } from '$lib/holocene/table/paginated-table/api-paginated.svelte';
 import type { NextPageToken } from '$lib/types/global';
 import type { NexusEndpoint } from '$lib/types/nexus';
-import { paginated } from '$lib/utilities/paginated';
 import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
 import { routeForApi } from '$lib/utilities/route-for-api';
@@ -10,20 +10,27 @@ type NexusEndpoints = {
   nextPageToken?: NextPageToken;
 };
 
-export const fetchNexusEndpoints = async (
+export const fetchPaginatedNexusEndpoints = async (
   search: string = '',
   request = fetch,
-): Promise<NexusEndpoint[]> => {
-  const route = routeForApi('nexus-endpoints');
-  const results = await paginated(
-    async (token?: NextPageToken) =>
-      (await requestFromAPI<NexusEndpoints>(route, {
-        request,
-        params: { name: search },
-        token: token as string,
-      })) ?? {},
-  );
-  return results?.endpoints ?? [];
+): Promise<PaginatedRequest<NexusEndpoint>> => {
+  return (pageSize = 100, token = '') => {
+    const route = routeForApi('nexus-endpoints');
+    return requestFromAPI<NexusEndpoints>(route, {
+      request,
+      params: {
+        name: search,
+        pageSize: String(pageSize),
+        nextPageToken: token,
+      },
+    }).then((response) => {
+      const { endpoints, nextPageToken } = response ?? {};
+      return {
+        items: endpoints ?? [],
+        nextPageToken: nextPageToken ? String(nextPageToken) : '',
+      };
+    });
+  };
 };
 
 export const fetchNexusEndpoint = async (

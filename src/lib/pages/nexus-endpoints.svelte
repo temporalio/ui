@@ -6,6 +6,9 @@
 
   import EmptyState from '$lib/holocene/empty-state.svelte';
   import Input from '$lib/holocene/input/input.svelte';
+  import ApiPaginatedTable, {
+    type PaginatedRequest,
+  } from '$lib/holocene/table/paginated-table/api-paginated.svelte';
   import Table from '$lib/holocene/table/table.svelte';
   import { translate } from '$lib/i18n/translate';
   import { IconSearch } from '$lib/io/icon';
@@ -14,7 +17,8 @@
   import { updateQueryParameters } from '$lib/utilities/update-query-parameters';
 
   type Props = {
-    endpoints: NexusEndpoint[];
+    endpoints?: NexusEndpoint[];
+    onFetch?: () => Promise<PaginatedRequest<NexusEndpoint>>;
     searchPlaceholder?: string;
     createDisabled?: boolean;
     createHref?: string;
@@ -25,6 +29,7 @@
 
   let {
     endpoints = [],
+    onFetch,
     searchPlaceholder = translate('common.search'),
     headers: headersSnippet,
     columns,
@@ -33,6 +38,21 @@
 
   let search = $state('');
   let searchParam = $derived(page.url.searchParams.get('search') || '');
+  let noEndpoints = $state(false);
+
+  const onFetchPage = $derived.by(() => {
+    const fetchRequest = onFetch;
+    const currentSearch = searchParam;
+    if (!fetchRequest) return;
+    return async (): Promise<PaginatedRequest<NexusEndpoint>> => {
+      const fetchPage = await fetchRequest();
+      return async (size, token) => {
+        const response = await fetchPage(size, token);
+        if (!token && !currentSearch) noEndpoints = !response.items.length;
+        return response;
+      };
+    };
+  });
 
   const searchParamUpdate = debounce((value) => {
     updateQueryParameters({
@@ -47,7 +67,7 @@
   });
 </script>
 
-{#if !endpoints?.length && !searchParam}
+{#if (onFetch ? noEndpoints : !endpoints?.length) && !searchParam}
   <NexusEmptyState>
     {#snippet actions()}
       {@render actions?.()}
@@ -62,7 +82,7 @@
       {@render actions?.()}
     </div>
   </header>
-  <div class="flex flex-col rounded-lg border border-primary">
+  {#snippet searchInput()}
     <search
       class="block rounded-t-lg border-b border-primary bg-surface-primary"
       aria-label={translate('common.search')}
@@ -83,29 +103,62 @@
         inputContainerClass="bg-surface-primary"
       />
     </search>
-    {#if endpoints.length}
-      <Table
-        class="w-full"
-        bordered={false}
-        rounded={false}
-        containerClass="rounded-b-lg"
-      >
-        {#snippet caption()}
-          <caption class="sr-only">
-            {translate('nexus.endpoints')}
-          </caption>
-        {/snippet}
-        {#snippet headers()}
-          {@render headersSnippet?.()}
-        {/snippet}
-        {#each endpoints as endpoint (endpoint.id)}
-          {@render columns?.(endpoint)}
-        {/each}
-      </Table>
-    {:else}
-      <div class="flex w-full justify-center">
-        <EmptyState title={translate('nexus.empty-state')} />
+  {/snippet}
+  {#if onFetchPage}
+    <div class="flex flex-col gap-2">
+      <div class="rounded-lg border border-primary">
+        {@render searchInput()}
       </div>
-    {/if}
-  </div>
+      {#key searchParam}
+        <ApiPaginatedTable
+          onFetch={onFetchPage}
+          aria-label={translate('nexus.endpoints')}
+          pageSizeSelectLabel={translate('common.per-page')}
+          nextButtonLabel={translate('common.next')}
+          previousButtonLabel={translate('common.previous')}
+          emptyStateTitle={translate('nexus.empty-state')}
+        >
+          {#snippet caption()}
+            <caption class="sr-only">{translate('nexus.endpoints')}</caption>
+          {/snippet}
+          {#snippet headers()}
+            {@render headersSnippet?.()}
+          {/snippet}
+          {#snippet rows({ visibleItems })}
+            {#each visibleItems as endpoint (endpoint.id)}
+              {@render columns?.(endpoint)}
+            {/each}
+          {/snippet}
+        </ApiPaginatedTable>
+      {/key}
+    </div>
+  {:else}
+    <div class="flex flex-col rounded-lg border border-primary">
+      {@render searchInput()}
+      {#if endpoints.length}
+        <Table
+          class="w-full"
+          bordered={false}
+          rounded={false}
+          containerClass="rounded-b-lg"
+        >
+          {#snippet caption()}
+            <caption class="sr-only">
+              {translate('nexus.endpoints')}
+            </caption>
+          {/snippet}
+          {#snippet headers()}
+            {@render headersSnippet?.()}
+          {/snippet}
+          {#each endpoints as endpoint (endpoint.id)}
+            {@render columns?.(endpoint)}
+          {/each}
+        </Table>
+      {:else}
+        <div class="flex w-full justify-center">
+          <EmptyState title={translate('nexus.empty-state')} />
+        </div>
+      {/if}
+    </div>
+  {/if}
 {/if}

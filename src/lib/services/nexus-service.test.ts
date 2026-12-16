@@ -1,108 +1,57 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { base } from '$app/paths';
 
 import { getApiOrigin } from '$lib/utilities/get-api-origin';
 
-import { fetchNexusEndpoints } from './nexus-service';
+import { fetchPaginatedNexusEndpoints } from './nexus-service';
 
-const origin = getApiOrigin();
+const url = `${getApiOrigin()}${base}/api/v1/nexus/endpoints`;
+const options = { headers: { 'Caller-Type': 'operator' } };
 
-describe('fetchNexusEndpoints', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+const mockRequest = (body: unknown) =>
+  vi.fn(() =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(body),
+    }),
+  ) as unknown as typeof fetch;
 
-  it('should return endpoints from a single page when nextPageToken is absent', async () => {
-    const request = vi.fn(() =>
-      Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () =>
-          Promise.resolve({
-            endpoints: [{ id: 'ep-1', spec: { name: 'endpoint-1' } }],
-          }),
-      }),
-    ) as unknown as typeof fetch;
+describe('fetchPaginatedNexusEndpoints', () => {
+  it('should request only the first page and return its next page token', async () => {
+    const endpoints = [{ id: 'ep-1', spec: { name: 'endpoint-1' } }];
+    const request = mockRequest({ endpoints, nextPageToken: 'page-2' });
 
-    const endpoints = await fetchNexusEndpoints('', request);
+    const fetchPage = await fetchPaginatedNexusEndpoints('', request);
+    const result = await fetchPage(100, '');
 
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith(
-      `${origin}${base}/api/v1/nexus/endpoints?name=`,
-      {
-        headers: {
-          'Caller-Type': 'operator',
-        },
-      },
+      `${url}?name=&pageSize=100&nextPageToken=`,
+      options,
     );
-    expect(endpoints).toEqual([{ id: 'ep-1', spec: { name: 'endpoint-1' } }]);
+    expect(result).toEqual({ items: endpoints, nextPageToken: 'page-2' });
   });
 
-  it('should paginate through all pages when nextPageToken is returned', async () => {
-    const request = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: () =>
-          Promise.resolve({
-            endpoints: [
-              { id: 'ep-1', spec: { name: 'endpoint-1' } },
-              { id: 'ep-2', spec: { name: 'endpoint-2' } },
-            ],
-            nextPageToken: 'page-2-token',
-          }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: () =>
-          Promise.resolve({
-            endpoints: [{ id: 'ep-3', spec: { name: 'endpoint-3' } }],
-            nextPageToken: '',
-          }),
-      }) as unknown as typeof fetch;
+  it('should pass the search, page size and page token', async () => {
+    const endpoints = [{ id: 'ep-3', spec: { name: 'endpoint-3' } }];
+    const request = mockRequest({ endpoints, nextPageToken: '' });
 
-    const endpoints = await fetchNexusEndpoints('my-endpoint', request);
+    const fetchPage = await fetchPaginatedNexusEndpoints('endpoint', request);
+    const result = await fetchPage(250, 'page-2');
 
-    expect(request).toHaveBeenCalledTimes(2);
-    expect(request).toHaveBeenNthCalledWith(
-      1,
-      `${origin}${base}/api/v1/nexus/endpoints?name=my-endpoint`,
-      {
-        headers: {
-          'Caller-Type': 'operator',
-        },
-      },
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(
+      `${url}?name=endpoint&pageSize=250&nextPageToken=page-2`,
+      options,
     );
-    expect(request).toHaveBeenNthCalledWith(
-      2,
-      `${origin}${base}/api/v1/nexus/endpoints?name=my-endpoint&next_page_token=page-2-token`,
-      {
-        headers: {
-          'Caller-Type': 'operator',
-        },
-      },
-    );
-    expect(endpoints).toEqual([
-      { id: 'ep-1', spec: { name: 'endpoint-1' } },
-      { id: 'ep-2', spec: { name: 'endpoint-2' } },
-      { id: 'ep-3', spec: { name: 'endpoint-3' } },
-    ]);
+    expect(result).toEqual({ items: endpoints, nextPageToken: '' });
   });
 
-  it('should return an empty array when the response has no endpoints', async () => {
-    const request = vi.fn(() =>
-      Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve({}),
-      }),
-    ) as unknown as typeof fetch;
+  it('should return no items when the response has no endpoints', async () => {
+    const fetchPage = await fetchPaginatedNexusEndpoints('', mockRequest({}));
 
-    const endpoints = await fetchNexusEndpoints('', request);
-
-    expect(endpoints).toEqual([]);
+    expect(await fetchPage(100, '')).toEqual({ items: [], nextPageToken: '' });
   });
 });
