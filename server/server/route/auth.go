@@ -112,27 +112,45 @@ func validateReturnURL(returnURL string, allowedOrigins []string, requestHost st
 
 // callbackReturnURL is where the login callback sends the user. The return URL
 // comes back from the client in the nonce cookie, which is not signed, so it is
-// validated again here and replaced with "/" when it fails. It is checked
-// against the host that served /sso (also kept in the nonce), because the
-// callback can arrive on a different host than the UI, such as a separate
-// auth host or 127.0.0.1 versus localhost.
-func callbackReturnURL(nonce *Nonce, allowedOrigins []string, callbackHost string) string {
-	returnURL := nonce.ReturnURL
+// validated again here, against the callback's own host and the allowed
+// origins only, and replaced with "/" when it fails. Nothing else in the
+// cookie is trusted.
+func callbackReturnURL(returnURL string, allowedOrigins []string, callbackHost string) string {
 	if returnURL == "" {
 		return "/"
 	}
 
-	host := nonce.Host
-	if host == "" {
-		host = callbackHost
-	}
-
-	if err := validateReturnURL(returnURL, allowedOrigins, host); err != nil {
+	if err := validateReturnURL(returnURL, allowedOrigins, callbackHost); err != nil {
 		log.Printf("[Auth] Ignoring returnUrl from nonce cookie: %v", err)
 		return "/"
 	}
 
 	return returnURL
+}
+
+// sameHostReturnPath turns a return URL that points at this request's host
+// into a relative path. The login cookies are set on the host that serves the
+// callback, which can be another name for this server (such as 127.0.0.1 and
+// localhost), so the user should come back to the same path on that host.
+// Other return URLs are left as they are.
+func sameHostReturnPath(returnURL string, requestHost string) string {
+	u, err := url.Parse(returnURL)
+	if err != nil || u.Host == "" || u.Host != requestHost {
+		return returnURL
+	}
+
+	rel := (&url.URL{
+		Path:        u.Path,
+		RawPath:     u.RawPath,
+		RawQuery:    u.RawQuery,
+		Fragment:    u.Fragment,
+		RawFragment: u.RawFragment,
+	}).String()
+	if rel == "" || !strings.HasPrefix(rel, "/") || validateReturnURL(rel, nil, requestHost) != nil {
+		return "/"
+	}
+
+	return rel
 }
 
 // SetAuthRoutes sets routes used by auth
@@ -289,7 +307,7 @@ func authenticateCb(ctx context.Context, oauthCfg *oauth2.Config, provider *oidc
 			return echo.NewHTTPError(http.StatusBadRequest, "nonce is invalid")
 		}
 
-		return c.Redirect(http.StatusSeeOther, callbackReturnURL(nonce, allowedOrigins, c.Request().Host))
+		return c.Redirect(http.StatusSeeOther, callbackReturnURL(nonce.ReturnURL, allowedOrigins, c.Request().Host))
 	}
 }
 
@@ -452,8 +470,7 @@ func randNonce(c echo.Context, allowedOrigins []string) (string, error) {
 
 	n := &Nonce{
 		Nonce:     v,
-		ReturnURL: returnURL,
-		Host:      c.Request().Host,
+		ReturnURL: sameHostReturnPath(returnURL, c.Request().Host),
 	}
 
 	bytes, err := json.Marshal(n)
@@ -482,6 +499,4 @@ func nonceFromString(nonce string) (*Nonce, error) {
 type Nonce struct {
 	Nonce     string `json:"nonce"`
 	ReturnURL string `json:"return_url"`
-	// Host is the request host at /sso, which the return URL was checked against.
-	Host string `json:"host,omitempty"`
 }

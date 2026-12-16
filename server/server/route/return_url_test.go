@@ -23,6 +23,7 @@
 package route
 
 import (
+	"encoding/base64"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -77,26 +78,54 @@ func TestValidateReturnURL(t *testing.T) {
 
 func TestCallbackReturnURL(t *testing.T) {
 	allowed := []string{"https://cloud.example.com"}
-	const uiHost = "ui.example.com"
-	const authHost = "auth.example.com"
+	const callbackHost = "ui.example.com"
 
 	for _, test := range []struct {
-		name  string
-		nonce Nonce
-		want  string
+		name      string
+		returnURL string
+		want      string
 	}{
-		{"empty goes home", Nonce{Host: uiHost}, "/"},
-		{"relative path kept", Nonce{ReturnURL: "/namespaces/default", Host: uiHost}, "/namespaces/default"},
-		{"allowed origin kept", Nonce{ReturnURL: "https://cloud.example.com/x", Host: uiHost}, "https://cloud.example.com/x"},
-		{"UI host kept when the callback is on another host", Nonce{ReturnURL: "https://ui.example.com/namespaces", Host: uiHost}, "https://ui.example.com/namespaces"},
-		{"nonce without a host falls back to the callback host", Nonce{ReturnURL: "https://auth.example.com/namespaces"}, "https://auth.example.com/namespaces"},
-		{"backslash in a planted cookie goes home", Nonce{ReturnURL: `/\evil.com`, Host: uiHost}, "/"},
-		{"three slashes in a planted cookie goes home", Nonce{ReturnURL: "///evil.com", Host: uiHost}, "/"},
-		{"other host in a planted cookie goes home", Nonce{ReturnURL: "https://evil.com/", Host: uiHost}, "/"},
-		{"javascript in a planted cookie goes home", Nonce{ReturnURL: "javascript:alert(1)", Host: uiHost}, "/"},
+		{"empty goes home", "", "/"},
+		{"relative path kept", "/namespaces/default", "/namespaces/default"},
+		{"allowed origin kept", "https://cloud.example.com/x", "https://cloud.example.com/x"},
+		{"callback host kept", "https://ui.example.com/x", "https://ui.example.com/x"},
+		{"backslash in a planted cookie goes home", `/\evil.com`, "/"},
+		{"three slashes in a planted cookie goes home", "///evil.com", "/"},
+		{"other host in a planted cookie goes home", "https://evil.com/", "/"},
+		{"javascript in a planted cookie goes home", "javascript:alert(1)", "/"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			assert.Equal(t, test.want, callbackReturnURL(&test.nonce, allowed, authHost))
+			assert.Equal(t, test.want, callbackReturnURL(test.returnURL, allowed, callbackHost))
+		})
+	}
+}
+
+func TestPlantedNonceHostIsIgnored(t *testing.T) {
+	// Extra fields in a planted cookie, such as a host, must not widen what
+	// the callback accepts.
+	n, err := nonceFromString(base64.RawURLEncoding.EncodeToString(
+		[]byte(`{"nonce":"n","return_url":"https://xyz.com/","host":"xyz.com"}`)))
+	assert.NoError(t, err)
+	assert.Equal(t, "/", callbackReturnURL(n.ReturnURL, nil, "ui.example.com"))
+}
+
+func TestSameHostReturnPath(t *testing.T) {
+	const host = "127.0.0.1:8080"
+
+	for _, test := range []struct {
+		name      string
+		returnURL string
+		want      string
+	}{
+		{"same host becomes a path", "http://127.0.0.1:8080/namespaces/default/workflows?query=a%2Fb#top", "/namespaces/default/workflows?query=a%2Fb#top"},
+		{"same host root", "http://127.0.0.1:8080", "/"},
+		{"same host with double slash path goes home", "http://127.0.0.1:8080//evil.com", "/"},
+		{"relative path unchanged", "/namespaces", "/namespaces"},
+		{"other host unchanged", "https://cloud.example.com/x", "https://cloud.example.com/x"},
+		{"empty unchanged", "", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.want, sameHostReturnPath(test.returnURL, host))
 		})
 	}
 }
