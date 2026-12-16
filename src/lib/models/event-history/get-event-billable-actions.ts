@@ -1,3 +1,4 @@
+import { SYSTEM_NEXUS_ENDPOINT } from '$lib/system-nexus-endpoints/types';
 import type { WorkflowEvent } from '$lib/types/events';
 import { isWorkflowTaskFailedEventDueToReset } from '$lib/utilities/get-workflow-task-failed-event';
 import {
@@ -40,7 +41,17 @@ export const getEventBillableActions = (
     if (isTimerStartedEvent(event)) return 1;
     // Don't charge for signaled with start workflows
     if (isWorkflowExecutionSignaledEvent(event) && event.id !== '2') return 1;
-    if (isNexusOperationScheduledEvent(event)) return 1;
+    if (isNexusOperationScheduledEvent(event)) {
+      const { endpoint, service, operation } =
+        event.nexusOperationScheduledEventAttributes ?? {};
+      if (
+        endpoint === SYSTEM_NEXUS_ENDPOINT &&
+        service === 'temporal.api.workflowservice.v1.WorkflowService' &&
+        operation === 'SignalWithStartWorkflowExecution'
+      )
+        return 0;
+      return 1;
+    }
     if (isNexusOperationCancelRequestedEvent(event)) return 1;
     if (isWorkflowExecutionUpdateAcceptedEvent(event)) return 1;
     if (isWorkflowExecutionUpdateRejectedEvent(event)) return 1;
