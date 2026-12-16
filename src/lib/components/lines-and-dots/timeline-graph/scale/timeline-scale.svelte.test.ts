@@ -50,6 +50,7 @@ function makeScale({
   const run = { workflow } as unknown as TimelineRun;
   const timeline = new Timeline({
     getSource: () => ({
+      runs: [run],
       firstEventTime: undefined,
       oldestRun: run,
       newestRun: run,

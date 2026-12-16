@@ -2,7 +2,7 @@ import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
 import { isNotNullish } from '$lib/utilities/type-predicates';
 
-import { buildTimeSegments } from './build-time-segments';
+import { buildTimeSegments, type RunTimes } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment, TimeSegmentKey } from './types';
 import type { TimelineSource } from '../rows/timeline-source.svelte';
@@ -57,8 +57,16 @@ function findSegmentStartingAt(
 
 type TimelineSourceView = Pick<
   TimelineSource,
-  'firstEventTime' | 'oldestRun' | 'newestRun' | 'groupSpans' | 'loading'
+  | 'runs'
+  | 'firstEventTime'
+  | 'oldestRun'
+  | 'newestRun'
+  | 'groupSpans'
+  | 'loading'
 >;
+
+const timeMsOf = (time: string | null | undefined): number | undefined =>
+  time ? validTimeToDate(time).getTime() : undefined;
 
 interface TimelineInit {
   getSource: () => TimelineSourceView;
@@ -155,6 +163,13 @@ export class Timeline {
     () => this._getSource().groupSpans,
   );
 
+  private readonly _runTimes = $derived.by<RunTimes[]>(() =>
+    this._getSource().runs.map(({ workflow }) => ({
+      startMs: timeMsOf(workflow.startTime),
+      closeMs: timeMsOf(workflow.endTime),
+    })),
+  );
+
   readonly segments = $derived.by<TimeSegment[]>(() => {
     // While history is still streaming, the event-derived gaps shift on every
     // page, which reprojects every already-placed event and forces a full-canvas
@@ -166,6 +181,7 @@ export class Timeline {
     return buildTimeSegments({
       workflowTimespan: this.workflowTimespan,
       groupSpans: this._groupSpans,
+      runs: this._runTimes,
     });
   });
 

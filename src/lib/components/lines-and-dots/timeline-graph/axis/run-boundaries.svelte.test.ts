@@ -67,6 +67,7 @@ const withScale = (
   const cleanup = $effect.root(() => {
     const timeline = new Timeline({
       getSource: () => ({
+        runs: runs as TimelineRun[],
         firstEventTime: undefined,
         oldestRun: runs[0] as TimelineRun,
         newestRun: runs[runs.length - 1] as TimelineRun,
@@ -143,14 +144,31 @@ describe('getRunBoundaries', () => {
     });
   });
 
-  it('draws a boundary that starts inside a collapsed gap within it', () => {
+  it('draws a boundary between the collapsed idle time on either side of it', () => {
     const range = threeRuns(30_000);
     withScale(range, ({ scale, timeline }) => {
-      collapseInterRunGap(timeline);
-      const gapStartPx = (10_000 * (WIDTH_PX - COLLAPSED_PX)) / 60_000;
+      const idleBeforeRunB = timeline.collapsibleSegments.filter(
+        ({ timespan }) =>
+          timespan.startTimeMs >= T0 + 10_000 &&
+          timespan.endTimeMs <= T0 + 50_000,
+      );
+      expect(
+        idleBeforeRunB.map(({ timespan }) => [
+          timespan.startTimeMs - T0,
+          timespan.endTimeMs - T0,
+        ]),
+      ).toEqual([
+        [10_000, 30_000],
+        [30_000, 50_000],
+      ]);
+
+      for (const segment of idleBeforeRunB) {
+        timeline.toggleTimeSegment(segment);
+      }
+      const runAEndPx = (10_000 * (WIDTH_PX - 2 * COLLAPSED_PX)) / 60_000;
 
       const [runB] = getRunBoundaries(range.runs, scale);
-      expect(runB.px).toBeCloseTo(gapStartPx + COLLAPSED_PX / 2, 6);
+      expect(runB.px).toBeCloseTo(runAEndPx + COLLAPSED_PX, 6);
     });
   });
 

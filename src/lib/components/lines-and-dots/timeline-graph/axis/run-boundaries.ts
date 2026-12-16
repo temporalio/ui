@@ -30,10 +30,6 @@ const startPxOf = (run: AxisRun, scale: Projection): number | undefined => {
   return startMs === undefined ? undefined : scale.project(startMs);
 };
 
-/**
- * A boundary inside a collapsed segment lands inside that segment, since the
- * scale still projects times there.
- */
 export function getRunBoundaries(
   runs: readonly AxisRun[],
   scale: Projection,

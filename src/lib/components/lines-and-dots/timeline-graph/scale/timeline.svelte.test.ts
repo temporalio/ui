@@ -45,6 +45,7 @@ function makeTimeline({
 
   return new Timeline({
     getSource: () => ({
+      runs: [run],
       firstEventTime: fullEventHistory[0]?.eventTime,
       oldestRun: run,
       newestRun: run,
