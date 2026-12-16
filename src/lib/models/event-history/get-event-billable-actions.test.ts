@@ -67,6 +67,9 @@ describe('Nexus estimated billable actions', () => {
     expect(event.billableActions).toBe(expected);
   });
 
+  // SignalWithStart creates the target with its initial signal at event ID 2.
+  // The start event counts as one action, so that initial signal adds none.
+  // A later signal to an existing target counts as one action.
   it.each([
     { name: 'new target', signalEventId: 2, expectedSignalActions: 0 },
     { name: 'existing target', signalEventId: 10, expectedSignalActions: 1 },
