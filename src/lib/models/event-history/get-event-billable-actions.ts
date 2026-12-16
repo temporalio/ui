@@ -46,9 +46,10 @@ export const getEventBillableActions = (
       if (
         systemNexusEventType(event) === signalWithStartWorkflow.operationName
       ) {
-        // Successful operations are counted by the target workflow's start or signal event.
+        // Successful SignalWithStart operations are counted by the target workflow's start or signal event.
         // Skip the caller's scheduled event to avoid counting the action twice.
-        // This can underestimate billed actions if the target rejects the signal:
+        //
+        // Known limitation: estimates can undercount if the target rejects the signal:
         // the accepted command is billed, but no target event is written.
         return 0;
       }
