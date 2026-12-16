@@ -2,11 +2,9 @@ import type { EventGroup } from '$lib/models/event-groups/event-groups';
 import type { EventGroupKey } from '$lib/models/event-history/event-group-markers';
 import type { TimelineEventGroup } from '$lib/models/event-history/timeline-event-groups';
 import type { WorkflowEvent } from '$lib/types/events';
+import { getResetEvents } from '$lib/utilities/get-reset-events';
 import { getSDKandVersion } from '$lib/utilities/get-sdk-version';
-import {
-  isResetEvent,
-  isWorkflowTaskCompletedEvent,
-} from '$lib/utilities/is-event-type';
+import { isWorkflowTaskCompletedEvent } from '$lib/utilities/is-event-type';
 
 import {
   type EventGroupMatcher,
@@ -174,7 +172,7 @@ export class EventBufferView {
     return this.buffer.getInitialEvent();
   });
 
-  readonly resetEvents = $derived(this.events.filter(isResetEvent));
+  readonly resetEvents = $derived(getResetEvents(this.events));
 
   readonly sdkInfo = $derived(
     getSDKandVersion(this.events.filter(isWorkflowTaskCompletedEvent)),

@@ -47,10 +47,13 @@ type (
 		UIAssetPath         string `yaml:"uiAssetPath"`
 		Banner              Banner `yaml:"banner"`
 		CORS                CORS   `yaml:"cors"`
-		DefaultNamespace    string `yaml:"defaultNamespace"`
-		FeedbackURL         string `yaml:"feedbackUrl"`
-		DisableNewsFetch    bool   `yaml:"disableNewsFetch"`
-		NotifyOnNewVersion  bool   `yaml:"notifyOnNewVersion"`
+		// Extra Host header values to serve when Host is a loopback address.
+		// localhost and IP addresses are always served; "*" serves any Host.
+		AllowedHosts       []string `yaml:"allowedHosts"`
+		DefaultNamespace   string   `yaml:"defaultNamespace"`
+		FeedbackURL        string   `yaml:"feedbackUrl"`
+		DisableNewsFetch   bool     `yaml:"disableNewsFetch"`
+		NotifyOnNewVersion bool     `yaml:"notifyOnNewVersion"`
 		// How this server was installed: cli, docker, helm, or server
 		Distribution string `yaml:"distribution"`
 		// Version of the distribution, such as the CLI or Helm chart version

@@ -95,7 +95,7 @@ export const Strings = {
   'reset-disabled-pending-children':
     'Cannot reset workflows with pending children.',
   'reset-disabled-no-events':
-    'Cannot reset workflows without WorkflowTaskStarted, WorkflowTaskCompleted, or WorkflowTaskTimedOut events.',
+    'Cannot reset workflows without an event recorded while a workflow task is pending.',
   'signal-disabled':
     'Signaling workflows is not enabled, please contact your administrator for assistance.',
   'update-disabled':
@@ -109,6 +109,8 @@ export const Strings = {
   'signal-success': 'Workflow signaled.',
   'reset-modal-title': 'Reset Workflow',
   'reset-event-radio-group-description': 'Choose an Event to reset to',
+  'reset-event-not-at-boundary':
+    "This event can't be used as a reset point. The server recorded it together with the event before it, so it can't reset to exactly this point. Choose a different event. The one just before it usually works.",
   'reset-reapply-type-label':
     'Reapply Signals that happened after the Reset point',
   'reset-exclude-signals':

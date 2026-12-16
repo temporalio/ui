@@ -31,6 +31,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -44,9 +45,32 @@ import (
 
 // validateReturnURL checks that the returnURL is either a relative path, same-host,
 // or belongs to one of the configured CORS allowed origins.
+//
+// The check is on what a browser will do with the URL, which is not always
+// what url.Parse reports:
+//   - browsers read "\" as "/" in the scheme, host and path of http(s) URLs,
+//     so "/\evil.com" is "//evil.com" to them though url.Parse sees no host;
+//   - browsers treat any run of slashes after the scheme as "//", so
+//     "///evil.com" goes to evil.com though url.Parse reads it as a path;
+//   - browsers and Go trim spaces around a Location value, so " //evil.com"
+//     becomes "//evil.com";
+//   - a scheme with no "//" ("https:evil.com", "javascript:...") parses as
+//     an opaque URL with no host.
 func validateReturnURL(returnURL string, allowedOrigins []string, requestHost string) error {
 	if returnURL == "" {
 		return nil
+	}
+
+	if strings.TrimSpace(returnURL) != returnURL {
+		return errors.New("invalid returnUrl: leading or trailing space")
+	}
+
+	// A backslash only changes how the browser reads the URL before the query
+	// or fragment, and the frontend sends query strings that can contain one.
+	head, _, _ := strings.Cut(returnURL, "?")
+	head, _, _ = strings.Cut(head, "#")
+	if strings.Contains(head, `\`) {
+		return errors.New("invalid returnUrl: backslash not allowed")
 	}
 
 	u, err := url.Parse(returnURL)
@@ -54,8 +78,24 @@ func validateReturnURL(returnURL string, allowedOrigins []string, requestHost st
 		return fmt.Errorf("invalid returnUrl: %w", err)
 	}
 
-	// Allow relative URLs (no host) or same-host redirects
-	if u.Host == "" || u.Host == requestHost {
+	if u.Opaque != "" || u.User != nil {
+		return errors.New("invalid returnUrl")
+	}
+
+	// Allow relative paths, but not ones starting with "//": with two slashes
+	// url.Parse finds a host, and with three or more the browser does.
+	if u.Scheme == "" && u.Host == "" {
+		if strings.HasPrefix(returnURL, "//") {
+			return errors.New("invalid returnUrl")
+		}
+		return nil
+	}
+
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("invalid returnUrl scheme %q", u.Scheme)
+	}
+
+	if u.Host == requestHost {
 		return nil
 	}
 
@@ -68,6 +108,49 @@ func validateReturnURL(returnURL string, allowedOrigins []string, requestHost st
 	}
 
 	return fmt.Errorf("returnUrl host %s not in allowed origins", u.Host)
+}
+
+// callbackReturnURL is where the login callback sends the user. The return URL
+// comes back from the client in the nonce cookie, which is not signed, so it is
+// validated again here, against the callback's own host and the allowed
+// origins only, and replaced with "/" when it fails. Nothing else in the
+// cookie is trusted.
+func callbackReturnURL(returnURL string, allowedOrigins []string, callbackHost string) string {
+	if returnURL == "" {
+		return "/"
+	}
+
+	if err := validateReturnURL(returnURL, allowedOrigins, callbackHost); err != nil {
+		log.Printf("[Auth] Ignoring returnUrl from nonce cookie: %v", err)
+		return "/"
+	}
+
+	return returnURL
+}
+
+// sameHostReturnPath turns a return URL that points at this request's host
+// into a relative path. The login cookies are set on the host that serves the
+// callback, which can be another name for this server (such as 127.0.0.1 and
+// localhost), so the user should come back to the same path on that host.
+// Other return URLs are left as they are.
+func sameHostReturnPath(returnURL string, requestHost string) string {
+	u, err := url.Parse(returnURL)
+	if err != nil || u.Host == "" || u.Host != requestHost {
+		return returnURL
+	}
+
+	rel := (&url.URL{
+		Path:        u.Path,
+		RawPath:     u.RawPath,
+		RawQuery:    u.RawQuery,
+		Fragment:    u.Fragment,
+		RawFragment: u.RawFragment,
+	}).String()
+	if rel == "" || !strings.HasPrefix(rel, "/") || validateReturnURL(rel, nil, requestHost) != nil {
+		return "/"
+	}
+
+	return rel
 }
 
 // SetAuthRoutes sets routes used by auth
@@ -123,8 +206,8 @@ func SetAuthRoutes(e *echo.Echo, cfgProvider *config.ConfigProviderWithRefresh) 
 
 	api := e.Group("/auth")
 	api.GET("/sso", authenticate(&oauthCfg, providerCfg.Options, serverCfg.CORS.AllowOrigins, secure))
-	api.GET("/sso/callback", authenticateCb(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, secure))
-	api.GET("/sso_callback", authenticateCb(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, secure)) // compatibility with UI v1
+	api.GET("/sso/callback", authenticateCb(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, serverCfg.CORS.AllowOrigins, secure))
+	api.GET("/sso_callback", authenticateCb(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, serverCfg.CORS.AllowOrigins, secure)) // compatibility with UI v1
 	api.GET("/refresh", refreshTokens(ctx, &oauthCfg, provider, maxSessionDuration, refreshTokenDuration, secure))
 	api.GET("/logout", logout(secure))
 }
@@ -190,7 +273,7 @@ func authenticate(config *oauth2.Config, options map[string]interface{}, allowed
 	}
 }
 
-func authenticateCb(ctx context.Context, oauthCfg *oauth2.Config, provider *oidc.Provider, maxSessionDuration time.Duration, refreshTokenDuration time.Duration, secure bool) func(echo.Context) error {
+func authenticateCb(ctx context.Context, oauthCfg *oauth2.Config, provider *oidc.Provider, maxSessionDuration time.Duration, refreshTokenDuration time.Duration, allowedOrigins []string, secure bool) func(echo.Context) error {
 	return func(c echo.Context) error {
 		user, err := auth.ExchangeCode(ctx, c.Request(), oauthCfg, provider)
 		if err != nil {
@@ -224,12 +307,7 @@ func authenticateCb(ctx context.Context, oauthCfg *oauth2.Config, provider *oidc
 			return echo.NewHTTPError(http.StatusBadRequest, "nonce is invalid")
 		}
 
-		returnUrl := nonce.ReturnURL
-		if returnUrl == "" {
-			returnUrl = "/"
-		}
-
-		return c.Redirect(http.StatusSeeOther, returnUrl)
+		return c.Redirect(http.StatusSeeOther, callbackReturnURL(nonce.ReturnURL, allowedOrigins, c.Request().Host))
 	}
 }
 
@@ -392,7 +470,7 @@ func randNonce(c echo.Context, allowedOrigins []string) (string, error) {
 
 	n := &Nonce{
 		Nonce:     v,
-		ReturnURL: returnURL,
+		ReturnURL: sameHostReturnPath(returnURL, c.Request().Host),
 	}
 
 	bytes, err := json.Marshal(n)
