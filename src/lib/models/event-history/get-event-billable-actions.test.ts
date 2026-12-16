@@ -68,11 +68,11 @@ describe('Nexus estimated billable actions', () => {
   });
 
   it.each([
-    { name: 'new target', signalEventId: 2, expectedTargetActions: 1 },
-    { name: 'existing target', signalEventId: 10, expectedTargetActions: 2 },
+    { name: 'new target', signalEventId: 2, expectedSignalActions: 0 },
+    { name: 'existing target', signalEventId: 10, expectedSignalActions: 1 },
   ])(
     'counts the action only in the $name history',
-    ({ signalEventId, expectedTargetActions }) => {
+    ({ signalEventId, expectedSignalActions }) => {
       const caller = toEventHistory([
         {
           ...makeNexusOperationScheduled(5),
@@ -90,13 +90,8 @@ describe('Nexus estimated billable actions', () => {
       ]);
 
       expect(caller[0].billableActions).toBe(0);
-      expect(target[1].billableActions).toBe(signalEventId === 2 ? 0 : 1);
-      expect(
-        [...caller, ...target].reduce(
-          (total, event) => total + (event.billableActions ?? 0),
-          0,
-        ),
-      ).toBe(expectedTargetActions);
+      expect(target[0].billableActions).toBe(1);
+      expect(target[1].billableActions).toBe(expectedSignalActions);
     },
   );
 });
