@@ -85,5 +85,25 @@ cors:
 
 **Security Note:** The `unsafeAllowAllOrigins` setting bypasses CORS security and should never be enabled in production. It dynamically allows the requesting origin, which can expose your API to cross-origin attacks.
 
+### Allowed Hosts
+
+When `host` is a loopback address (`127.0.0.1`, `::1` or `localhost`), the server
+only answers requests whose `Host` header is `localhost`, a `*.localhost` name or
+an IP address. `temporal server start-dev` uses this setup by default. If a
+reverse proxy on the same machine forwards another name as `Host`, list it:
+
+```yaml
+host: 127.0.0.1
+allowedHosts:
+  - "temporal.example.com"
+```
+
+- Entries are host names; a port in the entry or the request is ignored.
+- `"*"` serves any `Host`.
+- `/healthz` is served for any `Host`.
+- `cors.allowOrigins` and `cors.unsafeAllowAllOrigins` do not affect this check.
+  They list the pages that may call the server, and `Host` names the server.
+- When `host` is empty, `0.0.0.0` or another interface, the check is off.
+
 ## To View gRPC routes:
 [Temporal API Workflowservice](https://github.com/temporalio/api/blob/master/temporal/api/workflowservice/v1/service.proto)

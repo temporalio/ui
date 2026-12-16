@@ -28,29 +28,42 @@ package hostcheck
 import (
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/temporalio/ui-server/v2/server/config"
 )
 
-// Middleware returns a middleware that, when the server listens on a loopback
-// address (as `temporal server start-dev` does by default), only serves
-// requests whose Host header is localhost, an IP address, or the host of an
-// origin in cors.allowOrigins. A server bound to any other address is reached
-// under names this server cannot know, so the check is skipped there.
+// HealthPath is served for any Host, since probes often use a service name.
+const HealthPath = "/healthz"
+
+// Middleware checks the Host header when the server listens on a loopback
+// address, as `temporal server start-dev` does by default. It then serves
+// only requests whose Host is localhost, an IP address, or listed in
+// allowedHosts; "*" in allowedHosts turns the check off. Everything else
+// gets a 403.
+//
+// The Host header names this server, which is a different list from
+// cors.allowOrigins (the pages that may call it), so CORS settings, including
+// a "*" origin or cors.unsafeAllowAllOrigins, do not allow extra hosts.
+//
+// A server bound to 0.0.0.0 or another interface is reached under names it
+// cannot know, so the check is skipped there.
 func Middleware(cfgProvider config.ConfigProvider) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
+			if c.Path() == HealthPath {
+				return next(c)
+			}
 			cfg, err := cfgProvider.GetConfig()
 			if err != nil {
-				return next(c)
+				c.Logger().Errorf("host check: reading config: %v", err)
+				return echo.NewHTTPError(http.StatusInternalServerError)
 			}
 			if !IsLoopbackBind(cfg.Host) {
 				return next(c)
 			}
-			if IsAllowedHost(c.Request().Host, cfg.CORS.AllowOrigins) {
+			if IsAllowedHost(c.Request().Host, cfg.AllowedHosts) {
 				return next(c)
 			}
 			return echo.NewHTTPError(http.StatusForbidden, "host not allowed")
@@ -70,8 +83,9 @@ func IsLoopbackBind(host string) bool {
 }
 
 // IsAllowedHost reports whether a request Host header (with or without a
-// port) may be served by a loopback-bound server.
-func IsAllowedHost(requestHost string, allowOrigins []string) bool {
+// port) may be served by a loopback-bound server. Entries in allowedHosts are
+// host names, with or without a port; the port is not compared.
+func IsAllowedHost(requestHost string, allowedHosts []string) bool {
 	hostname := stripPort(requestHost)
 	if hostname == "" {
 		return false
@@ -83,12 +97,11 @@ func IsAllowedHost(requestHost string, allowOrigins []string) bool {
 	if net.ParseIP(hostname) != nil {
 		return true
 	}
-	for _, origin := range allowOrigins {
-		u, err := url.Parse(origin)
-		if err != nil || u.Hostname() == "" {
-			continue
+	for _, allowed := range allowedHosts {
+		if allowed == "*" {
+			return true
 		}
-		if strings.EqualFold(u.Hostname(), hostname) {
+		if strings.EqualFold(normalize(stripPort(allowed)), normalize(hostname)) {
 			return true
 		}
 	}
@@ -96,8 +109,12 @@ func IsAllowedHost(requestHost string, allowOrigins []string) bool {
 }
 
 func isLocalhostName(hostname string) bool {
-	hostname = strings.ToLower(strings.TrimSuffix(hostname, "."))
+	hostname = normalize(hostname)
 	return hostname == "localhost" || strings.HasSuffix(hostname, ".localhost")
+}
+
+func normalize(hostname string) string {
+	return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(hostname), "."))
 }
 
 func stripPort(hostport string) string {

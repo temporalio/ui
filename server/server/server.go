@@ -89,6 +89,7 @@ func NewServer(opts ...server_options.ServerOption) *Server {
 		e.Use(middleware.Logger())
 	}
 	e.Use(middleware.Recover())
+	e.Use(hostcheck.Middleware(cfgProvider))
 	e.Use(middleware.Gzip())
 	e.Use(cors.CORSMiddleware(cors.CORSConfig{
 		AllowHeaders: []string{
@@ -104,7 +105,6 @@ func NewServer(opts ...server_options.ServerOption) *Server {
 	e.Use(csrf.EnsureTokenCookie(csrfCookieSecure))
 	e.Use(middleware.CSRFWithConfig(csrf.MiddlewareConfig(cfgProvider, csrfCookieSecure)))
 
-	e.Pre(hostcheck.Middleware(cfgProvider))
 	e.Pre(route.PublicPath(cfg.PublicPath))
 	route.SetHealthRoute(e)
 	route.SetAPIRoutes(e, cfgProvider, serverOpts.APIMiddleware)

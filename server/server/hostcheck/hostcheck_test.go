@@ -24,6 +24,7 @@
 package hostcheck
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -33,9 +34,12 @@ import (
 	"github.com/temporalio/ui-server/v2/server/config"
 )
 
-type staticConfig struct{ cfg *config.Config }
+type staticConfig struct {
+	cfg *config.Config
+	err error
+}
 
-func (s staticConfig) GetConfig() (*config.Config, error) { return s.cfg, nil }
+func (s staticConfig) GetConfig() (*config.Config, error) { return s.cfg, s.err }
 
 func TestIsLoopbackBind(t *testing.T) {
 	for host, want := range map[string]bool{
@@ -55,7 +59,7 @@ func TestIsLoopbackBind(t *testing.T) {
 }
 
 func TestIsAllowedHost(t *testing.T) {
-	origins := []string{"https://temporal.example.com", "*"}
+	allowed := []string{"temporal.example.com", "Proxy.Example.com:8443"}
 	for host, want := range map[string]bool{
 		"localhost:8233":            true,
 		"LOCALHOST":                 true,
@@ -65,41 +69,67 @@ func TestIsAllowedHost(t *testing.T) {
 		"192.168.1.20:8233":         true,
 		"temporal.example.com":      true,
 		"temporal.example.com:443":  true,
+		"temporal.example.com.":     true,
+		"proxy.example.com":         true,
 		"other.test:8233":           false,
-		"localhost.evil.com":        false,
+		"localhost.other.test":      false,
 		"example.com":               false,
 		"":                          false,
-		"temporal.example.com.evil": false,
+		"temporal.example.com.test": false,
 	} {
-		assert.Equal(t, want, IsAllowedHost(host, origins), host)
+		assert.Equal(t, want, IsAllowedHost(host, allowed), host)
 	}
+}
+
+func TestIsAllowedHostWildcard(t *testing.T) {
+	assert.True(t, IsAllowedHost("other.test:8233", []string{"*"}))
+	assert.False(t, IsAllowedHost("other.test:8233", nil))
+}
+
+func serve(t *testing.T, cfgProvider config.ConfigProvider, path, host string) int {
+	t.Helper()
+	e := echo.New()
+	e.Use(Middleware(cfgProvider))
+	e.GET(HealthPath, func(c echo.Context) error { return c.NoContent(http.StatusOK) })
+	e.GET("/api/v1/namespaces", func(c echo.Context) error { return c.NoContent(http.StatusOK) })
+
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Host = host
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+	return rec.Code
 }
 
 func TestMiddleware(t *testing.T) {
 	tests := []struct {
-		name     string
-		bindHost string
-		reqHost  string
-		want     int
+		name string
+		cfg  config.Config
+		path string
+		host string
+		want int
 	}{
-		{"loopback bind, localhost", "127.0.0.1", "localhost:8233", http.StatusOK},
-		{"loopback bind, IP", "127.0.0.1", "127.0.0.1:8233", http.StatusOK},
-		{"loopback bind, other name", "127.0.0.1", "other.test:8233", http.StatusForbidden},
-		{"IPv6 loopback bind, other name", "[::1]", "other.test:8233", http.StatusForbidden},
-		{"all interfaces, other name", "0.0.0.0", "other.test:8233", http.StatusOK},
-		{"default bind, other name", "", "temporal.internal:8080", http.StatusOK},
+		{"loopback bind, localhost", config.Config{Host: "127.0.0.1"}, "/api/v1/namespaces", "localhost:8233", http.StatusOK},
+		{"loopback bind, IP", config.Config{Host: "127.0.0.1"}, "/api/v1/namespaces", "127.0.0.1:8233", http.StatusOK},
+		{"loopback bind, other name", config.Config{Host: "127.0.0.1"}, "/api/v1/namespaces", "other.test:8233", http.StatusForbidden},
+		{"loopback bind, unknown path, other name", config.Config{Host: "127.0.0.1"}, "/nope", "other.test:8233", http.StatusForbidden},
+		{"IPv6 loopback bind, other name", config.Config{Host: "[::1]"}, "/api/v1/namespaces", "other.test:8233", http.StatusForbidden},
+		{"loopback bind, name in allowedHosts", config.Config{Host: "127.0.0.1", AllowedHosts: []string{"temporal.corp.example"}}, "/api/v1/namespaces", "temporal.corp.example", http.StatusOK},
+		{"loopback bind, allowedHosts wildcard", config.Config{Host: "127.0.0.1", AllowedHosts: []string{"*"}}, "/api/v1/namespaces", "other.test:8233", http.StatusOK},
+		{"wildcard CORS origin does not allow other hosts", config.Config{Host: "localhost", CORS: config.CORS{AllowOrigins: []string{"*"}, UnsafeAllowAllOrigins: true}}, "/api/v1/namespaces", "other.test:8233", http.StatusForbidden},
+		{"CORS origin is not an allowed host", config.Config{Host: "127.0.0.1", CORS: config.CORS{AllowOrigins: []string{"http://other.test:8233"}}}, "/api/v1/namespaces", "other.test:8233", http.StatusForbidden},
+		{"health check serves any host", config.Config{Host: "127.0.0.1"}, HealthPath, "ui-svc:8080", http.StatusOK},
+		{"all interfaces, other name", config.Config{Host: "0.0.0.0"}, "/api/v1/namespaces", "other.test:8233", http.StatusOK},
+		{"default bind, other name", config.Config{Host: ""}, "/api/v1/namespaces", "temporal.internal:8080", http.StatusOK},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e := echo.New()
-			e.Pre(Middleware(staticConfig{&config.Config{Host: tt.bindHost}}))
-			e.GET("/api/v1/namespaces", func(c echo.Context) error { return c.NoContent(http.StatusOK) })
-
-			req := httptest.NewRequest(http.MethodGet, "/api/v1/namespaces", nil)
-			req.Host = tt.reqHost
-			rec := httptest.NewRecorder()
-			e.ServeHTTP(rec, req)
-			assert.Equal(t, tt.want, rec.Code)
+			cfg := tt.cfg
+			assert.Equal(t, tt.want, serve(t, staticConfig{cfg: &cfg}, tt.path, tt.host))
 		})
 	}
+}
+
+func TestMiddlewareConfigError(t *testing.T) {
+	assert.Equal(t, http.StatusInternalServerError,
+		serve(t, staticConfig{err: errors.New("boom")}, "/api/v1/namespaces", "localhost:8233"))
 }
