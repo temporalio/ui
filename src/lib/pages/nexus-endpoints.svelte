@@ -9,6 +9,7 @@
   import ApiPaginatedTable, {
     type PaginatedRequest,
   } from '$lib/holocene/table/paginated-table/api-paginated.svelte';
+  import MaximizableTableView from '$lib/holocene/table/paginated-table/maximizable-view.svelte';
   import Table from '$lib/holocene/table/table.svelte';
   import { translate } from '$lib/i18n/translate';
   import { IconSearch } from '$lib/io/icon';
@@ -82,9 +83,9 @@
       {@render actions?.()}
     </div>
   </header>
-  {#snippet searchInput()}
+  {#snippet searchInput(borderClass: string)}
     <search
-      class="block rounded-t-lg border-b border-primary bg-surface-primary"
+      class="block rounded-t-lg bg-surface-primary {borderClass}"
       aria-label={translate('common.search')}
     >
       <Input
@@ -105,10 +106,8 @@
     </search>
   {/snippet}
   {#if onFetchPage}
-    <div class="flex flex-col gap-2">
-      <div class="rounded-lg border border-primary">
-        {@render searchInput()}
-      </div>
+    <MaximizableTableView>
+      {@render searchInput('')}
       {#key searchParam}
         <ApiPaginatedTable
           onFetch={onFetchPage}
@@ -131,10 +130,10 @@
           {/snippet}
         </ApiPaginatedTable>
       {/key}
-    </div>
+    </MaximizableTableView>
   {:else}
     <div class="flex flex-col rounded-lg border border-primary">
-      {@render searchInput()}
+      {@render searchInput('border-b border-primary')}
       {#if endpoints.length}
         <Table
           class="w-full"
