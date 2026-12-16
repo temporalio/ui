@@ -47,16 +47,29 @@ import (
 // or belongs to one of the configured CORS allowed origins.
 //
 // The check is on what a browser will do with the URL, which is not always
-// what url.Parse reports: browsers read "\" as "/" in http(s) URLs, so
-// "/\evil.com" is "//evil.com" to them though url.Parse sees no host, and a
-// scheme with no "//" ("https:evil.com", "javascript:...") parses as an
-// opaque URL with no host.
+// what url.Parse reports:
+//   - browsers read "\" as "/" in the scheme, host and path of http(s) URLs,
+//     so "/\evil.com" is "//evil.com" to them though url.Parse sees no host;
+//   - browsers treat any run of slashes after the scheme as "//", so
+//     "///evil.com" goes to evil.com though url.Parse reads it as a path;
+//   - browsers and Go trim spaces around a Location value, so " //evil.com"
+//     becomes "//evil.com";
+//   - a scheme with no "//" ("https:evil.com", "javascript:...") parses as
+//     an opaque URL with no host.
 func validateReturnURL(returnURL string, allowedOrigins []string, requestHost string) error {
 	if returnURL == "" {
 		return nil
 	}
 
-	if strings.Contains(returnURL, `\`) {
+	if strings.TrimSpace(returnURL) != returnURL {
+		return errors.New("invalid returnUrl: leading or trailing space")
+	}
+
+	// A backslash only changes how the browser reads the URL before the query
+	// or fragment, and the frontend sends query strings that can contain one.
+	head, _, _ := strings.Cut(returnURL, "?")
+	head, _, _ = strings.Cut(head, "#")
+	if strings.Contains(head, `\`) {
 		return errors.New("invalid returnUrl: backslash not allowed")
 	}
 
@@ -69,9 +82,12 @@ func validateReturnURL(returnURL string, allowedOrigins []string, requestHost st
 		return errors.New("invalid returnUrl")
 	}
 
-	// Allow relative paths. A path starting with "//" would have a host, so
-	// these stay on this host.
+	// Allow relative paths, but not ones starting with "//": with two slashes
+	// url.Parse finds a host, and with three or more the browser does.
 	if u.Scheme == "" && u.Host == "" {
+		if strings.HasPrefix(returnURL, "//") {
+			return errors.New("invalid returnUrl")
+		}
 		return nil
 	}
 
@@ -96,13 +112,22 @@ func validateReturnURL(returnURL string, allowedOrigins []string, requestHost st
 
 // callbackReturnURL is where the login callback sends the user. The return URL
 // comes back from the client in the nonce cookie, which is not signed, so it is
-// validated again here and replaced with "/" when it fails.
-func callbackReturnURL(returnURL string, allowedOrigins []string, requestHost string) string {
+// validated again here and replaced with "/" when it fails. It is checked
+// against the host that served /sso (also kept in the nonce), because the
+// callback can arrive on a different host than the UI, such as a separate
+// auth host or 127.0.0.1 versus localhost.
+func callbackReturnURL(nonce *Nonce, allowedOrigins []string, callbackHost string) string {
+	returnURL := nonce.ReturnURL
 	if returnURL == "" {
 		return "/"
 	}
 
-	if err := validateReturnURL(returnURL, allowedOrigins, requestHost); err != nil {
+	host := nonce.Host
+	if host == "" {
+		host = callbackHost
+	}
+
+	if err := validateReturnURL(returnURL, allowedOrigins, host); err != nil {
 		log.Printf("[Auth] Ignoring returnUrl from nonce cookie: %v", err)
 		return "/"
 	}
@@ -264,7 +289,7 @@ func authenticateCb(ctx context.Context, oauthCfg *oauth2.Config, provider *oidc
 			return echo.NewHTTPError(http.StatusBadRequest, "nonce is invalid")
 		}
 
-		return c.Redirect(http.StatusSeeOther, callbackReturnURL(nonce.ReturnURL, allowedOrigins, c.Request().Host))
+		return c.Redirect(http.StatusSeeOther, callbackReturnURL(nonce, allowedOrigins, c.Request().Host))
 	}
 }
 
@@ -428,6 +453,7 @@ func randNonce(c echo.Context, allowedOrigins []string) (string, error) {
 	n := &Nonce{
 		Nonce:     v,
 		ReturnURL: returnURL,
+		Host:      c.Request().Host,
 	}
 
 	bytes, err := json.Marshal(n)
@@ -456,4 +482,6 @@ func nonceFromString(nonce string) (*Nonce, error) {
 type Nonce struct {
 	Nonce     string `json:"nonce"`
 	ReturnURL string `json:"return_url"`
+	// Host is the request host at /sso, which the return URL was checked against.
+	Host string `json:"host,omitempty"`
 }
