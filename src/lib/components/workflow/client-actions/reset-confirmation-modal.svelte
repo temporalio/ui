@@ -51,6 +51,16 @@
     reason = '';
   };
 
+  const getResetErrorMessage = (err: unknown): string => {
+    if (!isNetworkError(err) || !err.message) {
+      return translate('common.unknown-error');
+    }
+    if (err.message.includes('must be at the boundary')) {
+      return translate('workflows.reset-event-not-at-boundary');
+    }
+    return err.message;
+  };
+
   const reset = async () => {
     error = '';
     loading = true;
@@ -75,9 +85,7 @@
       triggerRefresh(Action.Reset);
       hideResetModal();
     } catch (err) {
-      error = isNetworkError(err)
-        ? (err.message ?? translate('common.unknown-error'))
-        : translate('common.unknown-error');
+      error = getResetErrorMessage(err);
     } finally {
       loading = false;
     }
