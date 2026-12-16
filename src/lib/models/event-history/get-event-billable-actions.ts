@@ -48,8 +48,11 @@ export const getEventBillableActions = (
         endpoint === SYSTEM_NEXUS_ENDPOINT &&
         service === 'temporal.api.workflowservice.v1.WorkflowService' &&
         operation === 'SignalWithStartWorkflowExecution'
-      )
+      ) {
+        // The target workflow's history already counts its start or signal event.
+        // Skip the caller's scheduled event to avoid counting the action twice.
         return 0;
+      }
       return 1;
     }
     if (isNexusOperationCancelRequestedEvent(event)) return 1;
