@@ -5,7 +5,8 @@ import type { PageLoad } from './$types';
 import { fetchRawHistory, RawHistoryError } from '$lib/services/events-service';
 
 // The raw history endpoint needs the caller's credentials, which a plain
-// redirect does not send. Fetch it with them and show the result as a blob.
+// link to the API does not send. Fetch it with them and render it on this
+// page, so the tab keeps this URL for reloading and sharing.
 export const load: PageLoad = async function ({ parent, params, fetch }) {
   await parent();
 
@@ -22,6 +23,5 @@ export const load: PageLoad = async function ({ parent, params, fetch }) {
     throw e;
   }
 
-  const json = new Blob([history], { type: 'application/json' });
-  window.location.replace(URL.createObjectURL(json));
+  return { history: await history.text() };
 };
