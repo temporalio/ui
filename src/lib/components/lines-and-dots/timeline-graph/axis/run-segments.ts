@@ -1,10 +1,10 @@
 import type { WorkflowExecution } from '$lib/types/workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
 
-import type { RunBoundaryMarker, TimelineRun } from '../rows/timeline-run';
+import type { TimelineRun } from '../rows/timeline-run';
 import type { TimelineScale } from '../scale/timeline-scale.svelte';
 
-type AxisRun = Pick<TimelineRun, 'runId' | 'workflow' | 'boundaryMarker'>;
+type AxisRun = Pick<TimelineRun, 'runId' | 'workflow'>;
 type Projection = Pick<TimelineScale, 'project'>;
 
 /** One Run's stretch of the workflow row, in scale px. */
@@ -15,13 +15,6 @@ export interface AxisRunSegment {
   endPx: number;
 }
 
-/** Where a Run after the first starts, in scale px. */
-export interface RunBoundary {
-  runId: string;
-  px: number;
-  marker: RunBoundaryMarker | null;
-}
-
 const timeMsOf = (time: string | null | undefined): number | undefined =>
   time ? validTimeToDate(time).getTime() : undefined;
 
@@ -29,21 +22,6 @@ const startPxOf = (run: AxisRun, scale: Projection): number | undefined => {
   const startMs = timeMsOf(run.workflow.startTime);
   return startMs === undefined ? undefined : scale.project(startMs);
 };
-
-export function getRunBoundaries(
-  runs: readonly AxisRun[],
-  scale: Projection,
-): RunBoundary[] {
-  const boundaries: RunBoundary[] = [];
-  for (const run of runs.slice(1)) {
-    const px = startPxOf(run, scale);
-    if (px === undefined) {
-      continue;
-    }
-    boundaries.push({ runId: run.runId, px, marker: run.boundaryMarker });
-  }
-  return boundaries;
-}
 
 /**
  * The oldest Run starts at the timeline's start and the newest ends at its

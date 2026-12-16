@@ -6,7 +6,7 @@
 
   import { GUTTER, ROW_HEIGHT } from '../constants';
   import { dotBox, lineBox } from '../primitives';
-  import { getRunSegments } from './run-boundaries';
+  import { getRunSegments } from './run-segments';
   import { dotColors, strokeColor } from '../../colors';
   import type { TimelineRun } from '../rows/timeline-run';
   import type { TimelineScale } from '../scale/timeline-scale.svelte';

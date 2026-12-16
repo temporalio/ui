@@ -20,7 +20,7 @@ scale/     Timeline / Scale   timeline.svelte.ts, timeline-scale.svelte.ts   tim
               │
 layout/    TimelineLayout     timeline-layout.ts          pure: rows and the space between them → y, height, visible rows
               │
-axis/      Axis               timeline-axis.svelte, workflow-row.svelte, run-boundaries.ts   the workflow row and Run boundaries
+axis/      Axis               timeline-axis.svelte, workflow-row.svelte, run-segments.ts   the time axis and the workflow row's Run segments
               │
 (top)      Components         timeline-graph.svelte and its rows
 ```

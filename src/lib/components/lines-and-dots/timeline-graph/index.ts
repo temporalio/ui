@@ -3,7 +3,6 @@ export type { EventGroupRow, RowId } from './rows/timeline-row';
 export {
   createControllerTimelineRun,
   createLoadedTimelineRun,
-  type RunBoundaryMarker,
   type TimelineRun,
 } from './rows/timeline-run';
 export type { SelectedEventGroup } from './rows/timeline-rows';

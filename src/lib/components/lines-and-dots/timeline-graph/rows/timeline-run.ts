@@ -1,4 +1,3 @@
-import type { IconComponent } from '$lib/io/icon';
 import type { EventGroup } from '$lib/models/event-groups/event-groups';
 import type { EventGroupKey } from '$lib/models/event-history/event-group-markers';
 import type { TimelineEventGroup } from '$lib/models/event-history/timeline-event-groups';
@@ -34,19 +33,11 @@ export type TimelineRunStatus =
     }
   | { kind: 'loaded' };
 
-/** What the axis shows where a Run starts. `kind` identifies it to tests. */
-export interface RunBoundaryMarker {
-  kind: string;
-  icon: IconComponent;
-  label: string;
-}
-
 /** What the timeline needs from one Run, wherever its events come from. */
 export interface TimelineRun {
   readonly runId: string;
   readonly workflow: WorkflowExecution;
   readonly identity: WorkflowExecutionIdentity;
-  readonly boundaryMarker: RunBoundaryMarker | null;
   readonly status: TimelineRunStatus;
   readonly lazyGroups: LazyGroup[];
   readonly latestEventTimeMs: number | undefined;
@@ -83,7 +74,6 @@ function controllerStatus(
 
 interface ControllerTimelineRunOptions {
   getLoadError?: () => Error | NetworkError | undefined;
-  getBoundaryMarker?: () => RunBoundaryMarker | null;
 }
 
 /**
@@ -96,10 +86,7 @@ interface ControllerTimelineRunOptions {
 export function createControllerTimelineRun(
   controller: WorkflowHistoryController,
   getWorkflow: () => WorkflowExecution,
-  {
-    getLoadError = () => undefined,
-    getBoundaryMarker = () => null,
-  }: ControllerTimelineRunOptions = {},
+  { getLoadError = () => undefined }: ControllerTimelineRunOptions = {},
 ): TimelineRun {
   const { history } = controller;
   return {
@@ -111,9 +98,6 @@ export function createControllerTimelineRun(
     },
     get identity() {
       return controller.workflowExecutionIdentity;
-    },
-    get boundaryMarker() {
-      return getBoundaryMarker();
     },
     get status() {
       return controllerStatus(controller, getLoadError);
@@ -163,7 +147,6 @@ export function createLoadedTimelineRun({
     runId: identity.runId,
     workflow,
     identity,
-    boundaryMarker: null,
     status: { kind: 'loaded' },
     lazyGroups: groups,
     latestEventTimeMs,

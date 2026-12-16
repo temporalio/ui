@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { IconLink } from '$lib/io/icon';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
-import { getRunBoundaries, getRunSegments } from './run-boundaries';
+import { getRunSegments } from './run-segments';
 import { buildGroupSpans } from '../rows/group-spans';
-import type { RunBoundaryMarker, TimelineRun } from '../rows/timeline-run';
+import type { TimelineRun } from '../rows/timeline-run';
 import { TimelineScale } from '../scale/timeline-scale.svelte';
 import { Timeline } from '../scale/timeline.svelte';
 import { Viewport } from '../scale/viewport.svelte';
@@ -23,13 +22,7 @@ const groupBetween = (startOffsetMs: number, endOffsetMs: number): LazyGroup =>
     isPending: false,
   }) as unknown as LazyGroup;
 
-const marker: RunBoundaryMarker = {
-  kind: 'continuedAsNew',
-  icon: IconLink,
-  label: 'Continued as new',
-};
-
-type AxisRun = Pick<TimelineRun, 'runId' | 'workflow' | 'boundaryMarker'>;
+type AxisRun = Pick<TimelineRun, 'runId' | 'workflow'>;
 
 const axisRun = (
   runId: string,
@@ -43,7 +36,6 @@ const axisRun = (
     startTime: iso(startOffsetMs),
     endTime: iso(endOffsetMs),
   } as unknown as WorkflowExecution,
-  boundaryMarker: runId === 'run-a' ? null : marker,
 });
 
 /** run-a 0–10s, idle until 50s, then run-b 50–60s and run-c 60–100s. */
@@ -112,76 +104,6 @@ const rounded = <T extends object>(entries: T[]) =>
       ]),
     ),
   );
-
-describe('getRunBoundaries', () => {
-  it('places a boundary at each Run start after the first', () => {
-    const range = threeRuns();
-    withScale(range, ({ scale }) => {
-      expect(rounded(getRunBoundaries(range.runs, scale))).toEqual([
-        { runId: 'run-b', px: 500, marker },
-        { runId: 'run-c', px: 600, marker },
-      ]);
-    });
-  });
-
-  it('draws a boundary at the edge of a collapsed gap between Runs', () => {
-    const range = threeRuns();
-    withScale(range, ({ scale, timeline }) => {
-      collapseInterRunGap(timeline);
-      const expandedPxPerMs = (WIDTH_PX - COLLAPSED_PX) / 60_000;
-      const gapEndPx = 10_000 * expandedPxPerMs + COLLAPSED_PX;
-
-      expect(rounded(getRunBoundaries(range.runs, scale))).toEqual(
-        rounded([
-          { runId: 'run-b', px: gapEndPx, marker },
-          {
-            runId: 'run-c',
-            px: gapEndPx + 10_000 * expandedPxPerMs,
-            marker,
-          },
-        ]),
-      );
-    });
-  });
-
-  it('draws a boundary between the collapsed idle time on either side of it', () => {
-    const range = threeRuns(30_000);
-    withScale(range, ({ scale, timeline }) => {
-      const idleBeforeRunB = timeline.collapsibleSegments.filter(
-        ({ timespan }) =>
-          timespan.startTimeMs >= T0 + 10_000 &&
-          timespan.endTimeMs <= T0 + 50_000,
-      );
-      expect(
-        idleBeforeRunB.map(({ timespan }) => [
-          timespan.startTimeMs - T0,
-          timespan.endTimeMs - T0,
-        ]),
-      ).toEqual([
-        [10_000, 30_000],
-        [30_000, 50_000],
-      ]);
-
-      for (const segment of idleBeforeRunB) {
-        timeline.toggleTimeSegment(segment);
-      }
-      const runAEndPx = (10_000 * (WIDTH_PX - 2 * COLLAPSED_PX)) / 60_000;
-
-      const [runB] = getRunBoundaries(range.runs, scale);
-      expect(runB.px).toBeCloseTo(runAEndPx + COLLAPSED_PX, 6);
-    });
-  });
-
-  it('has no boundary for a range of one', () => {
-    const range = {
-      runs: [axisRun('run-a', 0, 100_000)],
-      groups: [groupBetween(0, 100_000)],
-    };
-    withScale(range, ({ scale }) => {
-      expect(getRunBoundaries(range.runs, scale)).toEqual([]);
-    });
-  });
-});
 
 describe('getRunSegments', () => {
   it('spans each Run from its start to its close, leaving gaps empty', () => {

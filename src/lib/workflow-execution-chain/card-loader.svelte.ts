@@ -1,9 +1,7 @@
 import {
   createControllerTimelineRun,
-  type RunBoundaryMarker,
   type TimelineRun,
 } from '$lib/components/lines-and-dots/timeline-graph';
-import { translate } from '$lib/i18n/translate';
 import { countRunGroups } from '$lib/models/event-history/run-counts';
 import type { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte';
 import type { HistoryEvent } from '$lib/types/events';
@@ -12,18 +10,7 @@ import { isNotFound } from '$lib/utilities/handle-error';
 import { toError } from '$lib/utilities/to-error';
 
 import { LoadQueue } from './load-queue';
-import {
-  TRANSITION_ICONS,
-  TRANSITION_LABELS,
-  transitionOf,
-} from './run-strip/transitions';
-import type {
-  CardLoad,
-  ChainError,
-  ChainRun,
-  RunCardSummary,
-  RunLookup,
-} from './types';
+import type { CardLoad, ChainError, RunCardSummary, RunLookup } from './types';
 
 import type { ChainContext } from './chain-context.svelte';
 import type { RunCard, RunRecord } from './run-record.svelte';
@@ -56,18 +43,6 @@ const workflowOf = (record: RunRecord): WorkflowExecution => {
     throw new Error(`Run ${record.runId} was read before it was stored.`);
   }
   return record.run.workflow;
-};
-
-const boundaryMarkerOf = (run: ChainRun | null): RunBoundaryMarker | null => {
-  const transition = run ? transitionOf(run) : null;
-  if (!transition) {
-    return null;
-  }
-  return {
-    kind: transition,
-    icon: TRANSITION_ICONS[transition],
-    label: translate(TRANSITION_LABELS[transition]),
-  };
 };
 
 /**
@@ -410,7 +385,6 @@ export class CardLoader {
         const loadState = record.card.loadState;
         return loadState?.status === 'error' ? loadState.error : undefined;
       },
-      getBoundaryMarker: () => boundaryMarkerOf(record.run),
     });
   }
 
