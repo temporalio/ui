@@ -40,6 +40,7 @@ import (
 	"github.com/temporalio/ui-server/v2/server/cors"
 	"github.com/temporalio/ui-server/v2/server/csrf"
 	"github.com/temporalio/ui-server/v2/server/headers"
+	"github.com/temporalio/ui-server/v2/server/hostcheck"
 	"github.com/temporalio/ui-server/v2/server/route"
 	"github.com/temporalio/ui-server/v2/server/server_options"
 	"github.com/temporalio/ui-server/v2/server/tlsutil"
@@ -88,6 +89,7 @@ func NewServer(opts ...server_options.ServerOption) *Server {
 		e.Use(middleware.Logger())
 	}
 	e.Use(middleware.Recover())
+	e.Use(hostcheck.Middleware(cfgProvider))
 	e.Use(middleware.Gzip())
 	e.Use(cors.CORSMiddleware(cors.CORSConfig{
 		AllowHeaders: []string{
