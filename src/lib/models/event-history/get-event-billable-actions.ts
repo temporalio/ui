@@ -49,8 +49,10 @@ export const getEventBillableActions = (
         service === 'temporal.api.workflowservice.v1.WorkflowService' &&
         operation === 'SignalWithStartWorkflowExecution'
       ) {
-        // The target workflow's history already counts its start or signal event.
+        // Successful operations are counted by the target workflow's start or signal event.
         // Skip the caller's scheduled event to avoid counting the action twice.
+        // This can underestimate billed actions if the target rejects the signal:
+        // the accepted command is billed, but no target event is written.
         return 0;
       }
       return 1;
