@@ -133,3 +133,24 @@ func TestMiddlewareConfigError(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError,
 		serve(t, staticConfig{err: errors.New("boom")}, "/api/v1/namespaces", "localhost:8233"))
 }
+
+func TestMiddlewareAllowedHostsEnv(t *testing.T) {
+	t.Setenv(AllowedHostsEnv, " host.docker.internal , temporal.test")
+	cfg := staticConfig{cfg: &config.Config{Host: "127.0.0.1"}}
+
+	assert.Equal(t, http.StatusOK, serve(t, cfg, "/api/v1/namespaces", "host.docker.internal:8233"))
+	assert.Equal(t, http.StatusOK, serve(t, cfg, "/api/v1/namespaces", "temporal.test"))
+	assert.Equal(t, http.StatusForbidden, serve(t, cfg, "/api/v1/namespaces", "other.test:8233"))
+}
+
+func TestMiddlewareAllowedHostsEnvWildcard(t *testing.T) {
+	t.Setenv(AllowedHostsEnv, "*")
+	cfg := staticConfig{cfg: &config.Config{Host: "127.0.0.1"}}
+
+	assert.Equal(t, http.StatusOK, serve(t, cfg, "/api/v1/namespaces", "other.test:8233"))
+}
+
+func TestSplitHosts(t *testing.T) {
+	assert.Equal(t, []string{"a.test", "b.test"}, splitHosts(" a.test, ,b.test ,"))
+	assert.Nil(t, splitHosts(""))
+}

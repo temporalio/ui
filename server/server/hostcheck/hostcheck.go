@@ -28,6 +28,7 @@ package hostcheck
 import (
 	"net"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -37,11 +38,16 @@ import (
 // HealthPath is served for any Host, since probes often use a service name.
 const HealthPath = "/healthz"
 
+// AllowedHostsEnv adds comma-separated entries to allowedHosts. It is read
+// directly, not through a config file, so it also works where the config is
+// built in code, such as `temporal server start-dev`.
+const AllowedHostsEnv = "TEMPORAL_UI_ALLOWED_HOSTS"
+
 // Middleware checks the Host header when the server listens on a loopback
 // address, as `temporal server start-dev` does by default. It then serves
 // only requests whose Host is localhost, an IP address, or listed in
-// allowedHosts; "*" in allowedHosts turns the check off. Everything else
-// gets a 403.
+// allowedHosts or TEMPORAL_UI_ALLOWED_HOSTS; "*" in either turns the check
+// off. Everything else gets a 403.
 //
 // The Host header names this server, which is a different list from
 // cors.allowOrigins (the pages that may call it), so CORS settings, including
@@ -50,6 +56,7 @@ const HealthPath = "/healthz"
 // A server bound to 0.0.0.0 or another interface is reached under names it
 // cannot know, so the check is skipped there.
 func Middleware(cfgProvider config.ConfigProvider) echo.MiddlewareFunc {
+	envHosts := splitHosts(os.Getenv(AllowedHostsEnv))
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			if c.Path() == HealthPath {
@@ -63,7 +70,8 @@ func Middleware(cfgProvider config.ConfigProvider) echo.MiddlewareFunc {
 			if !IsLoopbackBind(cfg.Host) {
 				return next(c)
 			}
-			if IsAllowedHost(c.Request().Host, cfg.AllowedHosts) {
+			allowed := append(append([]string{}, cfg.AllowedHosts...), envHosts...)
+			if IsAllowedHost(c.Request().Host, allowed) {
 				return next(c)
 			}
 			return echo.NewHTTPError(http.StatusForbidden, "host not allowed")
@@ -122,4 +130,14 @@ func stripPort(hostport string) string {
 		return strings.Trim(host, "[]")
 	}
 	return strings.Trim(hostport, "[]")
+}
+
+func splitHosts(value string) []string {
+	var hosts []string
+	for _, h := range strings.Split(value, ",") {
+		if h = strings.TrimSpace(h); h != "" {
+			hosts = append(hosts, h)
+		}
+	}
+	return hosts
 }

@@ -98,8 +98,16 @@ allowedHosts:
   - "temporal.example.com"
 ```
 
+The `TEMPORAL_UI_ALLOWED_HOSTS` environment variable adds comma-separated
+entries to `allowedHosts`. The server reads it directly, so it also works with
+`temporal server start-dev`, which has no config file:
+
+```sh
+TEMPORAL_UI_ALLOWED_HOSTS=host.docker.internal temporal server start-dev
+```
+
 - Entries are host names; a port in the entry or the request is ignored.
-- `"*"` serves any `Host`.
+- `"*"` (in the file or the variable) serves any `Host`.
 - `/healthz` is served for any `Host`.
 - `cors.allowOrigins` and `cors.unsafeAllowAllOrigins` do not affect this check.
   They list the pages that may call the server, and `Host` names the server.
