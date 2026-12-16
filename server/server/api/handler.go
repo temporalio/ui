@@ -160,7 +160,8 @@ func CreateGRPCConnection(cfgProvider *config.ConfigProviderWithRefresh) (*grpc.
 		return nil, fmt.Errorf("Unable to read TLS configs: %w", err)
 	}
 
-	conn := rpc.CreateGRPCConnection(cfg.TemporalGRPCAddress, tls)
+	userAgent := rpc.UserAgent(version.UIVersion, cfg.Distribution, cfg.DistributionVersion)
+	conn := rpc.CreateGRPCConnection(cfg.TemporalGRPCAddress, tls, userAgent)
 	return conn, nil
 }
 
