@@ -371,23 +371,32 @@ describe('getTimestampDifference', () => {
   });
 
   describe('formatDurationAbbreviated', () => {
-    it('should return duration abbreviated with full milliseconds if under one second', () => {
-      expect(formatDurationAbbreviated('0.86920383s')).toBe('869.20383ms');
+    it('should return duration abbreviated with rounded milliseconds if under one second', () => {
+      expect(formatDurationAbbreviated('0.86920383s')).toBe('869ms');
+      expect(formatDurationAbbreviated('0.699736983s')).toBe('700ms');
     });
     it('should return duration abbreviated with rounded milliseconds if under one minute', () => {
-      expect(formatDurationAbbreviated('13.439023207s')).toBe('13s, 439ms');
+      expect(formatDurationAbbreviated('13.439023207s')).toBe('13s 439ms');
+    });
+    it('should omit milliseconds when the duration rounds to whole seconds', () => {
+      expect(formatDurationAbbreviated('1.0004s')).toBe('1s');
     });
     it('should return duration abbreviated with no milliseconds if over one minute', () => {
-      expect(formatDurationAbbreviated('64.2134111s')).toBe('1m, 4s');
+      expect(formatDurationAbbreviated('64.2134111s')).toBe('1m 4s');
     });
     it('should return duration abbreviated', () => {
-      expect(formatDurationAbbreviated('2652361s')).toBe('30d, 16h, 46m, 1s');
+      expect(formatDurationAbbreviated('2652361s')).toBe('30d 16h 46m 1s');
     });
     it('should return duration abbreviated', () => {
-      expect(formatDurationAbbreviated('2694361s')).toBe('31d, 4h, 26m, 1s');
+      expect(formatDurationAbbreviated('2694361s')).toBe('31d 4h 26m 1s');
     });
     it('should return duration abbreviated', () => {
-      expect(formatDurationAbbreviated('32694361s')).toBe('378d, 9h, 46m, 1s');
+      expect(formatDurationAbbreviated('32694361s')).toBe('378d 9h 46m 1s');
+    });
+    it('should use a custom delimiter', () => {
+      expect(formatDurationAbbreviated('13.439023207s', ', ')).toBe(
+        '13s, 439ms',
+      );
     });
   });
 });
