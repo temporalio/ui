@@ -15,7 +15,8 @@ export type ActivityExecutionStatus =
   keyof typeof import('@temporalio/proto').temporal.api.enums.v1.ActivityExecutionStatus;
 
 export type PendingActivityState =
-  keyof typeof import('@temporalio/proto').temporal.api.enums.v1.PendingActivityState;
+  | keyof typeof import('@temporalio/proto').temporal.api.enums.v1.PendingActivityState
+  | 'PENDING_ACTIVITY_STATE_HANDED_OFF'; // TODO: remove once the proto enum includes this state
 
 export type ActivityIdReusePolicy =
   keyof typeof import('@temporalio/proto').temporal.api.enums.v1.ActivityIdReusePolicy;
@@ -59,6 +60,21 @@ interface RetryPolicy {
   maximumAttempts: number;
 }
 
+// TODO: Use the generated handoff option types once @temporalio/proto exposes
+// IActivityOptions.handoffOptions. Keep duration values as REST strings.
+export type ActivityHandoffOptions = {
+  startToHandoffTimeout?: string | null;
+  handoffToCloseTimeout?: string | null;
+  heartbeatTimeout?: string | null;
+  retryPolicy?:
+    | (Partial<Omit<RetryPolicy, 'initialInterval' | 'maximumInterval'>> & {
+        initialInterval?: string | null;
+        maximumInterval?: string | null;
+        nonRetryableErrorTypes?: string[];
+      })
+    | null;
+};
+
 export type ResolvedPrincipal = {
   type?: string;
   nameAtWriteTime?: string;
@@ -79,6 +95,8 @@ export interface ActivityExecutionInfo extends Omit<
   | 'executionTime'
   | 'startDelay'
   | 'lastFailure'
+  | 'handoffTime'
+  | 'handoffOptions'
 > {
   status: ActivityExecutionStatus;
   runState?: PendingActivityState;
@@ -95,6 +113,8 @@ export interface ActivityExecutionInfo extends Omit<
   sdkVersion?: string;
   executionTime?: string;
   startDelay?: string;
+  handoffTime?: string | null;
+  handoffOptions?: ActivityHandoffOptions | null;
   startedByPrincipal?: ResolvedPrincipal | null;
   lastWorkerPrincipal?: ResolvedPrincipal | null;
   closedByPrincipal?: ResolvedPrincipal | null;
@@ -131,12 +151,16 @@ export interface StartActivityExecutionRequest extends Omit<
   | 'startToCloseTimeout'
   | 'scheduleToCloseTimeout'
   | 'scheduleToStartTimeout'
+  | 'heartbeatTimeout'
+  | 'handoffOptions'
   | 'retryPolicy'
   | 'startDelay'
 > {
-  startToCloseTimeout: string;
-  scheduleToCloseTimeout: string;
-  scheduleToStartTimeout: string;
+  startToCloseTimeout?: string;
+  scheduleToCloseTimeout?: string;
+  scheduleToStartTimeout?: string;
+  heartbeatTimeout?: string;
+  handoffOptions?: ActivityHandoffOptions;
   retryPolicy?: Partial<RetryPolicy>;
   startDelay?: string;
 }

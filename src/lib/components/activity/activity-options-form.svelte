@@ -5,13 +5,13 @@
   import z from 'zod/v3';
 
   import Message from '$lib/components/form/message.svelte';
+  import HandoffOptionsFields from '$lib/components/standalone-activities/handoff-options-fields.svelte';
   import Button from '$lib/holocene/button.svelte';
   import DrawerContent from '$lib/holocene/drawer-content.svelte';
   import Drawer from '$lib/holocene/drawer.svelte';
   import DurationInput, {
     DAYS,
     DEFAULT_UNITS,
-    parseDuration,
     SECONDS,
   } from '$lib/holocene/duration-input/duration-input.svelte';
   import Input from '$lib/holocene/input/input.svelte';
@@ -24,6 +24,18 @@
   } from '$lib/services/standalone-activities';
   import { toaster } from '$lib/stores/toaster';
   import type { ActivityOptions, DescribeNamespaceResponse } from '$lib/types';
+  import type { ActivityHandoffOptions } from '$lib/types/activity-execution';
+  import {
+    type ActivityHandoffUpdate,
+    handoffOptionsFormSchema,
+    handoffOptionsUpdate,
+    hasOverallActivityTimeout,
+    initialHandoffOptions,
+    isHandoffConfigured,
+    isPositiveActivityDuration,
+    validateHandoffOptions,
+    withHandoffRetryNumberDefaults,
+  } from '$lib/utilities/activity-handoff-options';
   import { has } from '$lib/utilities/has';
 
   import StartDelayGuard from '../standalone-activities/start-delay-guard.svelte';
@@ -32,24 +44,35 @@
     open: boolean;
     activityId: string;
     activityOptions: ActivityOptions | undefined;
-    onSave: (activityOptions: ActivityOptions) => Promise<void>;
+    handoffOptions?: ActivityHandoffOptions | null;
+    onSave: (
+      activityOptions: ActivityOptions,
+      handoffUpdate?: ActivityHandoffUpdate,
+    ) => Promise<void>;
     namespace?: DescribeNamespaceResponse;
     delayed?: boolean;
+    canConfigureHandoff?: boolean;
   };
 
   let {
     open = $bindable(),
     activityId,
     activityOptions: initialOptions,
+    handoffOptions,
     onSave,
     namespace,
     delayed = false,
+    canConfigureHandoff = false,
   }: Props = $props();
 
-  const isPositiveDuration = (value: string | undefined): boolean => {
-    const seconds = Number(parseDuration(value ?? ''));
-    return !isNaN(seconds) && seconds > 0;
-  };
+  const originalHandoff = untrack(() => handoffOptions);
+  const initialHandoff = initialHandoffOptions(originalHandoff);
+  const storedHandoffCoversTimeouts =
+    isPositiveActivityDuration(originalHandoff?.startToHandoffTimeout) &&
+    isPositiveActivityDuration(originalHandoff?.handoffToCloseTimeout);
+
+  const needsOverallTimeout = (handoffConfigured: boolean) =>
+    canConfigureHandoff ? !handoffConfigured : !storedHandoffCoversTimeouts;
 
   const schema = z
     .object({
@@ -63,6 +86,7 @@
       scheduleToStartTimeout: z.string(),
       startToCloseTimeout: z.string(),
       heartbeatTimeout: z.string(),
+      handoff: handoffOptionsFormSchema,
       initialInterval: z.string(),
       maximumInterval: z.string(),
       startDelay: z.string(),
@@ -70,21 +94,32 @@
         .number({
           invalid_type_error: translate('activities.retry-max-attempts-error'),
         })
-        .int(translate('activities.retry-max-attempts-error'))
-        .min(0, translate('activities.retry-max-attempts-error')),
+        .nullish()
+        .refine(
+          (value): value is number =>
+            value != null && Number.isInteger(value) && value >= 0,
+          translate('activities.retry-max-attempts-error'),
+        ),
       backoffCoefficient: z
         .number({
           invalid_type_error: translate(
             'activities.retry-backoff-coefficient-error',
           ),
         })
-        .min(1, translate('activities.retry-backoff-coefficient-error')),
+        .nullish()
+        .refine(
+          (value): value is number => value != null && value >= 1,
+          translate('activities.retry-backoff-coefficient-error'),
+        ),
     })
     .superRefine((data, context) => {
-      if (
-        !isPositiveDuration(data.startToCloseTimeout) &&
-        !isPositiveDuration(data.scheduleToCloseTimeout)
-      ) {
+      const handoffConfigured = isHandoffConfigured(
+        data.handoff,
+        initialHandoff,
+        originalHandoff,
+      );
+      const hasOverallTimeout = hasOverallActivityTimeout(data);
+      if (needsOverallTimeout(handoffConfigured) && !hasOverallTimeout) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['startToCloseTimeout'],
@@ -95,6 +130,20 @@
           path: ['scheduleToCloseTimeout'],
           message: translate('standalone-activities.form-timeout-required'),
         });
+      }
+      if (canConfigureHandoff) {
+        validateHandoffOptions(
+          withHandoffRetryNumberDefaults(
+            data.handoff,
+            initialHandoff,
+            originalHandoff,
+          ),
+          {
+            handoffConfigured,
+            phaseTimeoutsRequired: handoffConfigured && !hasOverallTimeout,
+          },
+          context,
+        );
       }
     });
 
@@ -113,6 +162,7 @@
     ),
     startToCloseTimeout: String(initialOptions?.startToCloseTimeout ?? ''),
     heartbeatTimeout: String(initialOptions?.heartbeatTimeout ?? ''),
+    handoff: initialHandoff,
     initialInterval: String(initialOptions?.retryPolicy?.initialInterval ?? ''),
     maximumInterval: String(initialOptions?.retryPolicy?.maximumInterval ?? ''),
     startDelay: String(initialOptions?.startDelay ?? ''),
@@ -120,7 +170,7 @@
     backoffCoefficient: initialOptions?.retryPolicy?.backoffCoefficient || 2,
   }));
 
-  const toActivityOptions = (data: z.infer<typeof schema>) =>
+  const toActivityOptions = (data: z.infer<typeof schema>): ActivityOptions =>
     ({
       taskQueue: { name: data.taskQueue },
       ...(data.scheduleToCloseTimeout && {
@@ -150,39 +200,59 @@
     open = false;
   };
 
-  const { form, errors, message, enhance } = superForm(initialData, {
-    SPA: true,
-    dataType: 'json',
-    resetForm: false,
-    invalidateAll: false,
-    validators: zodClient(schema),
-    onUpdate: async ({ form, cancel }) => {
-      if (!form.valid) return;
+  const { form, errors, message, enhance, validateForm } = superForm(
+    initialData,
+    {
+      SPA: true,
+      dataType: 'json',
+      resetForm: false,
+      invalidateAll: false,
+      validators: zodClient(schema),
+      onUpdate: async ({ form, cancel }) => {
+        if (!form.valid) return;
 
-      try {
-        await onSave(toActivityOptions(form.data));
-        toaster.push({
-          variant: 'success',
-          message: translate('activities.update-options-success', {
-            activityId,
-          }),
-        });
-        closeCustomizationDrawer();
-      } catch (error) {
-        message.set({
-          intent: 'error',
-          title: translate('common.error-occurred'),
-          text: translate('activities.update-options-error', {
-            activityId,
-            error: has(error, 'message')
-              ? String(error.message)
-              : translate('common.unknown-error'),
-          }),
-        });
-        cancel();
-      }
+        try {
+          const handoffUpdate = canConfigureHandoff
+            ? handoffOptionsUpdate(
+                form.data.handoff,
+                initialData.handoff,
+                originalHandoff,
+              )
+            : undefined;
+          await onSave(toActivityOptions(form.data), handoffUpdate);
+          toaster.push({
+            variant: 'success',
+            message: translate('activities.update-options-success', {
+              activityId,
+            }),
+          });
+          closeCustomizationDrawer();
+        } catch (error) {
+          message.set({
+            intent: 'error',
+            title: translate('common.error-occurred'),
+            text: translate('activities.update-options-error', {
+              activityId,
+              error: has(error, 'message')
+                ? String(error.message)
+                : translate('common.unknown-error'),
+            }),
+          });
+          cancel();
+        }
+      },
     },
-  });
+  );
+
+  const handoffConfigured = $derived(
+    isHandoffConfigured($form.handoff, initialHandoff, originalHandoff),
+  );
+
+  const validateHandoffFields = () => {
+    if (canConfigureHandoff) {
+      void validateForm({ update: true, focusOnError: false });
+    }
+  };
 </script>
 
 <Drawer
@@ -195,7 +265,11 @@
   class="w-screen sm:w-[480px]"
 >
   <DrawerContent title="Update Activity {activityId}">
-    <form use:enhance novalidate class="flex flex-col gap-4">
+    <form
+      use:enhance
+      novalidate
+      class="flex flex-col gap-4 [&_input[type=number]]:min-w-0"
+    >
       <div>
         <Label
           for="maximum-attempts"
@@ -212,6 +286,7 @@
           min={0}
           invalid={!!$errors.maximumAttempts?.[0]}
           hintText={$errors.maximumAttempts?.[0] ?? ''}
+          onblur={validateHandoffFields}
           class="w-24"
         />
       </div>
@@ -232,6 +307,7 @@
           min={1}
           invalid={!!$errors.backoffCoefficient?.[0]}
           hintText={$errors.backoffCoefficient?.[0] ?? ''}
+          onblur={validateHandoffFields}
           class="w-24"
         />
       </div>
@@ -246,7 +322,7 @@
         initialUnit={initialTimeoutUnit(initialData.initialInterval)}
         units={TIMEOUT_UNITS}
         min={0}
-        class="max-w-80"
+        inputClass="max-w-80"
       />
       <DurationInput
         id="schedule-to-start-timeout"
@@ -259,7 +335,7 @@
         initialUnit={initialTimeoutUnit(initialData.scheduleToStartTimeout)}
         units={TIMEOUT_UNITS}
         min={0}
-        class="max-w-80"
+        inputClass="max-w-80"
       />
       <DurationInput
         id="schedule-to-close-timeout"
@@ -268,14 +344,16 @@
           'activities.schedule-to-close-timeout-duration-description',
         )}
         inputmode="numeric"
-        required={!isPositiveDuration($form.startToCloseTimeout)}
+        required={needsOverallTimeout(handoffConfigured) &&
+          !isPositiveActivityDuration($form.startToCloseTimeout)}
         bind:value={$form.scheduleToCloseTimeout}
         initialUnit={initialTimeoutUnit(initialData.scheduleToCloseTimeout)}
         units={TIMEOUT_UNITS}
         min={0}
         error={!!$errors.scheduleToCloseTimeout?.[0]}
         hintText={$errors.scheduleToCloseTimeout?.[0] ?? ''}
-        class="max-w-80"
+        onblur={validateHandoffFields}
+        inputClass="max-w-80"
       />
       <DurationInput
         id="start-to-close-timeout"
@@ -284,27 +362,31 @@
           'activities.start-to-close-timeout-duration-description',
         )}
         inputmode="numeric"
-        required={!isPositiveDuration($form.scheduleToCloseTimeout)}
+        required={needsOverallTimeout(handoffConfigured) &&
+          !isPositiveActivityDuration($form.scheduleToCloseTimeout)}
         bind:value={$form.startToCloseTimeout}
         initialUnit={initialTimeoutUnit(initialData.startToCloseTimeout)}
         units={TIMEOUT_UNITS}
         min={0}
         error={!!$errors.startToCloseTimeout?.[0]}
         hintText={$errors.startToCloseTimeout?.[0] ?? ''}
-        class="max-w-80"
+        onblur={validateHandoffFields}
+        inputClass="max-w-80"
       />
       <DurationInput
         id="heartbeat-timeout"
         label={translate('activities.heartbeat-timeout-duration')}
         hintTextAbove={translate(
-          'activities.heartbeat-timeout-duration-description',
+          handoffConfigured
+            ? 'standalone-activities.form-post-handoff-heartbeat-hint'
+            : 'activities.heartbeat-timeout-duration-description',
         )}
         inputmode="numeric"
         bind:value={$form.heartbeatTimeout}
         initialUnit={initialTimeoutUnit(initialData.heartbeatTimeout)}
         units={TIMEOUT_UNITS}
         min={0}
-        class="max-w-80"
+        inputClass="max-w-80"
       />
       {#if namespace}
         <StartDelayGuard {namespace}>
@@ -320,7 +402,7 @@
               initialUnit={SECONDS.label}
               units={[...DEFAULT_UNITS, DAYS]}
               min={0}
-              class="max-w-80"
+              inputClass="max-w-80"
             />
           {/if}
         </StartDelayGuard>
@@ -336,6 +418,17 @@
           class="w-full"
         />
       </div>
+      {#if canConfigureHandoff}
+        <HandoffOptionsFields
+          bind:options={$form.handoff}
+          initialOptions={initialData.handoff}
+          hasStoredRetryPolicy={originalHandoff?.retryPolicy != null}
+          errors={$errors.handoff}
+          phaseTimeoutsRequired={handoffConfigured &&
+            !hasOverallActivityTimeout($form)}
+          onFieldBlur={validateHandoffFields}
+        />
+      {/if}
       <Message value={$message} />
       <div class="flex items-center justify-end gap-4">
         <Button

@@ -62,6 +62,10 @@ export const Strings = {
   'form-activity-type-required': 'Activity Type is required.',
   'form-random-uuid': 'Random UUID',
   'form-options-heading': 'Activity Options',
+  'form-options-timeout-hint':
+    'Set either Start to Close Timeout or Schedule to Close Timeout.',
+  'form-options-timeout-with-handoff-hint':
+    'Set either Start to Close Timeout or Schedule to Close Timeout, or set both Start to Async Handoff Timeout and Handoff to Close Timeout in',
   'form-start-to-close-timeout-label': 'Start to Close Timeout',
   'form-start-to-close-timeout-hint':
     'Maximum time an activity is allowed to execute after being picked up by a worker.',
@@ -70,9 +74,40 @@ export const Strings = {
     'How long the caller is willing to wait for an activity completion.',
   'form-schedule-to-start-timeout-label': 'Schedule to Start Timeout',
   'form-schedule-to-start-timeout-hint':
-    'Limits time an activity task can stay in a task queue before a worker picks it up. Defaults to "Schedule to Close Timeout" if not specified.',
+    'Maximum time a task can wait for a worker. Defaults to Schedule to Close Timeout.',
   'form-timeout-required':
     'Either "Start to Close Timeout" or "Schedule to Close Timeout" is required.',
+  'form-handoff-configuration': 'Async Handoff Configuration',
+  'form-handoff-description':
+    'Use these async handoff timeouts and policies if you’re handing this Activity off to an external system to complete. Both handoff phase timeouts are required if no other closing timeout is defined.',
+  'form-start-to-handoff-hint':
+    'How long the Activity will wait for an async handoff confirmation.',
+  'form-handoff-to-close-hint':
+    'How long the Activity will wait for a response from the external system after handoff.',
+  'form-handoff-heartbeat-hint':
+    'Maximum permitted time between successful worker heartbeats before the server accepts the handoff.',
+  'form-post-handoff-heartbeat-hint':
+    'Maximum time between heartbeats after the server accepts the handoff.',
+  'form-handoff-timeout-required':
+    'Enter a positive duration for both handoff phase timeouts when neither Start to Close nor Schedule to Close is set.',
+  'form-handoff-duration-error': 'Enter a duration of zero or more.',
+  'form-handoff-retry-policy': 'Handoff Retry Policy',
+  'form-handoff-retry-hint':
+    'Define a retry policy for your Activity before the server accepts the async handoff.',
+  'form-handoff-initial-interval': 'Initial Interval',
+  'form-handoff-initial-interval-default-hint':
+    'Delay before the first retry. Leave blank or enter 0 to use the Namespace default.',
+  'form-handoff-initial-interval-no-delay-hint':
+    'Delay before the first retry. Leave blank or enter 0 for no delay.',
+  'form-handoff-backoff-coefficient': 'Backoff Coefficient',
+  'form-handoff-maximum-interval': 'Maximum Interval',
+  'form-retry-maximum-interval-default-hint':
+    'Leave blank or enter 0 to use the Namespace default.',
+  'form-retry-max-attempts-default-description':
+    'Retries stop when this limit is reached, even if time remains. Enter 1 to disable retries. Leave blank or enter 0 to use the Namespace default.',
+  'form-handoff-maximum-interval-unlimited-hint':
+    'A value of 0 will be interpreted as unlimited.',
+  'form-handoff-maximum-attempts': 'Maximum Attempts',
   'form-start-delay-label': 'Start Delay',
   'form-start-delay-hint':
     'Determines the amount of time to wait before initiating an Activity Execution.',
@@ -87,6 +122,8 @@ export const Strings = {
   'form-heartbeat-timeout-hint':
     'Maximum permitted time between successful worker heartbeats.',
   'form-id-policies-heading': 'Activity ID Policies',
+  'form-id-policies-description':
+    'ID Reuse Policy controls whether a new Activity can reuse the ID of a closed Activity. ID Conflict Policy controls what happens when an open Activity already uses that ID.',
   'form-id-reuse-policy-label': 'ID Reuse Policy',
   'form-id-conflict-policy-label': 'ID Conflict Policy',
   'form-activity-started': 'Activity execution started.',
@@ -113,10 +150,12 @@ export const Strings = {
   'run-state-cancel-requested': 'Cancel Requested',
   'run-state-paused': 'Paused',
   'run-state-pause-requested': 'Pause Requested',
+  'run-state-handed-off': 'Waiting for Async Completion',
   attempt: 'Attempt',
   'schedule-time': 'Schedule Time',
   'execution-time': 'Execution Time',
   'last-heartbeat': 'Last Heartbeat',
+  'async-handoff-time': 'Async Handoff Time',
   'total-heartbeats': 'Total Heartbeats',
   'heartbeat-timeout': 'Heartbeat Timeout',
   'current-retry-interval': 'Current Retry Interval',
@@ -126,6 +165,9 @@ export const Strings = {
   'schedule-to-start-timeout': 'Schedule to Start Timeout',
   'schedule-to-close-timeout': 'Schedule to Close Timeout',
   'start-to-close-timeout': 'Start to Close Timeout',
+  'start-to-handoff-timeout': 'Start to Async Handoff Timeout',
+  'handoff-to-close-timeout': 'Handoff to Close Timeout',
+  'handoff-heartbeat-timeout': 'Handoff Heartbeat Timeout',
   'last-worker-identity': 'Last Worker Identity',
   'last-failure': 'Last Failure',
   'retry-policy': 'Retry Policy',

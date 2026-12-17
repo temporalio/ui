@@ -21,9 +21,11 @@ import type {
   ActivityExecution,
   ActivityExecutionInfo,
   ActivityExecutionListInfo,
+  ActivityHandoffOptions,
   StartActivityExecutionRequest,
 } from '$lib/types/activity-execution';
 import type { Callback } from '$lib/types/nexus';
+import type { ActivityHandoffUpdate } from '$lib/utilities/activity-handoff-options';
 import { activityOptionsUpdateMask } from '$lib/utilities/activity-options-update-mask';
 import {
   decodePayloadAndParseDataToJSON,
@@ -211,7 +213,7 @@ export const toStartActivityExecutionRequest = async (
     };
   }
 
-  const request = {
+  const request: StartActivityExecutionRequest = {
     identity: activityFormData.identity,
     namespace: activityFormData.namespace,
     activityId: activityFormData.activityId,
@@ -233,6 +235,12 @@ export const toStartActivityExecutionRequest = async (
     ...(activityFormData.scheduleToStartTimeout && {
       scheduleToStartTimeout: activityFormData.scheduleToStartTimeout,
     }),
+    ...(activityFormData.heartbeatTimeout && {
+      heartbeatTimeout: activityFormData.heartbeatTimeout,
+    }),
+    ...(activityFormData.handoffOptions && {
+      handoffOptions: activityFormData.handoffOptions,
+    }),
     ...(activityFormData.startDelay && {
       startDelay: activityFormData.startDelay,
     }),
@@ -250,7 +258,7 @@ export const toStartActivityExecutionRequest = async (
         backoffCoefficient: Number(activityFormData.backoffCoefficient),
       }),
     },
-  } as StartActivityExecutionRequest;
+  };
 
   return request;
 };
@@ -323,6 +331,7 @@ export interface ActivityInitialValues {
   summary: string;
   details: string;
   searchAttributes: Record<string, string | Payload> | undefined;
+  handoffOptions?: ActivityHandoffOptions | null;
 }
 
 export const fetchInitialValuesForStartActivity = async (
@@ -358,6 +367,7 @@ export const fetchInitialValuesForStartActivity = async (
       summary,
       details,
       searchAttributes: activity.info.searchAttributes?.indexedFields,
+      handoffOptions: activity.info.handoffOptions,
     };
   } catch {
     return emptyValues;
@@ -568,6 +578,7 @@ export const updateActivityExecutionOptions = async (
   runId: string,
   activityOptions: ActivityOptions,
   identity?: string,
+  handoffUpdate?: ActivityHandoffUpdate,
 ): Promise<void> => {
   const route = routeForApi('standalone-activity.update-options', {
     namespace,
@@ -582,8 +593,13 @@ export const updateActivityExecutionOptions = async (
         namespace,
         activityId,
         runId,
-        activityOptions,
-        updateMask: activityOptionsUpdateMask(activityOptions),
+        activityOptions: handoffUpdate
+          ? { ...activityOptions, handoffOptions: handoffUpdate.options }
+          : activityOptions,
+        updateMask: [
+          activityOptionsUpdateMask(activityOptions),
+          ...(handoffUpdate?.paths ?? []),
+        ].join(','),
         ...(identity && { identity }),
       }),
     },

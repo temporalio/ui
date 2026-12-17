@@ -32,7 +32,8 @@
   let { namespace }: Props = $props();
 
   const isClosed = $derived(
-    $activityExecution?.info?.status !== 'ACTIVITY_EXECUTION_STATUS_RUNNING',
+    $activityExecution?.info?.status !== 'ACTIVITY_EXECUTION_STATUS_RUNNING' &&
+      $activityExecution?.info?.status !== 'ACTIVITY_EXECUTION_STATUS_PAUSED',
   );
 
   const isRetrying = $derived(
@@ -44,6 +45,22 @@
     $activityExecution?.info?.lastFailure?.applicationFailureInfo
       ?.nextRetryDelay,
   );
+
+  const handoffOptions = $derived($activityExecution?.info.handoffOptions);
+  const handoffTimeouts = $derived([
+    {
+      label: translate('standalone-activities.start-to-handoff-timeout'),
+      value: fromSeconds(handoffOptions?.startToHandoffTimeout ?? ''),
+    },
+    {
+      label: translate('standalone-activities.handoff-to-close-timeout'),
+      value: fromSeconds(handoffOptions?.handoffToCloseTimeout ?? ''),
+    },
+    {
+      label: translate('standalone-activities.handoff-heartbeat-timeout'),
+      value: fromSeconds(handoffOptions?.heartbeatTimeout ?? ''),
+    },
+  ]);
 
   const hasPrincipals = $derived(
     [
@@ -214,11 +231,8 @@
             {translate('standalone-activities.timing-and-progress')}
           </h5>
           <DetailList
-            rowCount={(isClosed
-              ? ($activityExecution.info.attempt ?? 0) > 1
-                ? 5
-                : 4
-              : 2) + ($activityExecution.info.startDelay ? 1 : 0)}
+            rowCount={5 +
+              (isClosed && $activityExecution.info.attempt != null ? 1 : 0)}
             aria-label={translate('standalone-activities.timing-and-progress')}
           >
             {#if isClosed}
@@ -275,6 +289,15 @@
               timestamp={$activityExecution.info.lastStartedTime}
               fallback="-"
             />
+            <DetailListLabel
+              >{translate(
+                'standalone-activities.async-handoff-time',
+              )}</DetailListLabel
+            >
+            <DetailListTimestampValue
+              timestamp={$activityExecution.info.handoffTime}
+              fallback="-"
+            />
           </DetailList>
         </div>
 
@@ -320,7 +343,7 @@
             {translate('standalone-activities.timeout-configuration')}
           </h5>
           <DetailList
-            rowCount={3}
+            rowCount={3 + handoffTimeouts.length}
             aria-label={translate(
               'standalone-activities.timeout-configuration',
             )}
@@ -354,6 +377,10 @@
               text={fromSeconds($activityExecution.info.startToCloseTimeout) ||
                 '-'}
             />
+            {#each handoffTimeouts as { label, value } (label)}
+              <DetailListLabel>{label}</DetailListLabel>
+              <DetailListTextValue text={value || '-'} />
+            {/each}
           </DetailList>
         </div>
 
