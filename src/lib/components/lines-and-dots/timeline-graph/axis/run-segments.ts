@@ -1,6 +1,7 @@
 import type { WorkflowExecution } from '$lib/types/workflows';
 import { validTimeToDate } from '$lib/utilities/format-time';
 
+import type { RunHeaderPlacement } from '../layout/timeline-layout';
 import type { TimelineRun } from '../rows/timeline-run';
 import type { TimelineScale } from '../scale/timeline-scale.svelte';
 
@@ -53,4 +54,32 @@ export function getRunSegments(
     });
   }
   return segments;
+}
+
+type RowPlacement = Pick<RunHeaderPlacement, 'runId' | 'y'>;
+
+/** A Run segment placed on its Run's header row; `y` is the row's center line. */
+export interface RunRow extends AxisRunSegment {
+  y: number;
+}
+
+/**
+ * Puts each Run segment on its Run's header row. A lone Run uses the first
+ * header row. Segments without a header row are left out.
+ */
+export function getRunRows(
+  segments: readonly AxisRunSegment[],
+  headers: readonly RowPlacement[],
+): RunRow[] {
+  const headerByRunId = new Map(
+    headers.map((header) => [header.runId, header]),
+  );
+  return segments.flatMap((segment) => {
+    const header =
+      segments.length > 1 ? headerByRunId.get(segment.runId) : headers[0];
+    if (!header) {
+      return [];
+    }
+    return [{ ...segment, y: header.y }];
+  });
 }

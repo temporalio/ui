@@ -27,6 +27,7 @@
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
   import EndTimeInterval from '../end-time-interval.svelte';
+  import { getRunRows, getRunSegments } from './axis/run-segments';
   import {
     EVENT_GROUP_BORDER_WIDTH,
     EVENT_GROUP_HEADER_MIN_HEIGHT,
@@ -43,6 +44,7 @@
   import type { RowId, TimelineRow } from './rows/timeline-row';
   import type { SelectedEventGroup } from './rows/timeline-rows';
 
+  import RunHeading from './axis/run-heading.svelte';
   import TimelineAxis from './axis/timeline-axis.svelte';
   import WorkflowRow from './axis/workflow-row.svelte';
   import GroupDetailsRow from './group-details-row.svelte';
@@ -264,6 +266,13 @@
             }
           : undefined,
     }),
+  );
+
+  const runRows = $derived(
+    getRunRows(
+      getRunSegments(source.runs, scale, timelineWidth),
+      layout.runHeaders,
+    ),
   );
 
   const timelineHeight = $derived(layout.totalHeight);
@@ -563,25 +572,34 @@
           {startTime}
           {scale}
         />
-        <WorkflowRow
-          runs={source.runs}
-          {scale}
-          widthPx={timelineWidth}
-          headers={layout.runHeaders}
-        />
+        <WorkflowRow rows={runRows} showRunLabels={source.runs.length > 1} />
         {#if !loading}
           <!-- Anchor's left provides the gutter offset for the layer's 0-based coords. -->
           <div class="absolute top-0" style:left="{GUTTER}px">
             <TimelineCollapsedLayer
               {scale}
               {timelineHeight}
-              topMarkerY={layout.firstHeaderY}
+              {runRows}
               bandTop={layerBandTop}
               bandHeight={layerBandHeight}
               {readOnly}
               onToggle={toggleSegment}
             />
           </div>
+        {/if}
+
+        {#if source.runs.length > 1}
+          {#each layout.runHeaders as header, headerIndex (header.runId)}
+            {#if header.headingTop !== null}
+              <RunHeading
+                runId={header.runId}
+                left={GUTTER + RADIUS / 4}
+                width={timelineWidth - RADIUS / 2}
+                top={header.headingTop}
+                showTopBorder={headerIndex > 0}
+              />
+            {/if}
+          {/each}
         {/if}
 
         {#if layout.eventGroupBounds?.outlineHeight}

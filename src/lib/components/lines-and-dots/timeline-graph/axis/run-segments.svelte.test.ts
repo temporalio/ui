@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
-import { getRunSegments } from './run-segments';
+import {
+  type AxisRunSegment,
+  getRunRows,
+  getRunSegments,
+} from './run-segments';
 import { buildGroupSpans } from '../rows/group-spans';
 import type { TimelineRun } from '../rows/timeline-run';
 import { TimelineScale } from '../scale/timeline-scale.svelte';
@@ -167,5 +171,43 @@ describe('getRunSegments', () => {
         ),
       ).toEqual([{ startPx: 0, endPx: WIDTH_PX }]);
     });
+  });
+});
+
+describe('getRunRows', () => {
+  const segment = (runId: string): AxisRunSegment => ({
+    runId,
+    workflow: {} as WorkflowExecution,
+    startPx: 0,
+    endPx: 10,
+  });
+
+  it("places each Run segment on its Run's header row", () => {
+    const rows = getRunRows(
+      [segment('run-a'), segment('run-b')],
+      [
+        { runId: 'run-b', y: 20 },
+        { runId: 'run-a', y: 80 },
+      ],
+    );
+    expect(rows.map(({ runId, y }) => ({ runId, y }))).toEqual([
+      { runId: 'run-a', y: 80 },
+      { runId: 'run-b', y: 20 },
+    ]);
+  });
+
+  it('leaves out a Run segment without a header row', () => {
+    const rows = getRunRows(
+      [segment('run-a'), segment('run-b')],
+      [{ runId: 'run-b', y: 20 }],
+    );
+    expect(rows.map(({ runId }) => runId)).toEqual(['run-b']);
+  });
+
+  it('puts a lone Run on the first header row', () => {
+    const rows = getRunRows([segment('run-a')], [{ runId: 'other', y: 12 }]);
+    expect(rows.map(({ runId, y }) => ({ runId, y }))).toEqual([
+      { runId: 'run-a', y: 12 },
+    ]);
   });
 });

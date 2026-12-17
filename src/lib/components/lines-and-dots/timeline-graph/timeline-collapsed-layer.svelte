@@ -3,6 +3,7 @@
   import { IconCollapse } from '$lib/io/icon';
   import { formatDistanceAbbreviated } from '$lib/utilities/format-time';
 
+  import type { RunRow } from './axis/run-segments';
   import { RADIUS } from './constants';
 
   import type { TimelineScale } from './scale/timeline-scale.svelte';
@@ -10,8 +11,8 @@
   type Props = {
     scale: TimelineScale;
     timelineHeight: number;
-    // Center of the upper collapse marker; aligns with the first Run header row.
-    topMarkerY: number;
+    // Each Run row gets a marker where its bar crosses a collapsed gap.
+    runRows: readonly Pick<RunRow, 'y' | 'startPx' | 'endPx'>[];
     // Visible pixel band; the zigzag renders only across this range instead of
     // the full canvas height so Chromium never rasterizes a giant pattern fill.
     bandTop?: number;
@@ -22,7 +23,7 @@
   let {
     scale,
     timelineHeight,
-    topMarkerY,
+    runRows,
     bandTop = 0,
     bandHeight,
     readOnly = false,
@@ -57,6 +58,11 @@
     scale.segments.filter((s) => s.isCollapsible),
   );
 
+  const getRunRowMarkerYs = (centerX: number): number[] =>
+    runRows
+      .filter((row) => row.startPx < centerX && centerX < row.endPx)
+      .map((row) => row.y);
+
   const handleToggle = (segmentKey: string) => {
     if (readOnly) return;
     onToggle(segmentKey);
@@ -88,6 +94,7 @@
   {@const distance = formatDistanceAbbreviated({
     start: new Date(seg.startTimeMs),
     end: new Date(seg.endTimeMs),
+    includeMillisecondsForUnderSecond: true,
   })}
   {#if seg.isCollapsed}
     {@const half = Math.min(ZIGZAG_HALF_WIDTH, (seg.endPx - seg.startPx) / 4)}
@@ -124,7 +131,9 @@
         fill="url(#zigzag-{seg.key})"
       />
     </svg>
-    {@render marker(labelX, topMarkerY)}
+    {#each getRunRowMarkerYs(labelX) as markerY (markerY)}
+      {@render marker(labelX, markerY)}
+    {/each}
     {@render marker(labelX, timelineHeight)}
     <div
       class="pointer-events-none absolute origin-left rotate-45 whitespace-nowrap text-[10px] leading-none text-secondary"

@@ -288,8 +288,6 @@ function getEventGroupBounds(
 export class TimelineLayout {
   readonly totalHeight: number;
   readonly runHeaders: RunHeaderPlacement[];
-  /** The center line of the first Run's header row. */
-  readonly firstHeaderY: number;
   readonly panelTop: number | null;
   readonly gapBlocks: GapBlock[];
   readonly eventGroupBounds: EventGroupBounds | undefined;
@@ -351,7 +349,6 @@ export class TimelineLayout {
       }
     }
 
-    this.firstHeaderY = this.runHeaders.at(0)?.y ?? topPadding + ROW_HEIGHT / 2;
     this.totalHeight = Math.max(
       contentBottom + ROW_HEIGHT / 2,
       MIN_TIMELINE_HEIGHT + spacingHeight,

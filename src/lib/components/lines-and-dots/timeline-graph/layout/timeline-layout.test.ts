@@ -56,7 +56,6 @@ describe('TimelineLayout Run headers', () => {
       { runId: 'run-a', y: 1.5 * H + S, headingTop: 0 },
       { runId: 'run-b', y: 5.5 * H + 3 * S, headingTop: 4 * H + 2 * S },
     ]);
-    expect(layout.firstHeaderY).toBe(1.5 * H + S);
     expect(layout.getRowY(0)).toBe(2.5 * H + S);
     expect(layout.getRowY(2)).toBe(6.5 * H + 3 * S);
   });
@@ -97,7 +96,6 @@ describe('TimelineLayout rows and height', () => {
     expect(layout.runHeaders).toEqual([
       { runId: 'run-a', y: H, headingTop: null },
     ]);
-    expect(layout.firstHeaderY).toBe(H);
     expect(layout.getRowY(0)).toBe(2 * H);
     expect(layout.getRowY(2)).toBe(4 * H);
     expect(layout.gapBlocks).toEqual([]);

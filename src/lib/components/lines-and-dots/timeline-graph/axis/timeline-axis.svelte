@@ -35,9 +35,21 @@
   );
   const tickDistance = $derived(distance / tickCount);
 
-  const startMs = $derived(scale.unproject(x1 - gutter));
-  const endMs = $derived(scale.unproject(x2 - gutter));
-  const includeMilliseconds = $derived((endMs - startMs) / tickCount < 1000);
+  // Every expanded segment shares one ms-per-px rate; collapsed segments get a
+  // fixed width, so the whole range's average would overstate the tick step.
+  const expandedSegment = $derived(
+    scale.segments.find(
+      (segment) => !segment.isCollapsed && segment.endPx > segment.startPx,
+    ),
+  );
+  const msPerPx = $derived(
+    expandedSegment
+      ? (expandedSegment.endTimeMs - expandedSegment.startTimeMs) /
+          (expandedSegment.endPx - expandedSegment.startPx)
+      : (scale.unproject(x2 - gutter) - scale.unproject(x1 - gutter)) /
+          distance,
+  );
+  const includeMilliseconds = $derived(msPerPx * tickDistance < 1000);
 
   // Skip ticks inside collapsed segments — they'd show misleading labels and
   // collide with the collapse marker.

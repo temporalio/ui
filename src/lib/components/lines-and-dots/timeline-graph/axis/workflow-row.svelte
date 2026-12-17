@@ -4,50 +4,28 @@
   import { getWorkflowStatusLabel } from '$lib/utilities/get-workflow-status-label';
   import { shortRunId } from '$lib/utilities/short-run-id';
 
+  import type { RunRow } from './run-segments';
   import { dotColors, strokeColor } from '../../colors';
-  import { GUTTER, RADIUS, ROW_HEIGHT } from '../constants';
-  import { getRunSegments } from './run-segments';
-  import type { RunHeaderPlacement } from '../layout/timeline-layout';
+  import { GUTTER, ROW_HEIGHT } from '../constants';
   import { dotBox, lineBox } from '../primitives';
-  import type { TimelineRun } from '../rows/timeline-run';
-  import type { TimelineScale } from '../scale/timeline-scale.svelte';
-
-  import RunHeading from './run-heading.svelte';
 
   interface Props {
-    runs: readonly TimelineRun[];
-    scale: TimelineScale;
-    widthPx: number;
-    headers: readonly RunHeaderPlacement[];
+    rows: readonly RunRow[];
+    showRunLabels: boolean;
   }
 
-  let { runs, scale, widthPx, headers }: Props = $props();
+  let { rows, showRunLabels }: Props = $props();
 
   const centerY = ROW_HEIGHT / 2;
-  const railInset = RADIUS / 4;
-  const showRunLabels = $derived(runs.length > 1);
-
-  const headerByRunId = $derived(
-    new Map(headers.map((header) => [header.runId, header])),
-  );
 
   const segments = $derived(
-    getRunSegments(runs, scale, widthPx).flatMap((segment) => {
-      const header = showRunLabels
-        ? headerByRunId.get(segment.runId)
-        : headers[0];
-      if (!header) {
-        return [];
-      }
-      const { workflow } = segment;
-      const start = GUTTER + segment.startPx;
-      const end = GUTTER + segment.endPx;
+    rows.map((row) => {
+      const { workflow } = row;
+      const start = GUTTER + row.startPx;
+      const end = GUTTER + row.endPx;
       const status = getWorkflowStatusLabel(workflow.status);
       return {
-        ...segment,
-        y: header.y,
-        headingTop: header.headingTop,
-        isTopHeading: header === headers[0],
+        ...row,
         start,
         end,
         lineBounds: lineBox([start, centerY], [end, centerY]),
@@ -59,7 +37,7 @@
         accessibleName: showRunLabels
           ? translate('workflows.run-row-accessible-name', {
               workflowId: workflow.id,
-              runId: shortRunId(segment.runId),
+              runId: shortRunId(row.runId),
               status,
             })
           : translate('workflows.row-accessible-name', {
@@ -72,15 +50,6 @@
 </script>
 
 {#each segments as segment (segment.runId)}
-  {#if showRunLabels && segment.headingTop !== null}
-    <RunHeading
-      runId={segment.runId}
-      left={GUTTER + railInset}
-      width={widthPx - 2 * railInset}
-      top={segment.headingTop}
-      showTopBorder={!segment.isTopHeading}
-    />
-  {/if}
   <!-- Informational bar, not interactive → role="img"; pointer-events-none keeps
      the collapse toggles below clickable. -->
   <div
