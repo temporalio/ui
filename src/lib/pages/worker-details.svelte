@@ -1,8 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { page } from '$app/state';
-
   import Skeleton from '$lib/components/workers/worker-details/skeleton.svelte';
   import WorkerDetails from '$lib/components/workers/worker-details/worker-details.svelte';
   import Error from '$lib/holocene/error.svelte';
@@ -13,8 +11,10 @@
   import type { WorkerInfo } from '$lib/types';
   import type { NetworkError } from '$lib/types/global';
   import { routeForWorkers } from '$lib/utilities/route-for';
+  import { requiredParam } from '$lib/utilities/route-params';
 
-  const { namespace, workerInstanceKey } = $derived(page.params);
+  const namespace = $derived(requiredParam('namespace'));
+  const workerInstanceKey = $derived(requiredParam('workerInstanceKey'));
 
   let worker = $state<WorkerInfo | null | undefined>();
   let error = $state<NetworkError | null>(null);
@@ -60,5 +60,11 @@
 {:else if worker === undefined}
   <Skeleton {breadcrumb} />
 {:else}
-  <WorkerDetails {worker} {breadcrumb} onrefresh={loadWorker} {refreshing} />
+  <WorkerDetails
+    {namespace}
+    {worker}
+    {breadcrumb}
+    onrefresh={loadWorker}
+    {refreshing}
+  />
 {/if}

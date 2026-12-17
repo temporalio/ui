@@ -28,7 +28,7 @@
       }
 
       await createNexusEndpoint(body);
-      await goto(routeForNexus(), { invalidateAll: true });
+      await goto(routeForNexus(), { refreshAll: true });
     } catch (e) {
       console.error('Error creating endpoint', e);
       throw e;

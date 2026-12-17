@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from '$app/state';
+  import type { PageProps } from './$types';
 
   import EventSummaryTable from '$lib/components/event/event-summary-table.svelte';
   import type { EventGroup } from '$lib/models/event-groups/event-groups';
@@ -9,10 +9,12 @@
   import type { WorkflowExecutionIdentity } from '$lib/types/workflows';
   import { isWorkflowExecutionStartedEvent } from '$lib/utilities/is-event-type';
 
+  let { params }: PageProps = $props();
+
   const workflowExecutionIdentity: WorkflowExecutionIdentity = $derived({
-    namespace: page.params.namespace,
-    workflowId: page.params.workflow,
-    runId: page.params.run,
+    namespace: params.namespace,
+    workflowId: params.workflow,
+    runId: params.run,
   });
 
   const sortedEvents = $derived(

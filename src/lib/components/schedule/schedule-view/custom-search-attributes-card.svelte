@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import Accordion from '$lib/holocene/accordion/accordion.svelte';
   import { translate } from '$lib/i18n/translate';
   import { scheduleSearchAttributes } from '$lib/stores/search-attributes';
@@ -15,10 +13,11 @@
   import SearchAttributesList from './search-attributes-list.svelte';
 
   type Props = {
+    namespace: string;
     schedule: DescribeFullSchedule;
     resolvedAction: ResolvedScheduledAction;
   };
-  let { schedule, resolvedAction }: Props = $props();
+  let { namespace, schedule, resolvedAction }: Props = $props();
 
   const scheduleAttributes = $derived(
     parsePayloadAttributes({
@@ -57,7 +56,7 @@
         attributeTypes={$scheduleSearchAttributes}
         getHref={(query) =>
           routeForSchedulesWithQuery({
-            namespace: page.params.namespace,
+            namespace: namespace,
             query,
           })}
       />
@@ -66,7 +65,7 @@
       {@const presentation = scheduledActionPresentations[resolvedAction.type]}
       <presentation.view.searchAttributes.Component
         schedule={resolvedAction.schedule}
-        namespace={page.params.namespace}
+        {namespace}
         scheduleId={schedule.schedule_id}
       />
     {/if}

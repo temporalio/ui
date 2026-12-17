@@ -1,4 +1,5 @@
 import { goto as navigateTo } from '$app/navigation';
+import type { ReadonlyURL } from '$app/state';
 
 import {
   type EventGroupKey,
@@ -20,7 +21,9 @@ export const SHARED_FILTER_PARAMS = [
   'groups',
 ] as const;
 
-export function getSharedFilterParams(url: URL): Record<string, string> {
+export function getSharedFilterParams(
+  url: ReadonlyURL,
+): Record<string, string> {
   const params: Record<string, string> = {};
   for (const key of SHARED_FILTER_PARAMS) {
     const value = url.searchParams.get(key);
@@ -70,7 +73,7 @@ const parseEventGroups = (value: string | null): EventGroupKey[] =>
 const serializeEventGroups = (keys: EventGroupKey[]): string =>
   keys.map((key) => encodeURIComponent(key)).join(eventGroupSeparator);
 
-export function parseEventFilterParams(url: URL) {
+export function parseEventFilterParams(url: ReadonlyURL) {
   return {
     eventGroups: parseEventGroups(url.searchParams.get('groups')),
     sort: (url.searchParams.get('sort') as EventSortOrder) || 'descending',
@@ -89,7 +92,7 @@ type FilterUpdate = {
 };
 
 export function updateEventFilterParams(
-  url: URL,
+  url: ReadonlyURL,
   filters: FilterUpdate,
   goto: typeof navigateTo = navigateTo,
 ) {

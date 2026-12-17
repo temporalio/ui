@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import DeploymentTableRow from '$lib/components/deployments/deployment-table-row.svelte';
   import DeploymentsEmptyState from '$lib/components/deployments/deployments-empty-state.svelte';
   import ConfigurableTableHeadersDrawer from '$lib/components/table/configurable-table-headers-drawer.svelte';
@@ -33,6 +31,7 @@
   } from '$lib/utilities/compute-provider-config';
   import { has } from '$lib/utilities/has';
   import { routeForWorkerDeploymentCreate } from '$lib/utilities/route-for';
+  import { requiredParam } from '$lib/utilities/route-params';
   import type { TableSortColumn } from '$lib/utilities/table-sort';
 
   interface Props {
@@ -55,7 +54,7 @@
 
   let error = $state('');
 
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(requiredParam('namespace'));
   const tableSort = createTableSort(() => namespace);
 
   const createHref = $derived(routeForWorkerDeploymentCreate({ namespace }));
@@ -177,6 +176,7 @@
       {#snippet rows({ visibleItems })}
         {#each visibleItems as deployment (deployment.name)}
           <DeploymentTableRow
+            {namespace}
             {deployment}
             {columns}
             {showConnectionStatus}

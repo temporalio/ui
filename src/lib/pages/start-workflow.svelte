@@ -50,10 +50,11 @@
     routeForWorkflow,
     routeForWorkflows,
   } from '$lib/utilities/route-for';
+  import { requiredParam } from '$lib/utilities/route-params';
   import { updateQueryParameters } from '$lib/utilities/update-query-parameters';
   import { workflowCreateDisabled } from '$lib/utilities/workflow-create-disabled';
 
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(requiredParam('namespace'));
 
   const identity = getIdentity();
 
@@ -161,7 +162,7 @@
       value,
       url: page.url,
       allowEmpty: true,
-      options: { keepFocus: true, noScroll: true, replaceState: true },
+      options: { reset: false, replace: true },
     });
   };
 
@@ -225,7 +226,7 @@
       value,
       url: page.url,
       allowEmpty: true,
-      options: { keepFocus: true, noScroll: true, replaceState: true },
+      options: { reset: false, replace: true },
     });
   };
 

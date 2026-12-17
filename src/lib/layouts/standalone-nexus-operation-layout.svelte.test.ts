@@ -1,10 +1,10 @@
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { base } from '$app/paths';
 import { page } from '$app/state';
 
 import type { NexusOperationExecution } from '$lib/types/nexus-operation-execution';
+import { basePath } from '$lib/utilities/resolve-path';
 import { nexusOperationExecution } from '$lib/utilities/standalone-nexus-operation-poller.svelte';
 
 import { MOCK_NEXUS_OPERATION } from '../../../tests/test-utilities/mocks/nexus-operations';
@@ -60,7 +60,7 @@ const children = createRawSnippet(() => ({
 
 const renderLayout = (completionCallbacks: unknown[] | undefined) => {
   page.url = new URL(
-    `http://localhost:3000${base}/namespaces/default/nexus-operations/operation-1/run-1/callbacks`,
+    `http://localhost:3000${basePath()}/namespaces/default/nexus-operations/operation-1/run-1/callbacks`,
   );
   const target = document.createElement('div');
   document.body.appendChild(target);
@@ -111,7 +111,7 @@ describe('StandaloneNexusOperationLayout tabs', () => {
     const callbacksTab = target.querySelector('#nexus-operation-callbacks-tab');
 
     expect(callbacksTab?.getAttribute('href')).toBe(
-      `${base}/namespaces/default/nexus-operations/operation-1/run-1/callbacks`,
+      `${basePath()}/namespaces/default/nexus-operations/operation-1/run-1/callbacks`,
     );
     expect(callbacksTab?.getAttribute('aria-selected')).toBe('true');
   });

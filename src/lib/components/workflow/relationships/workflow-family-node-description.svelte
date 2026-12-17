@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import type { RootNode } from '$lib/services/workflow-service';
-  import type { WorkflowExecution } from '$lib/types/workflows';
+  import type {
+    WorkflowExecution,
+    WorkflowExecutionIdentity,
+  } from '$lib/types/workflows';
 
   import WorkflowFamilyNodeDescriptionDetails from './workflow-family-node-description-details.svelte';
   import WorkflowFamilyNodeDescriptionTree from './workflow-family-node-description-tree.svelte';
 
   type Props = {
+    workflowExecutionIdentity: WorkflowExecutionIdentity;
     root: RootNode;
     expandAll: boolean;
     generation?: number;
@@ -18,6 +20,7 @@
   };
 
   let {
+    workflowExecutionIdentity,
     root,
     expandAll,
     generation = 0,
@@ -27,9 +30,11 @@
     openRuns,
   }: Props = $props();
 
-  const namespace = $derived(page.params.namespace);
-  const workflow = $derived(page.params.workflow);
-  const run = $derived(page.params.run);
+  const {
+    namespace,
+    workflowId: workflow,
+    runId: run,
+  } = $derived(workflowExecutionIdentity);
   const expanded = $derived(
     expandAll ||
       openRuns.get(generation) === root.workflow.runId ||
@@ -81,6 +86,7 @@
       {#if root?.children?.length}
         <WorkflowFamilyNodeDescriptionTree
           {root}
+          {workflowExecutionIdentity}
           {onNodeClick}
           {expandAll}
           {activeWorkflow}

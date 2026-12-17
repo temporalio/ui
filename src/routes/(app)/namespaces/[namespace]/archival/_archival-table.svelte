@@ -11,7 +11,12 @@
   import { DEFAULT_WORKFLOWS_COLUMNS } from '$lib/stores/configurable-table-columns';
   import { searchAttributes } from '$lib/stores/search-attributes';
 
-  const namespace = $derived(page.params.namespace);
+  interface Props {
+    namespace: string;
+  }
+
+  let { namespace }: Props = $props();
+
   const query = $derived(page.url.searchParams.get('query') ?? undefined);
 
   const onFetch = $derived(() =>
@@ -51,7 +56,7 @@
           class="dense"
         >
           {#each columns as column, i (`${workflow.id}:${workflow.runId}:${column.label}:${i}`)}
-            <TableBodyCell {workflow} {column} archival />
+            <TableBodyCell {namespace} {workflow} {column} archival />
           {/each}
         </tr>
       {/each}

@@ -1,8 +1,7 @@
 import { derived, type Readable, writable } from 'svelte/store';
 
-import { page } from '$app/stores';
-
 import type { FetchEventsParameters } from '$lib/services/events-service';
+import { page } from '$lib/stores/page';
 import { decodeURIForSvelte } from '$lib/utilities/encode-uri';
 
 import { eventFilterSort } from './event-view';

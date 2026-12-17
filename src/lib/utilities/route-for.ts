@@ -2,9 +2,6 @@ import { get } from 'svelte/store';
 
 import { BROWSER } from 'esm-env';
 
-import { resolve } from '$app/paths';
-import type { ResolvedPathname } from '$app/types';
-
 import {
   eventFilterSort,
   workflowViewPreference,
@@ -12,14 +9,12 @@ import {
 import type { EventView } from '$lib/types/events';
 import type { Settings } from '$lib/types/global';
 import { encodeURIForSvelte } from '$lib/utilities/encode-uri';
+import { resolvePath as resolve } from '$lib/utilities/resolve-path';
 import { toURL } from '$lib/utilities/to-url';
 
 import { getRoutePrefix } from './core-provider';
 
-const withPrefix = (
-  route: string,
-  params: Record<string, string>,
-): ResolvedPathname => {
+const withPrefix = (route: string, params: Record<string, string>): string => {
   const prefix = getRoutePrefix();
   if (!prefix) return resolve(route, params);
   return resolve(`${prefix}${route}`, params);
@@ -74,7 +69,7 @@ export type EventParameters = Pick<
 
 export type AuthenticationParameters = {
   settings: Settings;
-  searchParams?: URLSearchParams;
+  searchParams?: Pick<URLSearchParams, 'get'>;
   originUrl?: string;
 };
 
@@ -95,25 +90,21 @@ export interface StartNexusOperationQueryParams {
   runId: string;
 }
 
-export const routeForNamespaces = (): ResolvedPathname => {
+export const routeForNamespaces = (): string => {
   return withPrefix('/namespaces', {});
 };
 
-export const routeForNexus = (): ResolvedPathname => {
+export const routeForNexus = (): string => {
   return withPrefix('/nexus', {});
 };
 
-export const routeForCatalog = ({
-  namespace,
-}: NamespaceParameter): ResolvedPathname => {
+export const routeForCatalog = ({ namespace }: NamespaceParameter): string => {
   return withPrefix('/namespaces/[namespace]/catalog', {
     namespace,
   });
 };
 
-export const routeForAgents = ({
-  namespace,
-}: NamespaceParameter): ResolvedPathname => {
+export const routeForAgents = ({ namespace }: NamespaceParameter): string => {
   return withPrefix('/namespaces/[namespace]/agents', {
     namespace,
   });
@@ -122,51 +113,49 @@ export const routeForAgents = ({
 export const routeForCatalogExample = ({
   namespace,
   exampleId,
-}: NamespaceParameter & { exampleId: string }): ResolvedPathname => {
+}: NamespaceParameter & { exampleId: string }): string => {
   return withPrefix('/namespaces/[namespace]/catalog/[exampleId]', {
     namespace,
     exampleId: encodeURIForSvelte(exampleId),
   });
 };
 
-export const routeForNexusEndpoint = (id: string): ResolvedPathname => {
+export const routeForNexusEndpoint = (id: string): string => {
   return withPrefix('/nexus/[id]', { id });
 };
 
-export const routeForNexusEndpointEdit = (id: string): ResolvedPathname => {
+export const routeForNexusEndpointEdit = (id: string): string => {
   return withPrefix('/nexus/[id]/edit', { id });
 };
 
-export const routeForNexusEndpointCreate = (): ResolvedPathname => {
+export const routeForNexusEndpointCreate = (): string => {
   return withPrefix('/nexus/create', {});
 };
 
 export const routeForNamespace = ({
   namespace,
-}: NamespaceParameter): ResolvedPathname => {
+}: NamespaceParameter): string => {
   return withPrefix('/namespaces/[namespace]', { namespace });
 };
 
-export const routeForNamespaceSelector = (): ResolvedPathname => {
+export const routeForNamespaceSelector = (): string => {
   return withPrefix('/select-namespace', {});
 };
 
-export const routeForWorkflows = (
-  parameters: NamespaceParameter,
-): ResolvedPathname => {
+export const routeForWorkflows = (parameters: NamespaceParameter): string => {
   return `${routeForNamespace(parameters)}/workflows`;
 };
 
 export const routeForStandaloneActivities = (
   parameters: NamespaceParameter,
-): ResolvedPathname => {
+): string => {
   return `${routeForNamespace(parameters)}/activities`;
 };
 
 export const routeForStandaloneActivitiesWithQuery = (
   parameters: NamespaceParameter,
   queryString: string,
-): ResolvedPathname => {
+): string => {
   const params = new URLSearchParams();
   params.set('query', queryString);
 
@@ -175,7 +164,7 @@ export const routeForStandaloneActivitiesWithQuery = (
 
 export const routeForStartStandaloneActivity = (
   parameters: NamespaceParameter & Partial<StartActivityExecutionQueryParams>,
-): ResolvedPathname => {
+): string => {
   const params = {
     activityId: parameters.activityId ?? '',
     activityType: parameters.activityType ?? '',
@@ -189,7 +178,7 @@ export const routeForStartStandaloneActivity = (
 
 const routeForStandaloneActivityBase = (
   parameters: NamespaceParameter & { activityId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   const activityId = encodeURIForSvelte(parameters.activityId);
 
   return `${routeForStandaloneActivities(parameters)}/${activityId}/${parameters.runId}`;
@@ -197,38 +186,38 @@ const routeForStandaloneActivityBase = (
 
 export const routeForStandaloneActivityDetails = (
   parameters: NamespaceParameter & { activityId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   return `${routeForStandaloneActivityBase(parameters)}/details`;
 };
 
 export const routeForStandaloneActivityWorkers = (
   parameters: NamespaceParameter & { activityId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   return `${routeForStandaloneActivityBase(parameters)}/workers`;
 };
 
 export const routeForStandaloneActivitySearchAttributes = (
   parameters: NamespaceParameter & { activityId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   return `${routeForStandaloneActivityBase(parameters)}/search-attributes`;
 };
 
 export const routeForStandaloneActivityMetadata = (
   parameters: NamespaceParameter & { activityId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   return `${routeForStandaloneActivityBase(parameters)}/metadata`;
 };
 
 export const routeForStandaloneNexusOperations = (
   parameters: NamespaceParameter,
-): ResolvedPathname => {
+): string => {
   return `${routeForNamespace(parameters)}/nexus-operations`;
 };
 
 export const routeForStandaloneNexusOperationsWithQuery = (
   parameters: NamespaceParameter,
   queryString: string,
-): ResolvedPathname => {
+): string => {
   const params = new URLSearchParams();
   params.set('query', queryString);
 
@@ -237,7 +226,7 @@ export const routeForStandaloneNexusOperationsWithQuery = (
 
 export const routeForStartStandaloneNexusOperation = (
   parameters: NamespaceParameter & Partial<StartNexusOperationQueryParams>,
-): ResolvedPathname => {
+): string => {
   const params = {
     operationId: parameters.operationId ?? '',
     endpoint: parameters.endpoint ?? '',
@@ -253,7 +242,7 @@ export const routeForStartStandaloneNexusOperation = (
 
 const routeForStandaloneNexusOperationBase = (
   parameters: NamespaceParameter & { operationId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   const operationId = encodeURIForSvelte(parameters.operationId);
 
   return `${routeForStandaloneNexusOperations(parameters)}/${operationId}/${parameters.runId}`;
@@ -261,19 +250,19 @@ const routeForStandaloneNexusOperationBase = (
 
 export const routeForStandaloneNexusOperationDetails = (
   parameters: NamespaceParameter & { operationId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   return `${routeForStandaloneNexusOperationBase(parameters)}/details`;
 };
 
 export const routeForStandaloneNexusOperationSearchAttributes = (
   parameters: NamespaceParameter & { operationId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   return `${routeForStandaloneNexusOperationBase(parameters)}/search-attributes`;
 };
 
 export const routeForStandaloneNexusOperationMetadata = (
   parameters: NamespaceParameter & { operationId: string; runId: string },
-): ResolvedPathname => {
+): string => {
   return `${routeForStandaloneNexusOperationBase(parameters)}/metadata`;
 };
 
@@ -284,7 +273,7 @@ export const routeForStandaloneNexusOperationCallbacks = ({
   operationId: string;
   runId: string;
   queryParams?: Record<string, string>;
-}): ResolvedPathname => {
+}): string => {
   return toURL(
     `${routeForStandaloneNexusOperationBase(parameters)}/callbacks`,
     queryParams,
@@ -304,7 +293,7 @@ export const routeForWorkflowStart = ({
   runId,
   taskQueue,
   workflowType,
-}: StartWorkflowParameters): ResolvedPathname => {
+}: StartWorkflowParameters): string => {
   return toURL(`${routeForNamespace({ namespace })}/workflows/start-workflow`, {
     workflowId: workflowId || '',
     runId: runId || '',
@@ -317,7 +306,7 @@ export const routeForWorkflowsWithQuery = ({
   namespace,
   query,
   page,
-}: QueryParameters): ResolvedPathname | undefined => {
+}: QueryParameters): string | undefined => {
   if (!BROWSER) {
     return undefined;
   }
@@ -330,7 +319,7 @@ export const routeForWorkflowsWithQuery = ({
 
 export const routeForArchivalWorkflows = (
   parameters: NamespaceParameter,
-): ResolvedPathname => {
+): string => {
   return `${routeForNamespace(parameters)}/archival`;
 };
 
@@ -338,15 +327,13 @@ export const baseRouteForWorkflow = ({
   workflow,
   run,
   ...parameters
-}: WorkflowParameters): ResolvedPathname => {
+}: WorkflowParameters): string => {
   const id = encodeURIForSvelte(workflow);
 
   return `${routeForWorkflows(parameters)}/${id}/${run}`;
 };
 
-export const routeForSchedules = (
-  parameters: NamespaceParameter,
-): ResolvedPathname => {
+export const routeForSchedules = (parameters: NamespaceParameter): string => {
   return `${routeForNamespace(parameters)}/schedules`;
 };
 
@@ -354,7 +341,7 @@ export const routeForSchedulesWithQuery = ({
   namespace,
   query,
   page,
-}: QueryParameters): ResolvedPathname | undefined => {
+}: QueryParameters): string | undefined => {
   if (!BROWSER) {
     return undefined;
   }
@@ -367,14 +354,14 @@ export const routeForSchedulesWithQuery = ({
 
 export const routeForScheduleCreate = ({
   namespace,
-}: NamespaceParameter): ResolvedPathname => {
+}: NamespaceParameter): string => {
   return `${routeForSchedules({ namespace })}/create`;
 };
 
 export const routeForSchedule = ({
   scheduleId,
   namespace,
-}: ScheduleParameters): ResolvedPathname => {
+}: ScheduleParameters): string => {
   const id = encodeURIForSvelte(scheduleId);
 
   return `${routeForSchedules({ namespace })}/${id}`;
@@ -383,7 +370,7 @@ export const routeForSchedule = ({
 export const routeForScheduleEdit = ({
   scheduleId,
   namespace,
-}: ScheduleParameters): ResolvedPathname => {
+}: ScheduleParameters): string => {
   const id = encodeURIForSvelte(scheduleId);
 
   return `${routeForSchedules({ namespace })}/${id}/edit`;
@@ -393,7 +380,7 @@ export const routeForArchivalEventHistory = ({
   workflow,
   run,
   ...parameters
-}: WorkflowParameters): ResolvedPathname => {
+}: WorkflowParameters): string => {
   const id = encodeURIForSvelte(workflow);
   return `${routeForArchivalWorkflows(parameters)}/${id}/${run}/history`;
 };
@@ -402,7 +389,7 @@ export const routeForEventHistory = ({
   queryParams,
   archival,
   ...parameters
-}: EventHistoryParameters & { archival?: boolean }): ResolvedPathname => {
+}: EventHistoryParameters & { archival?: boolean }): string => {
   if (archival) return toURL(routeForArchivalEventHistory(parameters));
   const eventHistoryPath = `${baseRouteForWorkflow(parameters)}/history`;
   return toURL(`${eventHistoryPath}`, queryParams);
@@ -412,7 +399,7 @@ export const routeForEventHistoryEvent = ({
   eventId,
   requestId,
   ...parameters
-}: EventParameters): ResolvedPathname => {
+}: EventParameters): string => {
   return `${baseRouteForWorkflow(parameters)}/history/events/${eventId || requestId}`;
 };
 
@@ -423,7 +410,7 @@ export const routeForTimeline = ({
 }: WorkflowParameters & {
   queryParams?: Record<string, string>;
   archival?: boolean;
-}): ResolvedPathname => {
+}): string => {
   if (archival) return toURL(routeForArchivalEventHistory(parameters));
   const path = `${baseRouteForWorkflow(parameters)}/timeline`;
   return toURL(path, queryParams);
@@ -432,7 +419,7 @@ export const routeForTimeline = ({
 export const routeForWorkflow = ({
   queryParams,
   ...parameters
-}: EventHistoryParameters & { archival?: boolean }): ResolvedPathname => {
+}: EventHistoryParameters & { archival?: boolean }): string => {
   if (!BROWSER) return routeForTimeline({ ...parameters, queryParams });
 
   const view = get(workflowViewPreference);
@@ -463,14 +450,12 @@ export const routeForWorkflowExecutionChain = ({
 }: NamespaceParameter & {
   workflow: string;
   firstRunId: string;
-}): ResolvedPathname => {
+}): string => {
   const id = encodeURIForSvelte(workflow);
   return `${routeForWorkflows({ namespace })}/${id}/chains/${firstRunId}`;
 };
 
-export const routeForWorkers = (
-  parameters: NamespaceParameter,
-): ResolvedPathname => {
+export const routeForWorkers = (parameters: NamespaceParameter): string => {
   return `${routeForNamespace({ namespace: parameters.namespace })}/workers`;
 };
 
@@ -478,7 +463,7 @@ export const routeForWorkersWithQuery = ({
   namespace,
   query,
   page,
-}: QueryParameters): ResolvedPathname | undefined => {
+}: QueryParameters): string | undefined => {
   if (!BROWSER) {
     return undefined;
   }
@@ -491,7 +476,7 @@ export const routeForWorkersWithQuery = ({
 
 export const routeForWorkflowWorkers = (
   parameters: WorkflowParameters,
-): ResolvedPathname => {
+): string => {
   return `${baseRouteForWorkflow(parameters)}/workers`;
 };
 
@@ -499,7 +484,7 @@ export const routeForWorkerDeployments = ({
   namespace,
 }: {
   namespace: string;
-}): ResolvedPathname => {
+}): string => {
   return withPrefix('/namespaces/[namespace]/workers/deployments', {
     namespace,
   });
@@ -511,7 +496,7 @@ export const routeForWorkerInstance = ({
 }: {
   namespace: string;
   workerInstanceKey: string;
-}): ResolvedPathname => {
+}): string => {
   const workerInstanceKeyEncoded = encodeURIForSvelte(workerInstanceKey);
   return withPrefix('/namespaces/[namespace]/workers/[workerInstanceKey]', {
     namespace,
@@ -525,7 +510,7 @@ export const routeForWorkerDeployment = ({
 }: {
   namespace: string;
   deployment: string;
-}): ResolvedPathname => {
+}): string => {
   const deploymentName = encodeURIForSvelte(deployment);
   return withPrefix(
     '/namespaces/[namespace]/workers/deployments/[deployment]',
@@ -544,7 +529,7 @@ export const routeForWorkerDeploymentVersion = ({
   namespace: string;
   deployment: string;
   version: string;
-}): ResolvedPathname => {
+}): string => {
   return `${routeForWorkerDeployment({
     namespace,
     deployment,
@@ -557,7 +542,7 @@ export const routeForWorkerDeploymentVersionCreate = ({
 }: {
   namespace: string;
   deployment: string;
-}): ResolvedPathname => {
+}): string => {
   const deploymentName = encodeURIForSvelte(deployment);
   return withPrefix(
     '/namespaces/[namespace]/workers/deployments/[deployment]/versions/create',
@@ -576,7 +561,7 @@ export const routeForWorkerDeploymentVersionEdit = ({
   namespace: string;
   deployment: string;
   buildId: string;
-}): ResolvedPathname => {
+}): string => {
   const deploymentName = encodeURIForSvelte(deployment);
   const buildIdEncoded = encodeURIForSvelte(buildId);
   return withPrefix(
@@ -593,7 +578,7 @@ export const routeForWorkerDeploymentCreate = ({
   namespace,
 }: {
   namespace: string;
-}): ResolvedPathname => {
+}): string => {
   return withPrefix('/namespaces/[namespace]/workers/deployments/create', {
     namespace,
   });
@@ -601,13 +586,11 @@ export const routeForWorkerDeploymentCreate = ({
 
 export const routeForRelationships = (
   parameters: WorkflowParameters,
-): ResolvedPathname => {
+): string => {
   return `${baseRouteForWorkflow(parameters)}/relationships`;
 };
 
-export const routeForTaskQueue = (
-  parameters: TaskQueueParameters,
-): ResolvedPathname => {
+export const routeForTaskQueue = (parameters: TaskQueueParameters): string => {
   const queue = encodeURIForSvelte(parameters.queue);
 
   return `${routeForNamespace({
@@ -615,51 +598,47 @@ export const routeForTaskQueue = (
   })}/task-queues/${queue}`;
 };
 
-export const routeForCallStack = (
-  parameters: WorkflowParameters,
-): ResolvedPathname => {
+export const routeForCallStack = (parameters: WorkflowParameters): string => {
   return `${baseRouteForWorkflow(parameters)}/call-stack`;
 };
 
 export const routeForWorkflowQuery = (
   parameters: WorkflowParameters,
-): ResolvedPathname => {
+): string => {
   return `${baseRouteForWorkflow(parameters)}/query`;
 };
 
 export const routeForUserMetadata = (
   parameters: WorkflowParameters,
-): ResolvedPathname => {
+): string => {
   return `${baseRouteForWorkflow(parameters)}/user-metadata`;
 };
 
 export const routeForWorkflowSearchAttributes = (
   parameters: WorkflowParameters,
-): ResolvedPathname => {
+): string => {
   return `${baseRouteForWorkflow(parameters)}/search-attributes`;
 };
 
 export const routeForWorkflowMemo = (
   parameters: WorkflowParameters,
-): ResolvedPathname => {
+): string => {
   return `${baseRouteForWorkflow(parameters)}/memo`;
 };
 
 export const routeForWorkflowUpdate = (
   parameters: WorkflowParameters,
-): ResolvedPathname => {
+): string => {
   return `${baseRouteForWorkflow(parameters)}/update`;
 };
 
 export const routeForPendingActivities = (
   parameters: WorkflowParameters,
-): ResolvedPathname => {
+): string => {
   return `${baseRouteForWorkflow(parameters)}/pending-activities`;
 };
 
-export const routeForNexusLinks = (
-  parameters: WorkflowParameters,
-): ResolvedPathname => {
+export const routeForNexusLinks = (parameters: WorkflowParameters): string => {
   return `${baseRouteForWorkflow(parameters)}/nexus-links`;
 };
 
@@ -688,10 +667,7 @@ export const routeForAuthentication = (
   return login.toString();
 };
 
-export const routeForLoginPage = (
-  error = '',
-  isBrowser = BROWSER,
-): ResolvedPathname => {
+export const routeForLoginPage = (error = '', isBrowser = BROWSER): string => {
   if (isBrowser) {
     const login = new URL(resolve('/login', {}), window.location.origin);
     login.searchParams.set('returnUrl', window.location.href);
@@ -722,7 +698,7 @@ export const routeForAuthenticationRedirect = (
 export const routeForEventHistoryImport = (
   namespace?: string,
   view?: EventView,
-): ResolvedPathname => {
+): string => {
   if (namespace && view) {
     return withPrefix(
       '/import/events/[namespace]/workflow/run/history/[view]',
@@ -739,7 +715,7 @@ export const routeForBatchOperations = ({
   namespace,
 }: {
   namespace: string;
-}): ResolvedPathname => {
+}): string => {
   return withPrefix('/namespaces/[namespace]/batch-operations', {
     namespace,
   });
@@ -751,7 +727,7 @@ export const routeForBatchOperation = ({
 }: {
   namespace: string;
   jobId: string;
-}): ResolvedPathname => {
+}): string => {
   const jId = encodeURIForSvelte(jobId);
 
   return withPrefix('/namespaces/[namespace]/batch-operations/[jobId]', {

@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
 
   import PageTitle from '$lib/components/page-title.svelte';
   import StartWorkflow from '$lib/pages/start-workflow.svelte';
 </script>
 
-<PageTitle title="Start Workflow" url={$page.url.href} />
+<PageTitle title="Start Workflow" url={page.url.href} />
 <StartWorkflow />

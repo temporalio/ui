@@ -2,8 +2,6 @@
   import type { Snippet } from 'svelte';
   import { twMerge as merge } from 'tailwind-merge';
 
-  import { base } from '$app/paths';
-
   import Logo from '$lib/holocene/logo.svelte';
   import { translate } from '$lib/i18n/translate';
   import {
@@ -11,6 +9,7 @@
     IconArrowSquareCaretLeft,
     IconArrowSquareCaretRight,
   } from '$lib/io/icon';
+  import { basePath } from '$lib/utilities/resolve-path';
 
   interface Props {
     version: string;
@@ -40,7 +39,7 @@
     class="flex flex-row items-center justify-start group-data-[nav=closed]:hidden"
   >
     {#if subtitle === 'Cloud'}
-      <a href={base || '/'} class="flex items-center text-inherit">
+      <a href={basePath() || '/'} class="flex items-center text-inherit">
         <Logo height={24} width={24} class="m-1" />
       </a>
     {/if}

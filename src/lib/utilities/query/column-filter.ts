@@ -1,3 +1,5 @@
+import type { ReadonlyURL } from '$app/state';
+
 import type { SearchAttributeFilter } from '$lib/models/search-attribute-filters';
 import { SEARCH_ATTRIBUTE_TYPE } from '$lib/types/workflows';
 
@@ -11,7 +13,7 @@ export type StatusAttribute = (typeof STATUS_ATTRIBUTE_NAMES)[number];
 
 export const STATUS_ATTRIBUTES = new Set<string>(STATUS_ATTRIBUTE_NAMES);
 
-export const isAtQueryLimit = (url: URL): boolean =>
+export const isAtQueryLimit = (url: ReadonlyURL): boolean =>
   (url.searchParams.get('query') ?? '').length >= MAX_QUERY_LENGTH;
 
 const EMPTY_LIST_VALUE = '()';

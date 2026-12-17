@@ -2,6 +2,8 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
+  import type { PageProps } from './$types';
+
   import PageTitle from '$lib/components/page-title.svelte';
   import Link from '$lib/holocene/link.svelte';
   import { translate } from '$lib/i18n/translate';
@@ -9,7 +11,9 @@
   import ServerlessWorkerCreate from '$lib/pages/serverless-worker-create.svelte';
   import { routeForWorkerDeployments } from '$lib/utilities/route-for';
 
-  const namespace = $derived(page.params.namespace);
+  let { params }: PageProps = $props();
+
+  const namespace = $derived(params.namespace);
   const deploymentsHref = $derived(routeForWorkerDeployments({ namespace }));
 </script>
 

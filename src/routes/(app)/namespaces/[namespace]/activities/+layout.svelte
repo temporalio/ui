@@ -6,7 +6,7 @@
   import StandaloneActivitiesDisabled from '$lib/components/standalone-activities/standalone-activities-disabled.svelte';
   import StandaloneActivitiesGuard from '$lib/components/standalone-activities/standalone-activities-guard.svelte';
 
-  let { children }: LayoutProps = $props();
+  let { children, params }: LayoutProps = $props();
 </script>
 
 <StandaloneActivitiesGuard namespace={page.data.namespace}>
@@ -14,7 +14,7 @@
   {#snippet fallback()}
     <StandaloneActivitiesDisabled
       href={page.url.href}
-      namespace={page.params.namespace}
+      namespace={params.namespace}
     />
   {/snippet}
 </StandaloneActivitiesGuard>

@@ -5,8 +5,6 @@
 </script>
 
 <script lang="ts">
-  import { page } from '$app/state';
-
   import Loading from '$lib/holocene/loading.svelte';
   import { translate } from '$lib/i18n/translate';
   import { getWorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte.js';
@@ -16,7 +14,10 @@
     fetchAllRootWorkflowsCount,
   } from '$lib/services/workflow-service';
   import { workflowRun } from '$lib/stores/workflow-run';
-  import type { WorkflowExecution } from '$lib/types/workflows';
+  import type {
+    WorkflowExecution,
+    WorkflowExecutionIdentity,
+  } from '$lib/types/workflows';
 
   import WorkflowFamilyTree from './relationships/workflow-family-tree.svelte';
   import WorkflowRelationshipsOld from './workflow-relationships-old.svelte';
@@ -26,7 +27,13 @@
 
   const MAX_UPPER_LIMIT = 5000;
 
-  const namespace = $derived(page.params.namespace);
+  interface Props {
+    workflowExecutionIdentity: WorkflowExecutionIdentity;
+  }
+
+  let { workflowExecutionIdentity }: Props = $props();
+
+  const namespace = $derived(workflowExecutionIdentity.namespace);
   const workflow = $derived($workflowRun.workflow);
 
   let initialWorkflow = $state<WorkflowExecution | undefined>(undefined);
@@ -80,12 +87,12 @@
         <Loading />
       {:then root}
         {#if root}
-          <WorkflowFamilyTree {root} {namespace} {events} />
+          <WorkflowFamilyTree {root} {workflowExecutionIdentity} {events} />
         {:else}
-          <WorkflowRelationshipsOld {events} />
+          <WorkflowRelationshipsOld {workflowExecutionIdentity} {events} />
         {/if}
       {:catch}
-        <WorkflowRelationshipsOld {events} />
+        <WorkflowRelationshipsOld {workflowExecutionIdentity} {events} />
       {/await}
     {:else}
       <h4 class="px-8 py-4">{translate('workflows.no-relationships')}</h4>

@@ -30,6 +30,7 @@
   import ViewModal from './view-modal.svelte';
 
   interface Props {
+    namespace: string;
     filters: Writable<SearchAttributeFilter[]>;
     savedQueries: Writable<Record<string, SavedQuery[]>>;
     systemViews: SavedQuery[];
@@ -40,6 +41,7 @@
   }
 
   let {
+    namespace,
     filters,
     savedQueries,
     systemViews,
@@ -59,7 +61,6 @@
 
   const query = $derived(page.url.searchParams.get('query') || '');
   const savedQueryParam = page.url.searchParams.get('savedQuery');
-  const namespace = $derived(page.params.namespace);
 
   const maxViewsReached = $derived(
     $savedQueries?.[namespace]?.length >= maxQueries,
@@ -185,7 +186,7 @@
       }
 
       activeQueryView = queryToSave;
-      const url = new URL(page.url);
+      const url = new URL(page.url.href);
       url.searchParams.delete('savedQuery');
       goto(url);
     } else if (savedQueryView) {
@@ -236,7 +237,7 @@
   });
 
   const viewHref = (view: SavedQuery) => {
-    const url = new URL(page.url);
+    const url = new URL(page.url.href);
     if (view.query) {
       url.searchParams.set('query', view.query);
     } else {
@@ -509,6 +510,7 @@
   </div>
 </div>
 <ViewModal
+  {namespace}
   id="{id}-save-view-modal"
   bind:open={saveViewModalOpen}
   {onCreateView}
@@ -516,6 +518,7 @@
   {maxQueries}
 />
 <ViewModal
+  {namespace}
   id="{id}-edit-view-modal"
   view={activeQueryView}
   bind:open={editViewModalOpen}

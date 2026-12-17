@@ -37,6 +37,7 @@
   import { workflowRun } from '$lib/stores/workflow-run';
   import { workflowsSearchParams } from '$lib/stores/workflows';
   import type { EventLink } from '$lib/types';
+  import type { WorkflowExecutionIdentity } from '$lib/types/workflows';
   import { isCancelInProgress } from '$lib/utilities/cancel-in-progress';
   import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import { getSharedFilterParams } from '$lib/utilities/event-filter-params';
@@ -63,20 +64,23 @@
   import { isWorkflowTaskFailure } from '$lib/utilities/workflow-task-failures';
   import { isWorkflowTimeSkippingEnabled } from '$lib/utilities/workflow-time-skipping';
 
-  const {
-    namespace,
-    workflow: workflowId,
-    run: runId,
-    id: eventId,
-  } = $derived(page.params);
+  const eventId = $derived(page.params.id);
 
   interface Props {
+    workflowExecutionIdentity: WorkflowExecutionIdentity;
     history: EventBufferView;
     headerSnippet?: Snippet;
     refreshFailed?: boolean;
   }
 
-  let { history, headerSnippet, refreshFailed = false }: Props = $props();
+  let {
+    workflowExecutionIdentity,
+    history,
+    headerSnippet,
+    refreshFailed = false,
+  }: Props = $props();
+
+  const { namespace, workflowId, runId } = $derived(workflowExecutionIdentity);
 
   const { workflow, workers, workerCount } = $derived($workflowRun);
   const runningWithNoWorkers = $derived(isRunningWithNoWorkers($workflowRun));
@@ -219,6 +223,7 @@
   </div>
   <CodecServerErrorBanner />
   <WorkflowDetails
+    {namespace}
     {history}
     workflow={workflow!}
     firstRunId={workflowRelationships.firstRunId}

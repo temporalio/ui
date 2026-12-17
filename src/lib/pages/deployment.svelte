@@ -26,6 +26,7 @@
   import { deploymentHasComputeConfig } from '$lib/utilities/deployment-has-compute-config';
   import { decodeURIForSvelte } from '$lib/utilities/encode-uri';
   import { routeForWorkerDeployments } from '$lib/utilities/route-for';
+  import { requiredParam } from '$lib/utilities/route-params';
 
   interface Props {
     showInstancesLink?: boolean;
@@ -45,8 +46,10 @@
 
   const namespaceRegions = $derived(configuredRegions(providerConfig));
 
-  const { namespace } = $derived(page.params);
-  const deploymentName = $derived(decodeURIForSvelte(page.params.deployment));
+  const namespace = $derived(requiredParam('namespace'));
+  const deploymentName = $derived(
+    decodeURIForSvelte(requiredParam('deployment')),
+  );
 
   // fetchDeployment lives here rather than in +page.ts because it requires a
   // server-relative base URL that isn't available at import time for package

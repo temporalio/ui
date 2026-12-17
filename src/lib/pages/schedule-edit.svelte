@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import ScheduleFormView from '$lib/components/schedule/schedule-form/form.svelte';
   import type { ScheduleFormData } from '$lib/components/schedule/types';
   import Loading from '$lib/holocene/loading.svelte';
@@ -9,24 +7,25 @@
   import type { DescribeFullSchedule } from '$lib/types/schedule';
   import { getIdentity } from '$lib/utilities/core-context';
   import { decodeURIForSvelte } from '$lib/utilities/encode-uri';
+  import { requiredParam } from '$lib/utilities/route-params';
 
   const identity = getIdentity();
+  const namespace = $derived(requiredParam('namespace'));
+  const scheduleId = $derived(requiredParam('schedule'));
 
-  const scheduleFetch = $derived.by(() => {
-    const namespace = page.params.namespace;
-    const scheduleId = page.params.schedule;
-    return fetchSchedule({
+  const scheduleFetch = $derived(
+    fetchSchedule({
       namespace,
       scheduleId: decodeURIForSvelte(scheduleId),
-    });
-  });
+    }),
+  );
 
   const handleEdit =
     (schedule: DescribeFullSchedule) => async (formData: ScheduleFormData) => {
       await submitEditSchedule(formData, schedule, {
-        namespace: page.params.namespace,
+        namespace,
         identity,
-        scheduleId: page.params.schedule,
+        scheduleId,
       });
     };
 </script>
@@ -34,5 +33,5 @@
 {#await scheduleFetch}
   <Loading />
 {:then schedule}
-  <ScheduleFormView onSubmit={handleEdit(schedule)} {schedule} />
+  <ScheduleFormView {namespace} onSubmit={handleEdit(schedule)} {schedule} />
 {/await}

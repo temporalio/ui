@@ -1,8 +1,6 @@
 <script lang="ts">
   import { twMerge } from 'tailwind-merge';
 
-  import { page } from '$app/state';
-
   import Timestamp from '$lib/components/timestamp.svelte';
   import Copyable from '$lib/holocene/copyable/index.svelte';
   import Link from '$lib/holocene/link.svelte';
@@ -34,6 +32,7 @@
   import VersionRegions from './version-regions.svelte';
 
   interface Props {
+    namespace: string;
     deployment: ListWorkerDeployment;
     columns: ConfigurableTableHeader[];
     showConnectionStatus?: boolean;
@@ -47,14 +46,13 @@
     onChange?: () => void;
   }
   let {
+    namespace,
     deployment,
     columns,
     showConnectionStatus = true,
     namespaceRegions,
     onChange,
   }: Props = $props();
-
-  const namespace = $derived(page.params.namespace);
   const hasVersions = $derived(
     !!deployment.latestVersionSummary?.deploymentVersion,
   );
@@ -137,7 +135,7 @@
         >
           <Link
             href={routeForWorkerDeployment({
-              namespace: page.params.namespace,
+              namespace: namespace,
               deployment: deployment.name,
             })}>{deployment.name}</Link
           >
@@ -148,7 +146,7 @@
         {#if currentBuildId}
           {@const href =
             routeForWorkflowsWithQuery({
-              namespace: page.params.namespace,
+              namespace: namespace,
               query: `TemporalWorkerDeploymentVersion="${deployment.name}:${currentBuildId}"`,
             }) ?? ''}
           <div class="flex flex-wrap items-center gap-2">
@@ -179,7 +177,7 @@
         {:else if latestBuildId}
           {@const href =
             routeForWorkflowsWithQuery({
-              namespace: page.params.namespace,
+              namespace: namespace,
               query: `TemporalWorkerDeploymentVersion="${deployment.name}:${latestBuildId}"`,
             }) ?? ''}
           <div class="flex flex-wrap items-center gap-2">

@@ -1,11 +1,11 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { base } from '$app/paths';
 import { page } from '$app/state';
 
 import type { EventLink } from '$lib/types';
 import type { Callback } from '$lib/types/nexus';
+import { basePath } from '$lib/utilities/resolve-path';
 import { routeForWorkflow } from '$lib/utilities/route-for';
 
 import NexusOperationCallbacksTable from './nexus-operation-callbacks-table.svelte';
@@ -16,7 +16,7 @@ vi.mock('$app/navigation', async (importOriginal) => {
   return {
     ...original,
     goto: vi.fn(async (url: string | URL) => {
-      page.url = new URL(String(url), page.url);
+      page.url = new URL(String(url), page.url.href);
     }),
   };
 });
@@ -162,7 +162,7 @@ describe('NexusOperationCallbacksTable', () => {
     expect(text(execution?.querySelector('a') ?? null)).toBe('spawned-wf');
     expect(execution?.textContent).toContain('Workflow Execution');
     expect(event?.querySelector('a')?.getAttribute('href')).toBe(
-      `${base}/namespaces/default/workflows/spawned-wf/spawned-run/history/events/1`,
+      `${basePath()}/namespaces/default/workflows/spawned-wf/spawned-run/history/events/1`,
     );
     expect(text(event?.querySelector('a') ?? null)).toBe(
       'WorkflowExecutionStarted (1)',
@@ -221,7 +221,7 @@ describe('NexusOperationCallbacksTable', () => {
     const execution = cell(row, 'callback-target-execution');
 
     expect(execution?.querySelector('a')?.getAttribute('href')).toBe(
-      `${base}/namespaces/default/batch-operations/job-1`,
+      `${basePath()}/namespaces/default/batch-operations/job-1`,
     );
     expect(execution?.textContent).toContain('Batch Job');
     expect(text(cell(row, 'callback-target-event'))).toBe('');

@@ -7,7 +7,10 @@
     type RootNode,
   } from '$lib/services/workflow-service';
   import type { WorkflowEvents } from '$lib/types/events';
-  import type { WorkflowExecution } from '$lib/types/workflows';
+  import type {
+    WorkflowExecution,
+    WorkflowExecutionIdentity,
+  } from '$lib/types/workflows';
 
   import { showFullTree } from '../workflow-relationships.svelte';
 
@@ -17,10 +20,16 @@
   interface Props {
     root: RootNode;
     events: WorkflowEvents;
-    namespace: string;
+    workflowExecutionIdentity: WorkflowExecutionIdentity;
   }
 
-  let { root = $bindable(), namespace, events }: Props = $props();
+  let {
+    root = $bindable(),
+    workflowExecutionIdentity,
+    events,
+  }: Props = $props();
+
+  const namespace = $derived(workflowExecutionIdentity.namespace);
 
   let expandAll = $derived(!$showFullTree);
   let activeWorkflow = $state<WorkflowExecution | undefined>(undefined);
@@ -88,6 +97,7 @@
       {#snippet graph({ width, height, zoomLevel })}
         <WorkflowFamilyNodeTree
           {root}
+          {workflowExecutionIdentity}
           {events}
           {width}
           {height}
@@ -105,6 +115,7 @@
   >
     <WorkflowFamilyNodeDescription
       {root}
+      {workflowExecutionIdentity}
       {expandAll}
       {onNodeClick}
       {activeWorkflow}

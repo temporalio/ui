@@ -30,12 +30,11 @@
   import TableRow from './nexus-operations-summary-configurable-table/table-row.svelte';
 
   interface Props {
+    namespace: string;
     onClickConfigure: () => void;
   }
 
-  let { onClickConfigure }: Props = $props();
-
-  const namespace = $derived(page.params.namespace);
+  let { namespace, onClickConfigure }: Props = $props();
   const columns = $derived(
     $configurableTableColumns?.[namespace]?.['nexus-operations'] ?? [],
   );
@@ -99,7 +98,7 @@
       {#each visibleItems as operation (operation.operationId + '-' + operation.runId)}
         <TableRow {operation}>
           {#each columns as column (column.label)}
-            <TableBodyCell {operation} {column} />
+            <TableBodyCell {namespace} {operation} {column} />
           {/each}
         </TableRow>
       {/each}

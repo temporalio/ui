@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import ScheduleViewError from '$lib/components/schedule/schedule-view/schedule-view-error.svelte';
   import ScheduleViewLoading from '$lib/components/schedule/schedule-view/schedule-view-loading.svelte';
   import ScheduleView from '$lib/components/schedule/schedule-view/schedule-view.svelte';
@@ -11,9 +9,10 @@
     refreshCurrentScheduleFetch,
   } from '$lib/stores/schedules';
   import { decodeURIForSvelte } from '$lib/utilities/encode-uri';
+  import { requiredParam } from '$lib/utilities/route-params';
 
-  const namespace = $derived(page.params.namespace);
-  const scheduleId = $derived(decodeURIForSvelte(page.params.schedule));
+  const namespace = $derived(requiredParam('namespace'));
+  const scheduleId = $derived(decodeURIForSvelte(requiredParam('schedule')));
 
   $effect.pre(() => {
     refreshCurrentScheduleFetch({ namespace, scheduleId });

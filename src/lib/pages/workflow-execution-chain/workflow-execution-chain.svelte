@@ -24,7 +24,7 @@
 
     void goto(
       routeForTimeline({ namespace, workflow: workflowId, run: firstRunId }),
-      { replaceState: true },
+      { replace: true },
     );
   });
 </script>

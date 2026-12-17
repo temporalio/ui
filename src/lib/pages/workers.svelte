@@ -23,8 +23,9 @@
   } from '$lib/stores/search-attributes';
   import { refresh, workerCount } from '$lib/stores/workers';
   import { toListWorkflowFilters } from '$lib/utilities/query/to-list-workflow-filters';
+  import { requiredParam } from '$lib/utilities/route-params';
 
-  const { namespace } = $derived(page.params);
+  const namespace = $derived(requiredParam('namespace'));
   const query = $derived(page.url.searchParams.get('query') || '');
 
   const tableSort = createTableSort(() => [namespace, query]);
@@ -44,6 +45,7 @@
 {#if workerHeartbeatsEnabled}
   <MaximizableTableView>
     <SavedQueryViews
+      {namespace}
       filters={workerFilters}
       savedQueries={savedWorkerQueries}
       systemViews={systemWorkerViews}

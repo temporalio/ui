@@ -1,8 +1,6 @@
 <script lang="ts">
   import { twMerge } from 'tailwind-merge';
 
-  import { page } from '$app/state';
-
   import QuickFilterCell from '$lib/components/search-attribute-filter/quick-filter-cell.svelte';
   import SearchAttributeValue from '$lib/components/table/search-attribute-value.svelte';
   import Timestamp from '$lib/components/timestamp.svelte';
@@ -24,13 +22,13 @@
   import { NEXUS_OPERATION_QUICK_FILTER_COLUMNS } from './column-search-attributes';
 
   type Props = {
+    namespace: string;
     column: ConfigurableTableHeader;
     operation: NexusOperationExecutionListInfo;
   };
-  let { column, operation }: Props = $props();
+  let { namespace, column, operation }: Props = $props();
 
   const { label, width } = $derived(column);
-  const namespace = $derived(page.params.namespace);
 
   const className = $derived(
     twMerge(

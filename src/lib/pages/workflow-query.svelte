@@ -1,8 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  import { page } from '$app/state';
-
   import PayloadInput from '$lib/components/payload-input.svelte';
   import Button from '$lib/holocene/button.svelte';
   import Card from '$lib/holocene/card.svelte';
@@ -24,8 +22,11 @@
   import type { WorkflowInteractionDefinition } from '$lib/types/workflows';
   import { encodePayloads } from '$lib/utilities/encode-payload';
   import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
+  import { requiredParam } from '$lib/utilities/route-params';
 
-  const { namespace, workflow: workflowId, run: runId } = page.params;
+  const namespace = requiredParam('namespace');
+  const workflowId = requiredParam('workflow');
+  const runId = requiredParam('run');
 
   const params = {
     id: workflowId,

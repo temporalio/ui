@@ -56,13 +56,14 @@
   import { toListWorkflowFilters } from '$lib/utilities/query/to-list-workflow-filters';
   import type { APIErrorResponse } from '$lib/utilities/request-from-api';
   import { routeForScheduleCreate } from '$lib/utilities/route-for';
+  import { requiredParam } from '$lib/utilities/route-params';
   import { searchAttributeSortType } from '$lib/utilities/search-attribute-table-sort';
   import type { TableSortColumn } from '$lib/utilities/table-sort';
   import { writeActionsAreAllowed } from '$lib/utilities/write-actions-are-allowed';
 
   import type { ScheduleListEntry } from '$types';
 
-  const { namespace } = $derived(page.params);
+  const namespace = $derived(requiredParam('namespace'));
   const query = $derived(page.url.searchParams.get('query') ?? '');
 
   const tableSort = createTableSort(() => [namespace, query]);
@@ -219,6 +220,7 @@
 
 <MaximizableTableView>
   <SavedQueryViews
+    {namespace}
     filters={scheduleFilters}
     savedQueries={savedScheduleQueries}
     systemViews={systemScheduleViews}
@@ -290,7 +292,7 @@
       {#snippet rows({ visibleItems })}
         <!-- IDs can repeat in visibility results; entry identity stays unique when sorting. -->
         {#each visibleItems as schedule (schedule)}
-          <SchedulesTableRow {schedule} {columns} />
+          <SchedulesTableRow {namespace} {schedule} {columns} />
         {/each}
       {/snippet}
 

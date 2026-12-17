@@ -16,7 +16,7 @@ const mockedPageStore = await vi.hoisted(async () => {
   };
 });
 
-vi.mock('$app/stores', () => ({
+vi.mock('$lib/stores/page', () => ({
   page: mockedPageStore,
 }));
 

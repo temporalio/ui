@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import Timestamp from '$lib/components/timestamp.svelte';
   import Accordion from '$lib/holocene/accordion/accordion.svelte';
   import CodeBlock from '$lib/holocene/code-block.svelte';
@@ -18,6 +16,7 @@
   import { formatDuration, getDuration } from '$lib/utilities/format-time';
   import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
   import { routeForPendingActivities } from '$lib/utilities/route-for';
+  import { requiredParam } from '$lib/utilities/route-params';
   import { toTimeDifference } from '$lib/utilities/to-time-difference';
   import { getWorkflowCurrentTime } from '$lib/utilities/workflow-time-skipping';
 
@@ -26,9 +25,9 @@
 
   const href = $derived(
     routeForPendingActivities({
-      namespace: page.params.namespace,
-      workflow: page.params.workflow,
-      run: page.params.run,
+      namespace: requiredParam('namespace'),
+      workflow: requiredParam('workflow'),
+      run: requiredParam('run'),
     }),
   );
 

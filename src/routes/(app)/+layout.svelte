@@ -90,7 +90,7 @@
   );
   let namespaceNames = $derived(
     isCloud || (!$namespacesLoading && !$namespaces.length)
-      ? [page.params.namespace].filter(Boolean)
+      ? [page.params.namespace].filter((name): name is string => !!name)
       : $namespaces.map(
           (namespace: Namespace) => namespace?.namespaceInfo?.name as string,
         ),
@@ -374,7 +374,7 @@
     ];
 
     const segments = page.url.pathname.split('/').filter(Boolean);
-    const namespaceIndex = segments.indexOf(page.params.namespace);
+    const namespaceIndex = segments.indexOf(page.params.namespace ?? '');
     const sectionSegments = segments.slice(namespaceIndex + 1);
 
     for (const { subPath, fullRoute } of namespacePages) {
@@ -397,7 +397,8 @@
     }
   });
 
-  afterNavigate(({ from, to, type }) => {
+  afterNavigate(({ from, to, type, shallow }) => {
+    if (shallow) return;
     const main = document.getElementById('content');
     main?.scrollTo(0, 0);
     if (type === 'enter') return;

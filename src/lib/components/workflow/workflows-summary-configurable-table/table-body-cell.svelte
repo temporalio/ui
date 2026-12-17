@@ -1,8 +1,6 @@
 <script lang="ts">
   import { twMerge } from 'tailwind-merge';
 
-  import { page } from '$app/state';
-
   import QuickFilterCell from '$lib/components/search-attribute-filter/quick-filter-cell.svelte';
   import SearchAttributeValue from '$lib/components/table/search-attribute-value.svelte';
   import Timestamp from '$lib/components/timestamp.svelte';
@@ -42,12 +40,14 @@
   } from './column-search-attributes';
 
   type Props = {
+    namespace: string;
     column: ConfigurableTableHeader;
     workflow: WorkflowExecution;
     truncate?: boolean;
     archival?: boolean;
   };
   let {
+    namespace,
     column,
     workflow,
     truncate = false,
@@ -55,7 +55,6 @@
   }: Props = $props();
 
   const { label, width } = $derived(column);
-  const namespace = $derived(page.params.namespace);
 
   // Archival visibility accepts a narrower query surface than standard, so it
   // keeps only the columns it supported before.

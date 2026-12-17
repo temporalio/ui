@@ -1,3 +1,5 @@
+import type { ReadonlyURL } from '$app/state';
+
 import type { BadgeColorScheme } from '$lib/io/badge/recipe';
 import type { Callback } from '$lib/types/nexus';
 import { toEventLinkView } from '$lib/utilities/event-link';
@@ -98,7 +100,7 @@ const parseOperator = (param: string | null): CallbackKeywordOperator =>
   ) ?? '=';
 
 const parseKeyword = (
-  url: URL,
+  url: ReadonlyURL,
   field: CallbackKeywordField,
 ): CallbackKeywordFilter | null => {
   const value = url.searchParams.get(CALLBACK_FILTER_PARAMETERS[field]);
@@ -111,7 +113,10 @@ const parseKeyword = (
   };
 };
 
-const parseChoices = (url: URL, field: CallbackChoiceField): string[] => {
+const parseChoices = (
+  url: ReadonlyURL,
+  field: CallbackChoiceField,
+): string[] => {
   const param = url.searchParams.get(CALLBACK_FILTER_PARAMETERS[field]);
   if (!param) return [];
   return param
@@ -119,7 +124,7 @@ const parseChoices = (url: URL, field: CallbackChoiceField): string[] => {
     .filter((value) => CHOICE_VALUES[field].includes(value));
 };
 
-export const parseCallbackFilters = (url: URL): CallbackFilters => ({
+export const parseCallbackFilters = (url: ReadonlyURL): CallbackFilters => ({
   state: parseChoices(url, 'state'),
   taskQueue: parseKeyword(url, 'taskQueue'),
   service: parseKeyword(url, 'service'),

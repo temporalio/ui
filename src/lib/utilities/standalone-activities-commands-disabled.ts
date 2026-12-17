@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 
-import type { Page } from '@sveltejs/kit';
+import type { Page } from '$app/state';
 
 import { coreUserStore } from '$lib/stores/core-user';
 
@@ -14,7 +14,7 @@ export const standaloneActivityWriteActionsDisabled = (
 
   const coreUser = coreUserStore();
   const namespaceWriteDisabled = get(coreUser).namespaceWriteDisabled(
-    namespace ?? page.params.namespace,
+    namespace ?? page.params.namespace ?? '',
   );
   return namespaceWriteDisabled;
 };
@@ -33,7 +33,7 @@ export const standaloneActivityCommandsDisabled = (
   return !activityCommandsEnabled(
     page?.data?.settings,
     get(coreUser),
-    namespace ?? page.params.namespace,
+    namespace ?? page.params.namespace ?? '',
   );
 };
 

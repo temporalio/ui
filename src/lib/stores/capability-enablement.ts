@@ -1,7 +1,6 @@
 import { derived } from 'svelte/store';
 
-import { page } from '$app/stores';
-
+import { page } from '$lib/stores/page';
 import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
 import { temporalVersion } from './versions';

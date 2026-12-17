@@ -1,8 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  import { page } from '$app/state';
-
   import Timestamp from '$lib/components/timestamp.svelte';
   import Button from '$lib/holocene/button.svelte';
   import Markdown from '$lib/holocene/markdown-editor/preview.svelte';
@@ -11,7 +9,12 @@
   import { getWorkflowMetadata } from '$lib/services/query-service';
   import { workflowRun } from '$lib/stores/workflow-run';
 
-  const { namespace } = $derived(page.params);
+  interface Props {
+    namespace: string;
+  }
+
+  let { namespace }: Props = $props();
+
   const { workflow } = $derived($workflowRun);
 
   const currentDetails = $derived($workflowRun?.metadata?.currentDetails || '');

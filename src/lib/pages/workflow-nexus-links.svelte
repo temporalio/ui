@@ -29,12 +29,15 @@
   } from '$lib/utilities/nexus-links-view';
   import { outboundLinkRows } from '$lib/utilities/outbound-link-row';
   import { routeForEventHistoryEvent } from '$lib/utilities/route-for';
+  import { requiredParam } from '$lib/utilities/route-params';
   import { updateQueryParameters } from '$lib/utilities/update-query-parameters';
 
   const historyController = getWorkflowHistoryController();
   const events = $derived(historyController.history.events);
 
-  const { namespace, workflow: workflowId, run } = $derived(page.params);
+  const namespace = $derived(requiredParam('namespace'));
+  const workflowId = $derived(requiredParam('workflow'));
+  const run = $derived(requiredParam('run'));
   const outboundRows = $derived(
     outboundLinkRows(events, {
       namespace,

@@ -78,7 +78,7 @@ describe('WorkflowExecutionChain page guard', () => {
         workflow: 'workflow-id',
         run: 'first-run-id',
       }),
-      { replaceState: true },
+      { replace: true },
     );
   });
 });

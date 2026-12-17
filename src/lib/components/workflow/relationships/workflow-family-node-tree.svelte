@@ -8,7 +8,10 @@
   import type { RootNode } from '$lib/services/workflow-service';
   import { workflowRun } from '$lib/stores/workflow-run';
   import type { WorkflowEvents } from '$lib/types/events';
-  import type { WorkflowExecution } from '$lib/types/workflows';
+  import type {
+    WorkflowExecution,
+    WorkflowExecutionIdentity,
+  } from '$lib/types/workflows';
   import { getWorkflowRelationships } from '$lib/utilities/get-workflow-relationships';
   import {
     routeForRelationships,
@@ -20,6 +23,7 @@
   import WorkflowFamilyNodeTree from './workflow-family-node-tree.svelte';
 
   interface Props {
+    workflowExecutionIdentity: WorkflowExecutionIdentity;
     root: RootNode;
     events: WorkflowEvents;
     width: number;
@@ -35,6 +39,7 @@
   }
 
   let {
+    workflowExecutionIdentity,
     root,
     events,
     width,
@@ -49,9 +54,11 @@
     activeWorkflow,
   }: Props = $props();
 
-  const workflow = $derived(page.params.workflow);
-  const run = $derived(page.params.run);
-  const namespace = $derived(page.params.namespace);
+  const {
+    namespace,
+    workflowId: workflow,
+    runId: run,
+  } = $derived(workflowExecutionIdentity);
   const fullWorkflow = $derived($workflowRun.workflow);
   const workflowRelationships = $derived(
     getWorkflowRelationships(fullWorkflow, events, page.data.namespace),
@@ -169,6 +176,7 @@
   {#if child.children.length && isExpanded(child)}
     <WorkflowFamilyNodeTree
       root={child}
+      {workflowExecutionIdentity}
       {events}
       {width}
       {height}

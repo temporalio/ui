@@ -2,10 +2,9 @@ import { get } from 'svelte/store';
 
 import { BROWSER } from 'esm-env';
 
-import { page } from '$app/stores';
-
 import { networkError } from '$lib/stores/error';
 import { lastUsedNamespace } from '$lib/stores/namespaces';
+import { page } from '$lib/stores/page';
 import { toaster } from '$lib/stores/toaster';
 import type { NetworkError } from '$lib/types/global';
 

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { replaceState } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
+
+  import type { PageProps } from './$types';
 
   import {
     type CatalogFilters,
@@ -18,9 +20,11 @@
   import { resolveCatalogForNamespace } from './catalog';
   import { catalogWorkerStartCommand, getCatalogServices } from './services';
 
+  let { params }: PageProps = $props();
+
   const coreUser = coreUserStore();
   const identity = getIdentity();
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(params.namespace);
   const descriptors = $derived(resolveCatalogForNamespace(namespace));
   const services = $derived(
     getCatalogServices({
@@ -40,7 +44,7 @@
     if (url.search === currentUrl.search) {
       return;
     }
-    replaceState(url, page.state);
+    goto(url, { shallow: true, replace: true, state: page.state });
   };
 </script>
 

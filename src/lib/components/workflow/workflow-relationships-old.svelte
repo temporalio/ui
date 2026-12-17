@@ -4,6 +4,7 @@
   import { fetchAllChildWorkflows } from '$lib/services/workflow-service';
   import { workflowRun } from '$lib/stores/workflow-run';
   import type { WorkflowEvents } from '$lib/types/events';
+  import type { WorkflowExecutionIdentity } from '$lib/types/workflows';
   import { getWorkflowRelationships } from '$lib/utilities/get-workflow-relationships';
 
   import ChildWorkflowsTable from './child-workflows-table.svelte';
@@ -13,14 +14,13 @@
   import SchedulerTable from './scheduler-table.svelte';
 
   interface Props {
+    workflowExecutionIdentity: WorkflowExecutionIdentity;
     events: WorkflowEvents;
   }
 
-  let { events }: Props = $props();
+  let { workflowExecutionIdentity, events }: Props = $props();
 
-  const namespace = $derived(page.params.namespace);
-  const workflowId = $derived(page.params.workflow);
-  const runId = $derived(page.params.run);
+  const { namespace, workflowId, runId } = $derived(workflowExecutionIdentity);
   const workflow = $derived($workflowRun.workflow);
 
   const workflowRelationships = $derived(
@@ -60,12 +60,12 @@
   </div>
   {#await fetchAllChildWorkflows(namespace, workflowId, runId) then liveChildren}
     {#if liveChildren.length}
-      <LiveChildWorkflowsTable children={liveChildren} />
+      <LiveChildWorkflowsTable {namespace} children={liveChildren} />
     {:else if hasChildren}
       <ChildWorkflowsTable
         {children}
         pendingChildren={workflow?.pendingChildren}
-        namespace={page.params.namespace}
+        {namespace}
       />
     {/if}
   {/await}

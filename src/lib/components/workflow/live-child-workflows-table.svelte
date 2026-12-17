@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import WorkflowStatusBadge from '$lib/components/workflow/workflow-status-badge.svelte';
   import Link from '$lib/holocene/link.svelte';
   import Pagination from '$lib/holocene/pagination.svelte';
@@ -12,12 +10,11 @@
   import { routeForWorkflow } from '$lib/utilities/route-for';
 
   interface Props {
+    namespace: string;
     children?: WorkflowExecution[];
   }
 
-  let { children: childWorkflows = [] }: Props = $props();
-
-  const namespace = $derived(page.params.namespace);
+  let { namespace, children: childWorkflows = [] }: Props = $props();
 </script>
 
 <Pagination

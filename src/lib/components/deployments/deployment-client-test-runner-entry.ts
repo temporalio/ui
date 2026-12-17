@@ -129,6 +129,7 @@ export function renderRows({
       mount(DeploymentTableRow, {
         target,
         props: {
+          namespace: 'default',
           deployment: deployment(
             status.toLowerCase(),
             computeStatus,

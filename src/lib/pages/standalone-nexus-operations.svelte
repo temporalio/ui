@@ -36,6 +36,7 @@
   import { nexusOperationSearchAttributes } from '$lib/stores/search-attributes';
   import { getNexusOperationStatusAndCountOfGroup } from '$lib/utilities/get-nexus-operation-status-and-count';
   import { toListWorkflowFilters } from '$lib/utilities/query/to-list-workflow-filters';
+  import { requiredParam } from '$lib/utilities/route-params';
 
   interface Props {
     headerActions?: Snippet;
@@ -45,7 +46,7 @@
   let { headerActions, releaseStageBadge }: Props = $props();
 
   const query = $derived(page.url.searchParams.get('query') ?? '');
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(requiredParam('namespace'));
   const searchParams = $derived(page.url.searchParams.toString());
 
   let refreshTime = $state(new Date());
@@ -54,7 +55,7 @@
   const availableColumns = $derived(availableNexusOperationColumns(namespace));
 
   onMount(() => {
-    $lastUsedNamespace = page.params.namespace;
+    $lastUsedNamespace = requiredParam('namespace');
     if (query) {
       $nexusOperationFilters = toListWorkflowFilters(
         query,
@@ -128,6 +129,7 @@
 
 <MaximizableTableView>
   <SavedQueryViews
+    {namespace}
     filters={nexusOperationFilters}
     savedQueries={savedNexusQueries}
     systemViews={systemNexusViews}
@@ -137,6 +139,7 @@
   />
   <FilterBar />
   <NexusOperationsSummaryConfigurableTable
+    {namespace}
     onClickConfigure={openCustomizationDrawer}
   />
 </MaximizableTableView>

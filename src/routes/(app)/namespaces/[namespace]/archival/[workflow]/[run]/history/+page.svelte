@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
 
-  import type { PageData } from './$types';
+  import type { PageProps } from './$types';
 
   import EventSummaryTable from '$lib/components/event/event-summary-table.svelte';
   import PageTitle from '$lib/components/page-title.svelte';
@@ -14,16 +14,16 @@
   import { isWorkflowExecutionStartedEvent } from '$lib/utilities/is-event-type';
   import { routeForArchivalWorkflows } from '$lib/utilities/route-for';
 
-  let { data }: { data: PageData } = $props();
+  let { data, params }: PageProps = $props();
 
   const workflowExecutionIdentity: WorkflowExecutionIdentity = $derived({
-    namespace: page.params.namespace,
-    workflowId: page.params.workflow,
-    runId: page.params.run,
+    namespace: params.namespace,
+    workflowId: params.workflow,
+    runId: params.run,
   });
-  const workflowId = $derived(page.params.workflow);
+  const workflowId = $derived(params.workflow);
   const workflowsHref = $derived(
-    routeForArchivalWorkflows({ namespace: page.params.namespace }),
+    routeForArchivalWorkflows({ namespace: params.namespace }),
   );
 </script>
 
@@ -44,7 +44,7 @@
 </div>
 
 <h1>
-  {page.params.workflow}
+  {params.workflow}
 </h1>
 {#await data.fetchHistory}
   <SkeletonWorkflow />

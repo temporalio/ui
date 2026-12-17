@@ -2,6 +2,8 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
+  import type { PageProps } from './$types';
+
   import PageTitle from '$lib/components/page-title.svelte';
   import Link from '$lib/holocene/link.svelte';
   import { translate } from '$lib/i18n/translate';
@@ -20,9 +22,7 @@
     routeForNexusEndpoint,
   } from '$lib/utilities/route-for';
 
-  import type { LayoutData } from '../$types';
-
-  let { data }: { data: LayoutData } = $props();
+  let { data, params }: PageProps = $props();
 
   const { endpoint } = $derived(data);
 
@@ -42,7 +42,7 @@
 
       await updateNexusEndpoint(endpoint.id, body);
       await goto(routeForNexusEndpoint(endpoint.id), {
-        invalidateAll: true,
+        refreshAll: true,
       });
     } catch (e: unknown) {
       console.error('Error updating endpoint', e);
@@ -75,15 +75,12 @@
 </script>
 
 <PageTitle
-  title={`Edit ${translate('nexus.nexus-endpoint', { id: page.params.id })}`}
+  title={`Edit ${translate('nexus.nexus-endpoint', { id: params.id })}`}
   url={page.url.href}
 />
 {#if endpoint}
   <div class="flex flex-col gap-4">
-    <Link
-      href={routeForNexusEndpoint(page.params.id)}
-      LeadingIcon={IconChevronLeft}
-    >
+    <Link href={routeForNexusEndpoint(params.id)} LeadingIcon={IconChevronLeft}>
       {translate('nexus.back-to-endpoint')}
     </Link>
     <NexusEditEndpoint
@@ -92,7 +89,7 @@
       {onUpdate}
       {onDelete}
       {loading}
-      cancelHref={routeForNexusEndpoint(page.params.id)}
+      cancelHref={routeForNexusEndpoint(params.id)}
     />
   </div>
 {/if}

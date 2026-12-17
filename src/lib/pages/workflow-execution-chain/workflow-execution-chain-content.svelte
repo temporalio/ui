@@ -61,9 +61,9 @@
             workflow: workflowId,
             firstRunId: redirectFirstRunId,
           }),
-          page.url.searchParams,
+          new URLSearchParams(page.url.search),
         ),
-        { replaceState: true },
+        { replace: true },
       );
     });
 
