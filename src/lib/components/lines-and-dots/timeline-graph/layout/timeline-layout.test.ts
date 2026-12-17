@@ -6,6 +6,7 @@ import {
   EVENT_GROUP_ROW_OVERFLOW,
   RADIUS,
   ROW_HEIGHT,
+  RUN_HEADING_SPACING,
 } from '../constants';
 import { TimelineLayout, type TimelineLayoutInput } from './timeline-layout';
 import type { LoadingGap } from '../rows/timeline-rows';
@@ -30,11 +31,77 @@ const HEADER_HEIGHT = 32;
 const EXPANSION =
   EVENT_GROUP_ROW_OVERFLOW + HEADER_HEIGHT + EVENT_GROUP_HEADER_SPACING;
 
+describe('TimelineLayout Run headers', () => {
+  const twoRuns = [
+    { runId: 'run-a', firstRowIndex: 0 },
+    { runId: 'run-b', firstRowIndex: 2 },
+  ];
+
+  it('puts a header above each Run’s rows', () => {
+    const layout = new TimelineLayout({ rowCount: 4, runHeaders: twoRuns });
+
+    expect(layout.runHeaders).toEqual([
+      { runId: 'run-a', y: H, headingTop: null },
+      { runId: 'run-b', y: 4 * H, headingTop: null },
+    ]);
+    expect(layout.getRowY(1)).toBe(3 * H);
+    expect(layout.getRowY(2)).toBe(5 * H);
+  });
+
+  it('opens a heading above every Run’s header, the first at the top edge and the rest after a gap, when headings show', () => {
+    const layout = new TimelineLayout({
+      rowCount: 4,
+      runHeaders: twoRuns,
+      showRunHeadings: true,
+    });
+
+    const S = RUN_HEADING_SPACING;
+    expect(layout.runHeaders).toEqual([
+      { runId: 'run-a', y: 1.5 * H + S, headingTop: 0 },
+      { runId: 'run-b', y: 5.5 * H + 3 * S, headingTop: 4 * H + 2 * S },
+    ]);
+    expect(layout.firstHeaderY).toBe(1.5 * H + S);
+    expect(layout.getRowY(0)).toBe(2.5 * H + S);
+    expect(layout.getRowY(2)).toBe(6.5 * H + 3 * S);
+  });
+
+  it('keeps a gap closing one Run’s section above the next Run’s header', () => {
+    const layout = new TimelineLayout({
+      rowCount: 4,
+      runHeaders: [
+        { runId: 'run-a', firstRowIndex: 0 },
+        { runId: 'run-b', firstRowIndex: 2 },
+      ],
+      loadingGaps: [loadingGap(2, 3, 'run-a'), loadingGap(2, 5, 'run-b')],
+    });
+
+    const [, runB] = layout.runHeaders;
+    const [runAGap, runBGap] = layout.gapBlocks;
+    expect(runAGap.top).toBeLessThan(runB.y);
+    expect(runBGap.top).toBeGreaterThan(runB.y);
+  });
+
+  it('keeps a panel open on a Run’s last row above the next Run’s header', () => {
+    const layout = new TimelineLayout({
+      rowCount: 4,
+      runHeaders: [
+        { runId: 'run-a', firstRowIndex: 0 },
+        { runId: 'run-b', firstRowIndex: 2 },
+      ],
+      panel: { rowIndex: 1, height: 200 },
+    });
+
+    expect(layout.panelTop).toBeLessThan(layout.runHeaders[1].y);
+    expect(layout.runHeaders[1].y).toBe(4 * H + 200);
+  });
+});
+
 describe('TimelineLayout rows and height', () => {
   it('places rows from the top with no loading gap', () => {
     const layout = new TimelineLayout({ rowCount: 3 });
 
-    expect(layout.workflowRowY).toBe(H);
+    expect(layout.runHeaders).toEqual([{ runId: '', y: H, headingTop: null }]);
+    expect(layout.firstHeaderY).toBe(H);
     expect(layout.getRowY(0)).toBe(2 * H);
     expect(layout.getRowY(2)).toBe(4 * H);
     expect(layout.gapBlocks).toEqual([]);
@@ -448,6 +515,17 @@ describe('TimelineLayout getWindowBounds', () => {
       name: 'a panel above a gap',
       loadingGaps: [loadingGap(10, 5)],
       panel: { rowIndex: 6, height: 150 },
+    },
+    {
+      name: 'Run headers between rows',
+      runHeaders: [
+        { runId: 'run-a', firstRowIndex: 0 },
+        { runId: 'run-b', firstRowIndex: 7 },
+        { runId: 'run-c', firstRowIndex: 7 },
+        { runId: 'run-d', firstRowIndex: 15 },
+      ],
+      showRunHeadings: true,
+      loadingGaps: [loadingGap(7, 4, 'run-c')],
     },
     {
       name: 'a panel inside an event group',

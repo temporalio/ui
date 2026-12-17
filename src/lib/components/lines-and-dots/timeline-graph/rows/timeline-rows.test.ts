@@ -9,6 +9,7 @@ import { rowId, type TimelineRow } from './timeline-row';
 import {
   combineRunRows,
   createRunRowBuilder,
+  getRunSections,
   partitionTimelineGroups,
   type RowFilters,
 } from './timeline-rows';
@@ -142,7 +143,7 @@ describe('createRunRowBuilder groupRows', () => {
 });
 
 describe('combineRunRows', () => {
-  it('puts every Run’s pending rows first, then the rest, in on-screen order', () => {
+  it('gives each Run a section with its pending rows first, in on-screen order', () => {
     const closed = testRun('run-a', closedRunEvents());
     const open = testRun('run-b', openRunEvents());
     const runRows = [
@@ -151,9 +152,9 @@ describe('combineRunRows', () => {
     ];
 
     expect(ids(combineRunRows(runRows, false))).toEqual([
-      'run-b:8',
       'run-a:5',
       'run-a:8',
+      'run-b:8',
       'run-b:5',
       'run-b:6',
     ]);
@@ -163,6 +164,102 @@ describe('combineRunRows', () => {
       'run-b:5',
       'run-a:8',
       'run-a:5',
+    ]);
+  });
+});
+
+describe('getRunSections', () => {
+  const loading: TimelineRunStatus = {
+    kind: 'loading',
+    descMinId: 0,
+    totalExpectedEvents: 20,
+  };
+
+  it('puts each Run’s header above its first row, in on-screen order', () => {
+    const runs = [
+      testRun('run-a', closedRunEvents()).run,
+      testRun('run-b', openRunEvents()).run,
+    ];
+    const runRows = runs.map((run) =>
+      createRunRowBuilder(run).groupRows(filters()),
+    );
+
+    expect(
+      getRunSections(runs, runRows, { reverseSort: false, showGaps: true }),
+    ).toEqual({
+      runHeaders: [
+        { runId: 'run-a', firstRowIndex: 0 },
+        { runId: 'run-b', firstRowIndex: 2 },
+      ],
+      loadingGaps: [],
+    });
+    expect(
+      getRunSections(runs, runRows, { reverseSort: true, showGaps: true })
+        .runHeaders,
+    ).toEqual([
+      { runId: 'run-b', firstRowIndex: 0 },
+      { runId: 'run-a', firstRowIndex: 3 },
+    ]);
+  });
+
+  it('hides a Run whose rows are all filtered out', () => {
+    const runs = [
+      testRun('run-a', closedRunEvents()).run,
+      testRun('run-b', openRunEvents()).run,
+    ];
+    const runRows = runs.map((run) =>
+      createRunRowBuilder(run).groupRows(
+        filters({ failedOrPendingOnly: true }),
+      ),
+    );
+
+    expect(
+      getRunSections(runs, runRows, { reverseSort: false, showGaps: true })
+        .runHeaders,
+    ).toEqual([{ runId: 'run-b', firstRowIndex: 0 }]);
+  });
+
+  it('keeps the header of a Run with no rows that is still loading', () => {
+    const runs = [
+      testRun('run-a', closedRunEvents(), loading).run,
+      testRun('run-b', openRunEvents()).run,
+    ];
+    const runRows = runs.map((run) =>
+      createRunRowBuilder(run).groupRows(
+        filters({ failedOrPendingOnly: true }),
+      ),
+    );
+
+    expect(
+      getRunSections(runs, runRows, { reverseSort: false, showGaps: true }),
+    ).toEqual({
+      runHeaders: [
+        { runId: 'run-a', firstRowIndex: 0 },
+        { runId: 'run-b', firstRowIndex: 0 },
+      ],
+      loadingGaps: [
+        { runId: 'run-a', kind: 'loading', index: 0, rowCount: 10 },
+      ],
+    });
+  });
+
+  it('shows every Run’s header when no Run has rows', () => {
+    const runs = [
+      testRun('run-a', closedRunEvents()).run,
+      testRun('run-b', closedRunEvents()).run,
+    ];
+    const runRows = runs.map((run) =>
+      createRunRowBuilder(run).groupRows(
+        filters({ failedOrPendingOnly: true }),
+      ),
+    );
+
+    expect(
+      getRunSections(runs, runRows, { reverseSort: false, showGaps: true })
+        .runHeaders,
+    ).toEqual([
+      { runId: 'run-a', firstRowIndex: 0 },
+      { runId: 'run-b', firstRowIndex: 0 },
     ]);
   });
 });

@@ -325,15 +325,15 @@ describe('TimelineSource.loadingGaps', () => {
     const { source, setReverseSort } = makeSource([errored.run, open.run]);
 
     expect(source.rows.map((row) => row.id)).toEqual([
-      'run-b:8',
       'run-a:5',
       'run-a:100',
       'run-a:102',
+      'run-b:8',
       'run-b:5',
       'run-b:6',
     ]);
     expect(source.loadingGaps).toEqual([
-      { runId: 'run-a', kind: 'error', index: 2, rowCount: 1 },
+      { runId: 'run-a', kind: 'error', index: 1, rowCount: 1 },
       { runId: 'run-b', kind: 'loading', index: 5, rowCount: 7 },
     ]);
 
@@ -597,7 +597,7 @@ describe('TimelineSource event groups', () => {
     { reverseSort: false, lifecycle: ['a:11', 'a:5', 'a:8'] },
     { reverseSort: true, lifecycle: ['a:11', 'a:8', 'a:5'] },
   ])(
-    'lifts a pending event group and puts its lifecycle rows below its header (reverseSort $reverseSort)',
+    'keeps a pending event group in its Run’s section with its lifecycle rows below its header (reverseSort $reverseSort)',
     ({ reverseSort, lifecycle }) => {
       const [activityScheduled, ...activityRest] = makeActivityGroup(5);
       const [timerStarted, timerFired] = makeTimerGroup(8);
@@ -619,11 +619,12 @@ describe('TimelineSource event groups', () => {
       setEventGroupSelection({ runId: 'a', key: 'label:A' });
       flushSync();
 
-      expect(source.rows.map((row) => row.id)).toEqual([
-        'a:event-group:label:A',
-        ...lifecycle,
-        'b:event-group:label:B',
-      ]);
+      const latestSection = ['a:event-group:label:A', ...lifecycle];
+      expect(source.rows.map((row) => row.id)).toEqual(
+        reverseSort
+          ? [...latestSection, 'b:event-group:label:B']
+          : ['b:event-group:label:B', ...latestSection],
+      );
     },
   );
 

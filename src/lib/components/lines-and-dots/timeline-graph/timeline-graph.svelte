@@ -249,6 +249,8 @@
   const layout = $derived(
     new TimelineLayout({
       rowCount: rows.length,
+      runHeaders: source.runHeaders,
+      showRunHeadings: source.runs.length > 1,
       loadingGaps: source.loadingGaps,
       panel:
         activeIdx >= 0
@@ -566,7 +568,7 @@
           runs={source.runs}
           {scale}
           widthPx={timelineWidth}
-          y={layout.workflowRowY}
+          headers={layout.runHeaders}
         />
         {#if !loading}
           <!-- Anchor's left provides the gutter offset for the layer's 0-based coords. -->
@@ -574,6 +576,7 @@
             <TimelineCollapsedLayer
               {scale}
               {timelineHeight}
+              topMarkerY={layout.firstHeaderY}
               bandTop={layerBandTop}
               bandHeight={layerBandHeight}
               {readOnly}

@@ -152,32 +152,33 @@ export function combineEventGroupOptions(
 }
 
 /**
- * Every Run's rows in on-screen order, top row first: all pending rows, then
- * the rest. Descending walks the Runs newest first and each Run's rows
- * backwards, so the newest row comes first.
+ * Every Run's rows in on-screen order, top row first, one section per Run:
+ * the Run's pending rows, then the rest. Descending walks the Runs newest
+ * first and each side of a Run backwards, so the newest row comes first.
  */
 export function combineRunRows(
   runRows: RunRows[],
   reverseSort: boolean,
 ): TimelineRow[] {
   const combined: TimelineRow[] = [];
-  const append = (side: 'pending' | 'rest') => {
-    if (!reverseSort) {
-      for (const rows of runRows) {
-        combined.push(...rows[side]);
+  for (const runIndex of sectionOrder(runRows.length, reverseSort)) {
+    const { pending, rest } = runRows[runIndex];
+    for (const side of [pending, rest]) {
+      if (!reverseSort) {
+        combined.push(...side);
+        continue;
       }
-      return;
-    }
-    for (let runIndex = runRows.length - 1; runIndex >= 0; runIndex--) {
-      const sideRows = runRows[runIndex][side];
-      for (let index = sideRows.length - 1; index >= 0; index--) {
-        combined.push(sideRows[index]);
+      for (let index = side.length - 1; index >= 0; index--) {
+        combined.push(side[index]);
       }
     }
-  };
-  append('pending');
-  append('rest');
+  }
   return combined;
+}
+
+function sectionOrder(runCount: number, reverseSort: boolean): number[] {
+  const runIndexes = [...Array(runCount).keys()];
+  return reverseSort ? runIndexes.reverse() : runIndexes;
 }
 
 export type LoadingGapKind = 'loading' | 'error';
@@ -246,47 +247,69 @@ function getGapSize(
   return undefined;
 }
 
+/** A Run's header row, above the row at `firstRowIndex`. */
+export type RunHeader = {
+  runId: string;
+  firstRowIndex: number;
+};
+
+export type RunSections = {
+  runHeaders: RunHeader[];
+  loadingGaps: LoadingGap[];
+};
+
+const rowCountOf = ({ pending, rest }: RunRows) => pending.length + rest.length;
+
 /**
- * One gap per Run still loading or failed, in row order, at row indexes of
- * `combineRunRows`' output. A Run's gap sits between its rows from the
- * ascending cursor and its rows from the descending cursor. With no
- * descending page yet every loaded row is from the ascending cursor, so the
- * gap goes below them ascending and above them descending.
+ * Each Run's header and loading gap, in on-screen order, at row indexes of
+ * `combineRunRows`' output. A Run with no rows and no gap has no header, unless
+ * no Run has either: then every Run's header shows.
+ *
+ * A Run's gap sits between its rows from the ascending cursor and its rows from
+ * the descending cursor. With no descending page yet every loaded row is from
+ * the ascending cursor, so the gap goes below them ascending and above them
+ * descending.
  */
-export function getLoadingGaps(
+export function getRunSections(
   runs: TimelineRun[],
   runRows: RunRows[],
-  reverseSort: boolean,
-): LoadingGap[] {
-  const gaps: LoadingGap[] = [];
-  const runIndexes = [...runs.keys()];
-  if (reverseSort) {
-    runIndexes.reverse();
-  }
-  let blockStart = runRows.reduce(
-    (total, rows) => total + rows.pending.length,
-    0,
+  { reverseSort, showGaps }: { reverseSort: boolean; showGaps: boolean },
+): RunSections {
+  const gapSizes = runs.map((run, runIndex) =>
+    showGaps ? getGapSize(run.status, runRows[runIndex]) : undefined,
   );
-  for (const runIndex of runIndexes) {
+  const isEmpty = (runIndex: number) =>
+    rowCountOf(runRows[runIndex]) === 0 && !gapSizes[runIndex];
+  const showEmptyRuns = runs.every((_, runIndex) => isEmpty(runIndex));
+
+  const runHeaders: RunHeader[] = [];
+  const loadingGaps: LoadingGap[] = [];
+  let firstRowIndex = 0;
+  for (const runIndex of sectionOrder(runs.length, reverseSort)) {
+    if (isEmpty(runIndex) && !showEmptyRuns) {
+      continue;
+    }
     const run = runs[runIndex];
-    const { rest } = runRows[runIndex];
-    const size = getGapSize(run.status, runRows[runIndex]);
+    const rows = runRows[runIndex];
+    runHeaders.push({ runId: run.runId, firstRowIndex });
+    const size = gapSizes[runIndex];
     if (size) {
       const ascendingCount = countAscendingCursorRows(
-        rest,
+        rows.rest,
         descMinIdOf(run.status),
       );
-      gaps.push({
+      loadingGaps.push({
         runId: run.runId,
         index:
-          blockStart +
-          (reverseSort ? rest.length - ascendingCount : ascendingCount),
+          firstRowIndex +
+          rows.pending.length +
+          (reverseSort ? rows.rest.length - ascendingCount : ascendingCount),
         ...size,
       });
     }
-    blockStart += rest.length;
+    firstRowIndex += rowCountOf(rows);
   }
-  return gaps;
+  return { runHeaders, loadingGaps };
 }
 
 export type RunRowBuilder = ReturnType<typeof createRunRowBuilder>;

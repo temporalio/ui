@@ -80,6 +80,7 @@ test.describe('Workflow execution chain timeline axis', () => {
     await expect(segments(page)).toHaveAccessibleName(
       /^Workflow chain-workflow: /,
     );
+    await expect(page.getByTestId('run-heading')).toHaveCount(0);
   });
 
   test('a range of three shows a segment per Run', async ({ page }) => {
@@ -89,6 +90,27 @@ test.describe('Workflow execution chain timeline axis', () => {
     for (const runId of ['run-01', 'run-02', 'run-03']) {
       await expect(runSegment(page, runId)).toBeVisible();
     }
+  });
+
+  test('a range of three puts each Run on its own row, newest first by default, each under its heading', async ({
+    page,
+  }) => {
+    await card(page, 'run-01').click({ modifiers: ['Shift'] });
+    await expect(segments(page)).toHaveCount(3);
+
+    const segmentTops: number[] = [];
+    for (const runId of ['run-03', 'run-02', 'run-01']) {
+      const box = await runSegment(page, runId).boundingBox();
+      expect(box).not.toBeNull();
+      segmentTops.push(box?.y ?? 0);
+    }
+    expect(segmentTops).toEqual(segmentTops.toSorted((a, b) => a - b));
+    expect(new Set(segmentTops).size).toBe(3);
+    await expect(page.getByTestId('run-heading')).toHaveText([
+      'Run ID: run-01',
+      'Run ID: run-02',
+      'Run ID: run-03',
+    ]);
   });
 
   test('Hide idle time collapses the gap between Runs', async ({ page }) => {

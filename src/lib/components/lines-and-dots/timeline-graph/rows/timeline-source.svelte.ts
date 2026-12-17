@@ -14,9 +14,10 @@ import {
   combineRunRows,
   createRunRowBuilder,
   getEventGroupKeysInRange,
-  getLoadingGaps,
+  getRunSections,
   type LoadingGap,
   type RowFilters,
+  type RunHeader,
   type RunRowBuilder,
   type RunRows,
   type SelectedEventGroup,
@@ -185,13 +186,22 @@ export class TimelineSource {
         ?.selectedEventGroup,
     );
 
+  private readonly _runSections = $derived.by(() =>
+    getRunSections(this.runs, this._runRows, {
+      reverseSort: this.reverseSort,
+      showGaps: !this.showEventGroups,
+    }),
+  );
+
+  /**
+   * One header per Run with rows or a gap, in on-screen order. A Run whose
+   * rows are all filtered out has none.
+   */
+  readonly runHeaders: RunHeader[] = $derived(this._runSections.runHeaders);
+
   /**
    * Skeleton rows for each Run still loading and an error row for each Run
    * that failed. Event-group rows have no gaps.
    */
-  readonly loadingGaps: LoadingGap[] = $derived.by(() =>
-    this.showEventGroups
-      ? []
-      : getLoadingGaps(this.runs, this._runRows, this.reverseSort),
-  );
+  readonly loadingGaps: LoadingGap[] = $derived(this._runSections.loadingGaps);
 }

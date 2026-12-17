@@ -3,13 +3,15 @@
   import { IconCollapse } from '$lib/io/icon';
   import { formatDistanceAbbreviated } from '$lib/utilities/format-time';
 
-  import { RADIUS, ROW_HEIGHT } from './constants';
+  import { RADIUS } from './constants';
 
   import type { TimelineScale } from './scale/timeline-scale.svelte';
 
   type Props = {
     scale: TimelineScale;
     timelineHeight: number;
+    // Center of the upper collapse marker; aligns with the first Run header row.
+    topMarkerY: number;
     // Visible pixel band; the zigzag renders only across this range instead of
     // the full canvas height so Chromium never rasterizes a giant pattern fill.
     bandTop?: number;
@@ -20,6 +22,7 @@
   let {
     scale,
     timelineHeight,
+    topMarkerY,
     bandTop = 0,
     bandHeight,
     readOnly = false,
@@ -121,7 +124,7 @@
         fill="url(#zigzag-{seg.key})"
       />
     </svg>
-    {@render marker(labelX, ROW_HEIGHT)}
+    {@render marker(labelX, topMarkerY)}
     {@render marker(labelX, timelineHeight)}
     <div
       class="pointer-events-none absolute origin-left rotate-45 whitespace-nowrap text-[10px] leading-none text-secondary"
