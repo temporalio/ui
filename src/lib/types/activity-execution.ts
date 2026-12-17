@@ -133,10 +133,14 @@ export interface StartActivityExecutionRequest extends Omit<
   | 'scheduleToStartTimeout'
   | 'retryPolicy'
   | 'startDelay'
+  | 'idReusePolicy'
+  | 'idConflictPolicy'
 > {
   startToCloseTimeout: string;
   scheduleToCloseTimeout: string;
   scheduleToStartTimeout: string;
   retryPolicy?: Partial<RetryPolicy>;
   startDelay?: string;
+  idReusePolicy?: ActivityIdReusePolicy;
+  idConflictPolicy?: ActivityIdConflictPolicy;
 }

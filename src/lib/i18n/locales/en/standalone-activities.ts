@@ -87,9 +87,12 @@ export const Strings = {
   'form-heartbeat-timeout-hint':
     'Maximum permitted time between successful worker heartbeats.',
   'form-id-policies-heading': 'Activity ID Policies',
+  'form-id-policies-description':
+    'ID Reuse Policy controls whether a new Activity can reuse the ID of a closed Activity. ID Conflict Policy controls what happens when an open Activity already uses that ID.',
   'form-id-reuse-policy-label': 'ID Reuse Policy',
   'form-id-conflict-policy-label': 'ID Conflict Policy',
   'form-activity-started': 'Activity execution started.',
+  'form-activity-used-existing': 'Using the existing Activity execution.',
   'layout-tabs-label': 'Activity Execution Tabs',
   'layout-details-tab': 'Details',
   'layout-workers-tab': 'Workers',
