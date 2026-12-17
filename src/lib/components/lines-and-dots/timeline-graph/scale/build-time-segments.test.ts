@@ -118,6 +118,51 @@ describe('buildTimeSegments across Runs', () => {
     ]);
   });
 
+  it('cuts at the next Run’s start when a Run has no close time', () => {
+    const segments = buildTimeSegments({
+      workflowTimespan: new Timespan(0, 100),
+      groupSpans: [span(0, 10), span(60, 70)],
+      runs: [run(0, undefined), run(50, 100)],
+    });
+
+    expect(describeSegments(segments)).toEqual([
+      ['active', 0, 10],
+      ['inactive', 10, 50],
+      ['inactive', 50, 60],
+      ['active', 60, 70],
+      ['inactive', 70, 100],
+    ]);
+  });
+
+  it('builds one Run’s segments when no Run has a start or close time', () => {
+    const workflowTimespan = new Timespan(0, 100);
+    const groupSpans = [span(0, 10), span(60, 70)];
+    const noTimes = { startMs: undefined, closeMs: undefined };
+
+    expect(
+      buildTimeSegments({
+        workflowTimespan,
+        groupSpans,
+        runs: [noTimes, noTimes],
+      }),
+    ).toEqual(buildTimeSegments({ workflowTimespan, groupSpans }));
+  });
+
+  it('starts at the range’s start, not the oldest Run’s start', () => {
+    const segments = buildTimeSegments({
+      workflowTimespan: new Timespan(0, 100),
+      groupSpans: [span(20, 30)],
+      runs: [run(10, 50), run(50, 100)],
+    });
+
+    expect(describeSegments(segments)).toEqual([
+      ['inactive', 0, 20],
+      ['active', 20, 30],
+      ['inactive', 30, 50],
+      ['inactive', 50, 100],
+    ]);
+  });
+
   it('builds the same segments for a single Run as without Run times', () => {
     const workflowTimespan = new Timespan(0, 100);
     const groupSpans = [span(20, 30), span(50, 60)];
