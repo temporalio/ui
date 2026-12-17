@@ -62,6 +62,10 @@ export const Strings = {
   'form-activity-type-required': 'Activity Type is required.',
   'form-random-uuid': 'Random UUID',
   'form-options-heading': 'Activity Options',
+  'form-options-timeout-hint':
+    'Set either Start to Close Timeout or Schedule to Close Timeout.',
+  'form-options-timeout-with-handoff-hint':
+    'Set either Start to Close Timeout or Schedule to Close Timeout, or set both Start to Async Handoff Timeout and Handoff to Close Timeout in',
   'form-start-to-close-timeout-label': 'Start to Close Timeout',
   'form-start-to-close-timeout-hint':
     'Maximum time an activity is allowed to execute after being picked up by a worker.',
@@ -70,7 +74,7 @@ export const Strings = {
     'How long the caller is willing to wait for an activity completion.',
   'form-schedule-to-start-timeout-label': 'Schedule to Start Timeout',
   'form-schedule-to-start-timeout-hint':
-    'Limits time an activity task can stay in a task queue before a worker picks it up. Defaults to "Schedule to Close Timeout" if not specified.',
+    'Maximum time a task can wait for a worker. Defaults to Schedule to Close Timeout.',
   'form-timeout-required':
     'Either "Start to Close Timeout" or "Schedule to Close Timeout" is required.',
   'form-handoff-configuration': 'Async Handoff Configuration',
@@ -97,8 +101,10 @@ export const Strings = {
     'Delay before the first retry. Leave blank or enter 0 for no delay.',
   'form-handoff-backoff-coefficient': 'Backoff Coefficient',
   'form-handoff-maximum-interval': 'Maximum Interval',
-  'form-handoff-maximum-interval-default-hint':
+  'form-retry-maximum-interval-default-hint':
     'Leave blank or enter 0 to use the Namespace default.',
+  'form-retry-max-attempts-default-description':
+    'Retries stop when this limit is reached, even if time remains. Enter 1 to disable retries. Leave blank or enter 0 to use the Namespace default.',
   'form-handoff-maximum-interval-unlimited-hint':
     'A value of 0 will be interpreted as unlimited.',
   'form-handoff-maximum-attempts': 'Maximum Attempts',
@@ -116,6 +122,8 @@ export const Strings = {
   'form-heartbeat-timeout-hint':
     'Maximum permitted time between successful worker heartbeats.',
   'form-id-policies-heading': 'Activity ID Policies',
+  'form-id-policies-description':
+    'ID Reuse Policy controls whether a new Activity can reuse the ID of a closed Activity. ID Conflict Policy controls what happens when an open Activity already uses that ID.',
   'form-id-reuse-policy-label': 'ID Reuse Policy',
   'form-id-conflict-policy-label': 'ID Conflict Policy',
   'form-activity-started': 'Activity execution started.',

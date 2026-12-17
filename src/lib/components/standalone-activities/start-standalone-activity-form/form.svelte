@@ -1,7 +1,7 @@
 <script lang="ts">
   import { get, writable } from 'svelte/store';
 
-  import { onDestroy, onMount } from 'svelte';
+  import { flushSync, onDestroy, onMount } from 'svelte';
   import { superForm } from 'sveltekit-superforms';
   import { zodClient } from 'sveltekit-superforms/adapters';
   import { twMerge } from 'tailwind-merge';
@@ -9,13 +9,13 @@
 
   import { page } from '$app/state';
 
+  import HandoffOptionsFields from '$lib/components/standalone-activities/handoff-options-fields.svelte';
   import Alert from '$lib/holocene/alert.svelte';
   import Button from '$lib/holocene/button.svelte';
   import Card from '$lib/holocene/card.svelte';
   import DurationInput, {
     DAYS,
     DEFAULT_UNITS,
-    parseDuration,
     SECONDS,
   } from '$lib/holocene/duration-input/duration-input.svelte';
   import Input from '$lib/holocene/input/input.svelte';
@@ -43,9 +43,20 @@
   } from '$lib/stores/search-attributes';
   import { toaster } from '$lib/stores/toaster';
   import {
+    type ActivityHandoffOptions,
     activityIDConflictPolicyOptions,
     activityIDReusePolicyOptions,
   } from '$lib/types/activity-execution';
+  import {
+    handoffOptionsFormSchema,
+    handoffOptionsForStart,
+    hasOverallActivityTimeout,
+    initialHandoffOptions,
+    isHandoffConfigured,
+    isPositiveActivityDuration,
+    validateHandoffOptions,
+    withHandoffRetryNumberDefaults,
+  } from '$lib/utilities/activity-handoff-options';
   import { getIdentity } from '$lib/utilities/core-context';
   import {
     routeForStandaloneActivityDetails,
@@ -67,6 +78,16 @@
 
   const { namespace }: Props = $props();
   const taskQueueParam = page.url.searchParams.get('taskQueue') ?? '';
+  const canConfigureHandoff = $derived(
+    page.data.namespace?.namespaceInfo?.capabilities
+      ?.standaloneActivityHandoff === true,
+  );
+  const initialHandoff = initialHandoffOptions(undefined);
+
+  const timeoutParam = (name: string) => {
+    const value = page.url.searchParams.get(name) ?? '';
+    return /^\d+(\.\d+)?$/.test(value) ? `${value}s` : value;
+  };
 
   const formDefaults = $derived<StandaloneActivityFormDefaults>({
     namespace,
@@ -75,9 +96,8 @@
     activityId: page.url.searchParams.get('activityId') ?? '',
     activityType: page.url.searchParams.get('activityType') ?? '',
     taskQueue: taskQueueParam,
-    startToCloseTimeout: page.url.searchParams.get('startToCloseTimeout') ?? '',
-    scheduleToCloseTimeout:
-      page.url.searchParams.get('scheduleToCloseTimeout') ?? '',
+    startToCloseTimeout: timeoutParam('startToCloseTimeout'),
+    scheduleToCloseTimeout: timeoutParam('scheduleToCloseTimeout'),
   });
 
   const encoding = writable<PayloadInputEncoding>('json/plain');
@@ -85,11 +105,23 @@
   let searchAttributes = $state<SearchAttributesSchema>([]);
   let taskQueueActive = $state<boolean | null>(null);
   let advancedOptionsVisible = $state(false);
+  let copiedHandoff = $state<ActivityHandoffOptions>();
+  const handoffFieldDefaults = $derived(initialHandoffOptions(copiedHandoff));
+  const handoffFieldsVisible = $derived(
+    canConfigureHandoff && advancedOptionsVisible,
+  );
 
-  const isPositiveDuration = (value: string | undefined): boolean => {
-    const seconds = Number(parseDuration(value ?? ''));
-    return !isNaN(seconds) && seconds > 0;
+  const openHandoffOptions = () => {
+    if (advancedOptionsVisible) return;
+
+    flushSync(() => {
+      advancedOptionsVisible = true;
+    });
   };
+
+  const hasHandoffOptions = (data: typeof initialHandoff) =>
+    canConfigureHandoff &&
+    isHandoffConfigured(data, initialHandoff, copiedHandoff);
 
   const schema = z
     .object({
@@ -107,6 +139,7 @@
       input: z.string().default(''),
       startToCloseTimeout: z.string().default(''),
       scheduleToCloseTimeout: z.string().default(''),
+      handoff: handoffOptionsFormSchema,
       encoding: z.enum(encodings).default('json/plain'),
       messageType: z.string().default(''),
       summary: z.string().default(''),
@@ -122,10 +155,9 @@
       idConflictPolicy: z.string().optional(),
     })
     .superRefine((data, context) => {
-      if (
-        !isPositiveDuration(data.startToCloseTimeout) &&
-        !isPositiveDuration(data.scheduleToCloseTimeout)
-      ) {
+      const hasOverallTimeout = hasOverallActivityTimeout(data);
+      const handoffConfigured = hasHandoffOptions(data.handoff);
+      if (!hasOverallTimeout && !handoffConfigured) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['startToCloseTimeout'],
@@ -136,6 +168,20 @@
           path: ['scheduleToCloseTimeout'],
           message: translate('standalone-activities.form-timeout-required'),
         });
+      }
+      if (canConfigureHandoff) {
+        validateHandoffOptions(
+          withHandoffRetryNumberDefaults(
+            data.handoff,
+            initialHandoff,
+            undefined,
+          ),
+          {
+            handoffConfigured,
+            phaseTimeoutsRequired: handoffConfigured && !hasOverallTimeout,
+          },
+          context,
+        );
       }
     });
 
@@ -149,6 +195,7 @@
     summary: '',
     details: '',
     heartbeatTimeout: '',
+    handoff: initialHandoff,
     initialInterval: '',
     backoffCoefficient: '',
     maximumInterval: '',
@@ -157,39 +204,69 @@
     idConflictPolicy: '',
   };
 
-  const { form, enhance, errors, message } = superForm(initialData, {
-    SPA: true,
-    dataType: 'json',
-    resetForm: false,
-    invalidateAll: false,
-    validators: zodClient(schema),
-    onUpdate: async ({ form }) => {
-      if (!form.valid) return;
+  const { form, enhance, errors, message, validateForm, isTainted } = superForm(
+    initialData,
+    {
+      SPA: true,
+      dataType: 'json',
+      resetForm: false,
+      invalidateAll: false,
+      validators: zodClient(schema),
+      onUpdate: async ({ form }) => {
+        if (!form.valid) {
+          if (form.errors.handoff) advancedOptionsVisible = true;
+          return;
+        }
 
-      try {
-        const { runId } = await startStandaloneActivity({
-          ...form.data,
-          searchAttributes,
-        });
-        toaster.push({
-          duration: 5000,
-          variant: 'success',
-          message: translate('standalone-activities.form-activity-started'),
-          link: routeForStandaloneActivityDetails({
-            namespace,
-            activityId: form.data.activityId,
-            runId,
-          }),
-        });
-        return { type: 'success' };
-      } catch (error) {
-        console.error(error);
-        return {
-          type: 'error',
-        };
-      }
+        try {
+          const handoffOptions = canConfigureHandoff
+            ? handoffOptionsForStart(
+                form.data.handoff,
+                initialHandoff,
+                copiedHandoff,
+              )
+            : undefined;
+          const { runId } = await startStandaloneActivity({
+            ...form.data,
+            handoffOptions,
+            searchAttributes,
+          });
+          if (!runId) return;
+
+          toaster.push({
+            duration: 5000,
+            variant: 'success',
+            message: translate('standalone-activities.form-activity-started'),
+            link: routeForStandaloneActivityDetails({
+              namespace,
+              activityId: form.data.activityId,
+              runId,
+            }),
+          });
+          return { type: 'success' };
+        } catch (error) {
+          console.error(error);
+          return {
+            type: 'error',
+          };
+        }
+      },
     },
-  });
+  );
+
+  const handoffConfigured = $derived(hasHandoffOptions($form.handoff));
+
+  const validateHandoffFields = async () => {
+    if (!canConfigureHandoff) return;
+
+    const { errors: timeoutErrors } = await validateForm({ update: false });
+    errors.update((current) => ({
+      ...current,
+      startToCloseTimeout: timeoutErrors.startToCloseTimeout,
+      scheduleToCloseTimeout: timeoutErrors.scheduleToCloseTimeout,
+      handoff: timeoutErrors.handoff,
+    }));
+  };
 
   const unsubscribe = encoding.subscribe((e) => {
     $form.encoding = e;
@@ -214,6 +291,14 @@
     $form.messageType = initialValues.messageType;
     $form.summary = initialValues.summary;
     $form.details = initialValues.details;
+    if (
+      canConfigureHandoff &&
+      initialValues.handoffOptions &&
+      !isTainted('handoff')
+    ) {
+      copiedHandoff = initialValues.handoffOptions;
+      $form.handoff = handoffFieldDefaults;
+    }
 
     if (initialValues.searchAttributes) {
       const customAttrs = get(customSearchAttributes);
@@ -230,7 +315,8 @@
     const hasAdvancedData =
       Object.keys(initialValues.searchAttributes ?? {}).length > 0 ||
       !!initialValues.summary ||
-      !!initialValues.details;
+      !!initialValues.details ||
+      !!copiedHandoff;
 
     advancedOptionsVisible = advancedOptionsVisible || hasAdvancedData;
   });
@@ -251,7 +337,11 @@
   };
 </script>
 
-<form class="max-w-[45rem] space-y-4" use:enhance novalidate>
+<form
+  class="max-w-[45rem] space-y-4 [&_input[type=number]]:min-w-0"
+  use:enhance
+  novalidate
+>
   <Message value={$message} />
 
   <Input
@@ -316,19 +406,36 @@
     )}
   >
     <h5>{translate('standalone-activities.form-options-heading')}</h5>
+    <p class="text-xs text-secondary">
+      {#if canConfigureHandoff}
+        {translate(
+          'standalone-activities.form-options-timeout-with-handoff-hint',
+        )}
+        <a
+          href="#async-handoff-configuration"
+          class="text-primary underline underline-offset-2 hover:text-brand"
+          onclick={openHandoffOptions}>{translate('common.more-options')}</a
+        >.
+      {:else}
+        {translate('standalone-activities.form-options-timeout-hint')}
+      {/if}
+    </p>
 
     <DurationInput
       id="startToCloseTimeout"
       label={translate(
         'standalone-activities.form-start-to-close-timeout-label',
       )}
-      required={!isPositiveDuration($form.scheduleToCloseTimeout)}
-      hintText={translate(
+      required={!handoffConfigured &&
+        !isPositiveActivityDuration($form.scheduleToCloseTimeout)}
+      hintTextAbove={translate(
         'standalone-activities.form-start-to-close-timeout-hint',
       )}
       bind:value={$form.startToCloseTimeout}
       initialUnit={initialTimeoutUnit($form.startToCloseTimeout)}
       units={TIMEOUT_UNITS}
+      onblur={validateHandoffFields}
+      inputClass="max-w-80"
     />
 
     <DurationInput
@@ -336,13 +443,16 @@
       label={translate(
         'standalone-activities.form-schedule-to-close-timeout-label',
       )}
-      required={!isPositiveDuration($form.startToCloseTimeout)}
-      hintText={translate(
+      required={!handoffConfigured &&
+        !isPositiveActivityDuration($form.startToCloseTimeout)}
+      hintTextAbove={translate(
         'standalone-activities.form-schedule-to-close-timeout-hint',
       )}
       bind:value={$form.scheduleToCloseTimeout}
       initialUnit={initialTimeoutUnit($form.scheduleToCloseTimeout)}
       units={TIMEOUT_UNITS}
+      onblur={validateHandoffFields}
+      inputClass="max-w-80"
     />
 
     <DurationInput
@@ -350,12 +460,13 @@
       label={translate(
         'standalone-activities.form-schedule-to-start-timeout-label',
       )}
-      hintText={translate(
+      hintTextAbove={translate(
         'standalone-activities.form-schedule-to-start-timeout-hint',
       )}
       bind:value={$form.scheduleToStartTimeout}
       initialUnit={initialTimeoutUnit($form.scheduleToStartTimeout)}
       units={TIMEOUT_UNITS}
+      inputClass="max-w-80"
     />
 
     {#if $errors.startToCloseTimeout}
@@ -371,7 +482,8 @@
         bind:value={$form.startDelay}
         initialUnit={SECONDS.label}
         units={[...DEFAULT_UNITS, DAYS]}
-        hintText={translate('standalone-activities.form-start-delay-hint')}
+        hintTextAbove={translate('standalone-activities.form-start-delay-hint')}
+        inputClass="max-w-80"
       />
     </StartDelayGuard>
   </Card>
@@ -421,9 +533,15 @@
       <h5>{translate('standalone-activities.form-retry-policy-heading')}</h5>
       <RetryPolicyInput
         bind:initialInterval={$form.initialInterval}
-        bind:backoffCoefficient={$form.backoffCoefficient}
+        bind:backoffCoefficient={
+          () => $form.backoffCoefficient,
+          (value) => ($form.backoffCoefficient = String(value ?? ''))
+        }
         bind:maximumInterval={$form.maximumInterval}
-        bind:maximumAttempts={$form.maximumAttempts}
+        bind:maximumAttempts={
+          () => $form.maximumAttempts,
+          (value) => ($form.maximumAttempts = String(value ?? ''))
+        }
       />
     </Card>
 
@@ -431,17 +549,23 @@
       <DurationInput
         id="heartbeatTimeout"
         label={translate('standalone-activities.form-heartbeat-timeout-label')}
-        hintText={translate(
-          'standalone-activities.form-heartbeat-timeout-hint',
+        hintTextAbove={translate(
+          handoffConfigured
+            ? 'standalone-activities.form-post-handoff-heartbeat-hint'
+            : 'standalone-activities.form-heartbeat-timeout-hint',
         )}
         bind:value={$form.heartbeatTimeout}
         initialUnit={initialTimeoutUnit($form.heartbeatTimeout)}
         units={TIMEOUT_UNITS}
+        inputClass="max-w-80"
       />
     </Card>
 
     <Card class="space-y-4">
       <h5>{translate('standalone-activities.form-id-policies-heading')}</h5>
+      <p class="text-xs text-secondary">
+        {translate('standalone-activities.form-id-policies-description')}
+      </p>
 
       <Select
         label={translate('standalone-activities.form-id-reuse-policy-label')}
@@ -466,6 +590,22 @@
           >
         {/each}
       </Select>
+    </Card>
+  {/if}
+
+  {#if handoffFieldsVisible}
+    <Card>
+      {#key copiedHandoff}
+        <HandoffOptionsFields
+          bind:options={$form.handoff}
+          initialOptions={handoffFieldDefaults}
+          hasStoredRetryPolicy={false}
+          errors={$errors.handoff}
+          phaseTimeoutsRequired={handoffConfigured &&
+            !hasOverallActivityTimeout($form)}
+          onFieldBlur={validateHandoffFields}
+        />
+      {/key}
     </Card>
   {/if}
 

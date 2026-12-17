@@ -73,6 +73,14 @@ export const hasOverallActivityTimeout = (data: {
   isPositiveActivityDuration(data.startToCloseTimeout) ||
   isPositiveActivityDuration(data.scheduleToCloseTimeout);
 
+const hasHandoffRetryEdits = (
+  data: HandoffOptionsForm,
+  initial: HandoffOptionsForm,
+): boolean =>
+  retryFields.some(
+    (field) => data[field].trim() && data[field] !== initial[field],
+  );
+
 export const isHandoffConfigured = (
   data: HandoffOptionsForm,
   initial: HandoffOptionsForm,
@@ -82,9 +90,36 @@ export const isHandoffConfigured = (
   handoffTimeoutFields.some((field) =>
     isPositiveActivityDuration(data[field]),
   ) ||
-  retryFields.some(
-    (field) => data[field].trim() && data[field] !== initial[field],
-  );
+  hasHandoffRetryEdits(data, initial);
+
+export const handoffOptionsForStart = (
+  data: HandoffOptionsForm,
+  initial: HandoffOptionsForm,
+  source?: ActivityHandoffOptions,
+): ActivityHandoffOptions | undefined => {
+  if (!isHandoffConfigured(data, initial, source)) return undefined;
+
+  const options: ActivityHandoffOptions = {};
+  for (const field of handoffTimeoutFields) {
+    if (data[field]) options[field] = data[field];
+  }
+
+  if (source?.retryPolicy || hasHandoffRetryEdits(data, initial)) {
+    const { maximumAttempts, backoffCoefficient } =
+      withHandoffRetryNumberDefaults(data, initial, undefined);
+    options.retryPolicy = {
+      ...(data.initialInterval && { initialInterval: data.initialInterval }),
+      ...(data.maximumInterval && { maximumInterval: data.maximumInterval }),
+      backoffCoefficient: Number(backoffCoefficient),
+      maximumAttempts: Number(maximumAttempts),
+      ...(source?.retryPolicy?.nonRetryableErrorTypes && {
+        nonRetryableErrorTypes: source.retryPolicy.nonRetryableErrorTypes,
+      }),
+    };
+  }
+
+  return options;
+};
 
 export const validateHandoffOptions = (
   data: HandoffOptionsForm,

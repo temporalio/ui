@@ -21,6 +21,7 @@ import type {
   ActivityExecution,
   ActivityExecutionInfo,
   ActivityExecutionListInfo,
+  ActivityHandoffOptions,
   StartActivityExecutionRequest,
 } from '$lib/types/activity-execution';
 import type { Callback } from '$lib/types/nexus';
@@ -212,7 +213,7 @@ export const toStartActivityExecutionRequest = async (
     };
   }
 
-  const request = {
+  const request: StartActivityExecutionRequest = {
     identity: activityFormData.identity,
     namespace: activityFormData.namespace,
     activityId: activityFormData.activityId,
@@ -234,6 +235,12 @@ export const toStartActivityExecutionRequest = async (
     ...(activityFormData.scheduleToStartTimeout && {
       scheduleToStartTimeout: activityFormData.scheduleToStartTimeout,
     }),
+    ...(activityFormData.heartbeatTimeout && {
+      heartbeatTimeout: activityFormData.heartbeatTimeout,
+    }),
+    ...(activityFormData.handoffOptions && {
+      handoffOptions: activityFormData.handoffOptions,
+    }),
     ...(activityFormData.startDelay && {
       startDelay: activityFormData.startDelay,
     }),
@@ -251,7 +258,7 @@ export const toStartActivityExecutionRequest = async (
         backoffCoefficient: Number(activityFormData.backoffCoefficient),
       }),
     },
-  } as StartActivityExecutionRequest;
+  };
 
   return request;
 };
@@ -324,6 +331,7 @@ export interface ActivityInitialValues {
   summary: string;
   details: string;
   searchAttributes: Record<string, string | Payload> | undefined;
+  handoffOptions?: ActivityHandoffOptions | null;
 }
 
 export const fetchInitialValuesForStartActivity = async (
@@ -359,6 +367,7 @@ export const fetchInitialValuesForStartActivity = async (
       summary,
       details,
       searchAttributes: activity.info.searchAttributes?.indexedFields,
+      handoffOptions: activity.info.handoffOptions,
     };
   } catch {
     return emptyValues;

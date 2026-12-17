@@ -1,5 +1,6 @@
 import type { PayloadInputEncoding } from '$lib/models/payload-encoding';
 import type { SearchAttributesSchema } from '$lib/stores/search-attributes';
+import type { ActivityHandoffOptions } from '$lib/types/activity-execution';
 
 export interface StandaloneActivityFormData {
   identity: string;
@@ -11,6 +12,8 @@ export interface StandaloneActivityFormData {
   scheduleToCloseTimeout: string | undefined;
   scheduleToStartTimeout: string | undefined;
   startDelay: string | undefined;
+  heartbeatTimeout?: string;
+  handoffOptions?: ActivityHandoffOptions;
   input: string | undefined;
   encoding: PayloadInputEncoding;
   messageType: string | undefined;

@@ -151,12 +151,16 @@ export interface StartActivityExecutionRequest extends Omit<
   | 'startToCloseTimeout'
   | 'scheduleToCloseTimeout'
   | 'scheduleToStartTimeout'
+  | 'heartbeatTimeout'
+  | 'handoffOptions'
   | 'retryPolicy'
   | 'startDelay'
 > {
-  startToCloseTimeout: string;
-  scheduleToCloseTimeout: string;
-  scheduleToStartTimeout: string;
+  startToCloseTimeout?: string;
+  scheduleToCloseTimeout?: string;
+  scheduleToStartTimeout?: string;
+  heartbeatTimeout?: string;
+  handoffOptions?: ActivityHandoffOptions;
   retryPolicy?: Partial<RetryPolicy>;
   startDelay?: string;
 }

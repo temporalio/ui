@@ -62,11 +62,8 @@
   ] as const);
 </script>
 
-<fieldset
-  class="space-y-4"
-  aria-labelledby="async-handoff-configuration-heading"
->
-  <h5 id="async-handoff-configuration-heading">
+<fieldset class="space-y-4" aria-labelledby="async-handoff-configuration">
+  <h5 id="async-handoff-configuration" tabindex="-1" class="scroll-mt-4">
     {translate('standalone-activities.form-handoff-configuration')}
   </h5>
   <p class="text-xs text-secondary">
@@ -87,7 +84,7 @@
       units={TIMEOUT_UNITS}
       min={0}
       onblur={onFieldBlur}
-      class="max-w-80"
+      inputClass="max-w-80"
     />
   {/each}
 
@@ -107,7 +104,11 @@
         id="handoff-retry-maximum-attempts-description"
         class="mb-1 text-xs text-secondary"
       >
-        {translate('activities.retry-max-attempts-description')}
+        {translate(
+          hasStoredRetryPolicy
+            ? 'activities.retry-max-attempts-description'
+            : 'standalone-activities.form-retry-max-attempts-default-description',
+        )}
       </p>
       <Input
         id="handoff-retry-maximum-attempts"
@@ -193,9 +194,9 @@
       onblur={onFieldBlur}
       error={!!errors?.initialInterval?.[0]}
       hintText={errors?.initialInterval?.[0] ?? ''}
-      class="max-w-80"
+      inputClass="max-w-80"
     />
-    <div class="max-w-80">
+    <div>
       <DurationInput
         id="handoff-retry-maximum-interval"
         name="handoff.maximumInterval"
@@ -212,6 +213,7 @@
         error={!!errors?.maximumInterval?.[0]}
         hintText={errors?.maximumInterval?.[0] ?? ''}
         aria-describedby="handoff-retry-maximum-interval-hint"
+        inputClass="max-w-80"
       />
       <p
         id="handoff-retry-maximum-interval-hint"
@@ -220,7 +222,7 @@
         {translate(
           hasStoredRetryPolicy
             ? 'standalone-activities.form-handoff-maximum-interval-unlimited-hint'
-            : 'standalone-activities.form-handoff-maximum-interval-default-hint',
+            : 'standalone-activities.form-retry-maximum-interval-default-hint',
         )}
       </p>
     </div>

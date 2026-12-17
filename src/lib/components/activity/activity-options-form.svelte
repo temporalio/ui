@@ -265,7 +265,11 @@
   class="w-screen sm:w-[480px]"
 >
   <DrawerContent title="Update Activity {activityId}">
-    <form use:enhance novalidate class="flex flex-col gap-4">
+    <form
+      use:enhance
+      novalidate
+      class="flex flex-col gap-4 [&_input[type=number]]:min-w-0"
+    >
       <div>
         <Label
           for="maximum-attempts"
@@ -318,7 +322,7 @@
         initialUnit={initialTimeoutUnit(initialData.initialInterval)}
         units={TIMEOUT_UNITS}
         min={0}
-        class="max-w-80"
+        inputClass="max-w-80"
       />
       <DurationInput
         id="schedule-to-start-timeout"
@@ -331,7 +335,7 @@
         initialUnit={initialTimeoutUnit(initialData.scheduleToStartTimeout)}
         units={TIMEOUT_UNITS}
         min={0}
-        class="max-w-80"
+        inputClass="max-w-80"
       />
       <DurationInput
         id="schedule-to-close-timeout"
@@ -349,7 +353,7 @@
         error={!!$errors.scheduleToCloseTimeout?.[0]}
         hintText={$errors.scheduleToCloseTimeout?.[0] ?? ''}
         onblur={validateHandoffFields}
-        class="max-w-80"
+        inputClass="max-w-80"
       />
       <DurationInput
         id="start-to-close-timeout"
@@ -367,7 +371,7 @@
         error={!!$errors.startToCloseTimeout?.[0]}
         hintText={$errors.startToCloseTimeout?.[0] ?? ''}
         onblur={validateHandoffFields}
-        class="max-w-80"
+        inputClass="max-w-80"
       />
       <DurationInput
         id="heartbeat-timeout"
@@ -382,7 +386,7 @@
         initialUnit={initialTimeoutUnit(initialData.heartbeatTimeout)}
         units={TIMEOUT_UNITS}
         min={0}
-        class="max-w-80"
+        inputClass="max-w-80"
       />
       {#if namespace}
         <StartDelayGuard {namespace}>
@@ -398,7 +402,7 @@
               initialUnit={SECONDS.label}
               units={[...DEFAULT_UNITS, DAYS]}
               min={0}
-              class="max-w-80"
+              inputClass="max-w-80"
             />
           {/if}
         </StartDelayGuard>

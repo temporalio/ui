@@ -95,6 +95,24 @@ export const mockNamespaceApi = (page: Page, archived = false) => {
   });
 };
 
+export const mockNamespaceWithStandaloneActivityHandoff = (page: Page) => {
+  const namespaceInfo = MOCK_DEFAULT_NAMESPACE.namespaceInfo;
+  return page.route(NAMESPACE_API, (route) =>
+    route.fulfill({
+      json: {
+        ...MOCK_DEFAULT_NAMESPACE,
+        namespaceInfo: {
+          ...namespaceInfo,
+          capabilities: {
+            ...namespaceInfo.capabilities,
+            standaloneActivityHandoff: true,
+          },
+        },
+      },
+    }),
+  );
+};
+
 export const mockNamespaceWithPauseCapability = (page: Page) => {
   return page.route(NAMESPACE_API, (route) => {
     route.fulfill({
