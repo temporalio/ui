@@ -15,13 +15,9 @@ import type {
 } from '$lib/types/workflows';
 
 /**
- * - `loading`: pages are still arriving.
- * - `partial`: loading stopped before the history was all there (not started
- *   yet, or failed). `error` is set once the load has failed for good.
- * - `loaded`: all history so far is loaded. An open Run may still get events.
- *
- * `descMinId` is the lowest event ID the descending cursor has reached, 0
- * until its first page arrives.
+ * `partial`: loading stopped early (not started, or failed); `error` is set
+ * once it has failed for good. `descMinId` is 0 until the descending cursor's
+ * first page arrives.
  */
 export type TimelineRunStatus =
   | { kind: 'loading'; descMinId: number; totalExpectedEvents: number }
@@ -33,7 +29,6 @@ export type TimelineRunStatus =
     }
   | { kind: 'loaded' };
 
-/** What the timeline needs from one Run, wherever its events come from. */
 export interface TimelineRun {
   readonly runId: string;
   readonly workflow: WorkflowExecution;
@@ -77,11 +72,9 @@ interface ControllerTimelineRunOptions {
 }
 
 /**
- * Create once per controller and keep it: the source caches each Run's rows
- * against this object, so a new one throws those caches away.
- *
- * `getLoadError` reports a load that has failed for good. The controller's own
- * error isn't enough: it is also set between retries.
+ * Create once per controller: rows are cached against the returned object.
+ * `getLoadError` reports a load that failed for good; the controller's own
+ * error is also set between retries.
  */
 export function createControllerTimelineRun(
   controller: WorkflowHistoryController,
@@ -129,7 +122,6 @@ export function createControllerTimelineRun(
   };
 }
 
-/** A Run whose events were fetched all at once and never change. */
 export function createLoadedTimelineRun({
   workflow,
   identity,

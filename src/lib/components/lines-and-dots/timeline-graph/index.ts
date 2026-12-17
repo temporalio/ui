@@ -1,5 +1,5 @@
 export { default as TimelineGraph } from './timeline-graph.svelte';
-export type { EventGroupRow, RowId } from './rows/timeline-row';
+export type { RowId } from './rows/timeline-row';
 export {
   createControllerTimelineRun,
   createLoadedTimelineRun,

@@ -46,16 +46,13 @@ const workflowOf = (record: RunRecord): WorkflowExecution => {
 };
 
 /**
- * Loads each Run card's history through its own controller. The Latest Run
- * loads at once, outside both queues. The other Runs of the Run range (the
- * foreground, or only the Latest Run until a range is given) load newest
- * first through the foreground queue. Every other card waits in a background
- * queue that stays held until each foreground Run has something to show.
+ * The Latest Run loads at once. The rest of the Run range loads newest first
+ * in the foreground queue. Other cards wait in a background queue, held until
+ * every foreground Run shows something.
  *
- * Runs in the range and the Latest Run keep their history. Of the other
- * closed Runs, only the `CLOSED_RUN_HISTORY_LIMIT` most recently in the range,
- * or else those nearest the Latest Run, keep it. The rest keep a summary and
- * load their history again when they enter the range.
+ * The range and the Latest Run keep their history, as do the
+ * `CLOSED_RUN_HISTORY_LIMIT` most recently used other closed Runs. The rest
+ * keep only a summary and reload when they enter the range.
  */
 export class CardLoader {
   readonly controllers = this._createRunLookup((card) => card.controller);
@@ -104,10 +101,7 @@ export class CardLoader {
     return card?.controller?.closeEvent ?? card?.summary?.closeEvent;
   }
 
-  /**
-   * Created with the card's controller and dropped when its history is
-   * released, so a Run loaded again gets a new one.
-   */
+  /** A Run whose history is reloaded gets a new one. */
   timelineRunOf(runId: string): TimelineRun | undefined {
     const record = this._context.records.get(runId);
     if (!record?.run) {
@@ -147,7 +141,6 @@ export class CardLoader {
     this._backgroundQueue.push(runId);
   }
 
-  /** `runIds` is the Run range in chain order, oldest first. */
   prioritizeRange(runIds: readonly string[]): void {
     const previousRangeRunIds = this._rangeRunIds;
     this._rangeRunIds = [...runIds];
@@ -231,11 +224,7 @@ export class CardLoader {
     );
   }
 
-  /**
-   * Queues the range's Runs that are waiting or were released, newest first.
-   * Every Run left in the foreground queue is one of them, so they are queued
-   * again from scratch. The Latest Run starts on its own.
-   */
+  /** Requeues the range's waiting or released Runs, newest first. */
   private _queueRangeLoads(): void {
     const waitingRunIds = this._rangeRunIds.filter(
       (runId) => runId !== this._latestRunId && this._needsLoad(runId),
@@ -374,20 +363,17 @@ export class CardLoader {
       },
     );
     record.card.controller = controller;
-    record.card.timelineRun = this._createTimelineRun(record, controller);
-    return controller;
-  }
-
-  private _createTimelineRun(
-    record: RunRecord,
-    controller: WorkflowHistoryController,
-  ): TimelineRun {
-    return createControllerTimelineRun(controller, () => workflowOf(record), {
-      getLoadError: () => {
-        const loadState = record.card.loadState;
-        return loadState?.status === 'error' ? loadState.error : undefined;
+    record.card.timelineRun = createControllerTimelineRun(
+      controller,
+      () => workflowOf(record),
+      {
+        getLoadError: () => {
+          const loadState = record.card.loadState;
+          return loadState?.status === 'error' ? loadState.error : undefined;
+        },
       },
-    });
+    );
+    return controller;
   }
 
   private _handleFirstEvent(runId: string): void {

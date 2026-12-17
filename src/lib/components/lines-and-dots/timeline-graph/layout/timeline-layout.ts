@@ -11,6 +11,7 @@ import type {
   LoadingGap,
   LoadingGapKind,
   RunSection,
+  SelectedEventGroupRows,
 } from '../rows/timeline-rows';
 
 const MIN_TIMELINE_HEIGHT = 120;
@@ -19,67 +20,52 @@ const EVENT_GROUP_OUTLINE_PADDING = 4;
 const CANVAS_TOP_PADDING = ROW_HEIGHT / 2;
 const UNKNOWN_BAND_ROW_LIMIT = 100;
 
-export type OpenPanel = {
+type OpenPanel = {
   rowIndex: number;
   height: number;
 };
 
-export type OpenEventGroup = {
-  headerIndex: number;
-  bottomIndex: number;
-  headerHeight: number;
-};
+type OpenEventGroup = SelectedEventGroupRows & { headerHeight: number };
 
 export type TimelineLayoutInput = {
   rowCount: number;
-  /** In on-screen order. */
   runSections: readonly RunSection[];
-  /** Puts a heading above each Run's header, for a range of more than one. */
   showRunHeadings?: boolean;
   panel?: OpenPanel;
   eventGroup?: OpenEventGroup;
 };
 
-export type GapBlock = {
+type GapBlock = {
   runId: string;
   kind: LoadingGapKind;
   top: number;
   height: number;
 };
 
-/**
- * Where a Run's header row sits: `y` is its center line, and `headingTop`, set
- * when Run headings show, is the top of the heading above it.
- */
+/** `y` is the header row's center line. */
 export type RunHeaderPlacement = {
   runId: string;
   y: number;
   headingTop: number | null;
 };
 
-export type EventGroupBounds = {
+type EventGroupBounds = {
   headerTop: number;
   outlineTop: number;
   outlineHeight: number;
 };
 
-export type Band = {
+type Band = {
   bandTop: number;
   bandHeight: number;
 };
 
-/**
- * Space that isn't a row: a Run's header row, a Run's skeleton or error row, the details panel under the open row, or the space the selected
- * event group's header and footer open. `rowsAbove` is how many rows sit above
- * it.
- */
 type Spacer =
   | {
       kind: 'runHeader';
       rowsAbove: number;
       height: number;
       runId: string;
-      /** From the spacer's top to its heading's, or null with no heading. */
       headingOffset: number | null;
     }
   | {
@@ -93,7 +79,6 @@ type Spacer =
   | { kind: 'eventGroupHeader'; rowsAbove: number; height: number }
   | { kind: 'eventGroupFooter'; rowsAbove: number; height: number };
 
-/** Consecutive rows with nothing between them. */
 type RowRange = {
   kind: 'rows';
   firstIndex: number;
@@ -106,10 +91,8 @@ type LayoutItem = RowRange | Spacer;
 type PlacedItem<Item extends LayoutItem = LayoutItem> = Item & { top: number };
 
 /**
- * At the same row index, space that belongs to the row above (the panel, the
- * event group's header and footer) comes first. Run headers and gaps share a
- * rank: the sort is stable, so they keep the order of the Run sections, and a
- * gap closing one Run's section stays above the next Run's header.
+ * At the same index, space belonging to the row above comes first. Run headers
+ * and gaps tie, so the stable sort keeps a Run's gap above the next header.
  */
 const SPACER_ORDER: Record<Spacer['kind'], number> = {
   panel: 0,
@@ -200,7 +183,6 @@ function getSpacers({
   return spacers.sort(compareSpacers);
 }
 
-/** Rows and spacers in on-screen order, each with its top (px). */
 function placeItems(
   rowCount: number,
   spacers: Spacer[],
@@ -256,11 +238,7 @@ function findLast<Item>(
   return low - 1;
 }
 
-/**
- * The header sits in the space its spacer opens. The outline runs from below
- * the header to the footer's spacer, so it covers the group's rows and a panel
- * open on any of them.
- */
+// The outline reaches the footer's spacer, so it also covers an open panel.
 function getEventGroupBounds(
   eventGroup: OpenEventGroup,
   headerItem: PlacedItem,
@@ -279,11 +257,9 @@ function getEventGroupBounds(
 }
 
 /**
- * Geometry for one render of the timeline. Each Run section's header and
- * loading gap, rows, the details panel and the selected event group's header
- * and footer are laid out as one list of items in on-screen order, each placed below the one
- * before it. Rows are positioned by index, index 0 at the top; a row's y is the
- * center line of its dots, in px from the top of the canvas.
+ * Stacks rows and the space between them (Run headers, loading gaps, the
+ * details panel, the event group's header and footer) top to bottom. A row's
+ * y is its center line.
  */
 export class TimelineLayout {
   readonly totalHeight: number;
@@ -361,10 +337,7 @@ export class TimelineLayout {
     return range.top + (index - range.firstIndex + 0.5) * ROW_HEIGHT;
   }
 
-  /**
-   * The [start, end) row-index range to mount: every row whose center line is
-   * in the band, plus `overscan` rows on each side.
-   */
+  /** [start, end) of the rows centered in the band, plus `overscan`. */
   getWindowBounds({
     bandTop,
     bandHeight,

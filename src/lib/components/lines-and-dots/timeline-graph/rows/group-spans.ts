@@ -2,24 +2,19 @@ import type { WorkflowEvent } from '$lib/types/events';
 import { validTimeToDate } from '$lib/utilities/format-time';
 import { isNullish } from '$lib/utilities/type-predicates';
 
-/** Satisfied by both EventGroup and LazyGroup, so neither needs building. */
 type GroupForSegments = {
   initialEvent: WorkflowEvent;
   lastEvent: WorkflowEvent;
   isPending: boolean;
 };
 
-/**
- * A group's times, parsed once. `lastEventMs` is null when the last event has
- * no time; such a group, like a pending one, runs until the workflow's end.
- */
 export interface GroupSpan {
   startMs: number;
   lastEventMs: number | null;
   isPending: boolean;
 }
 
-/** Sorted by start time. Independent of the current time, so a clock tick can reuse it. */
+/** Sorted by start time. */
 export function buildGroupSpans(lazyGroups: GroupForSegments[]): GroupSpan[] {
   const groupSpans: GroupSpan[] = [];
 

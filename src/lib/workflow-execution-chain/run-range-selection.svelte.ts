@@ -17,11 +17,8 @@ export type RunRangeSelectionChain = {
 };
 
 /**
- * The Run range the chain page shows. Until a Run is selected it is Live at
- * the Latest Run.
- *
- * Construct it before the run strip mounts: it extends the range on a
- * hand-off, and the strip reads the extended range when it announces one.
+ * Live at the Latest Run until a Run is selected. Construct it before the run
+ * strip mounts, so a hand-off extends the range before the strip reads it.
  */
 export class RunRangeSelection {
   private _selectedRange = $state<RunRange>();
@@ -48,17 +45,15 @@ export class RunRangeSelection {
     this.range ? runIdsInRange(this.range, this._windowRunIds()) : [],
   );
 
-  /** The range ends at the Latest Run. */
   readonly endsAtLatestRun: boolean = $derived(
     this.range?.newestRunId === this._chain.latestRunId,
   );
 
-  /** The range ends at the Latest Run and the chain is still open. */
   readonly isLive: boolean = $derived(
     this.endsAtLatestRun && this._chain.status !== 'closed',
   );
 
-  /** Goes up each time a new range is selected, but not when one is extended. */
+  /** Bumped when a new range is selected, not when one is extended. */
   get generation(): number {
     return this._generation;
   }

@@ -1,11 +1,4 @@
-/**
- * Remembers only the most recent call. Returns the previous result when every
- * argument is identical (`===`) to the previous call's, so it never holds more
- * than one set of inputs alive.
- *
- * Arguments are compared by identity, so pass values that keep their identity
- * while unchanged: cached arrays, store values, or primitives.
- */
+/** Caches only the last call, comparing arguments with `===`. */
 export function memoizeLast<Args extends unknown[], Result>(
   compute: (...args: Args) => Result,
 ): (...args: Args) => Result {

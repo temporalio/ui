@@ -8,12 +8,6 @@ import type { TimelineScale } from '../scale/timeline-scale.svelte';
 type AxisRun = Pick<TimelineRun, 'runId' | 'workflow'>;
 type Projection = Pick<TimelineScale, 'project'>;
 
-type RowPlacement = Pick<RunHeaderPlacement, 'runId' | 'y'>;
-
-/**
- * One Run's stretch of the workflow row, in scale px, on its Run's header row;
- * `y` is the row's center line.
- */
 export interface RunRow {
   runId: string;
   workflow: WorkflowExecution;
@@ -22,28 +16,26 @@ export interface RunRow {
   y: number;
 }
 
-const startPxOf = (run: AxisRun, scale: Projection): number | undefined => {
-  const startMs = getValidTimeMs(run.workflow.startTime);
-  return startMs === undefined ? undefined : scale.project(startMs);
-};
-
 /**
  * The oldest Run starts at the timeline's start and the newest ends at its
- * end. Every other Run spans its own start to close, so the time between Runs
- * is left empty. A Run without a header row is left out.
+ * end. Others span start to close, leaving the time between Runs empty.
  */
 export function getRunRows(
   runs: readonly AxisRun[],
-  headers: readonly RowPlacement[],
+  headers: readonly Pick<RunHeaderPlacement, 'runId' | 'y'>[],
   scale: Projection,
   widthPx: number,
 ): RunRow[] {
   const headerYByRunId = new Map(
     headers.map((header) => [header.runId, header.y]),
   );
-  const startPxs = runs.map((run, index) =>
-    index === 0 ? 0 : startPxOf(run, scale),
-  );
+  const startPxs = runs.map((run, index) => {
+    if (index === 0) {
+      return 0;
+    }
+    const startMs = getValidTimeMs(run.workflow.startTime);
+    return startMs === undefined ? undefined : scale.project(startMs);
+  });
 
   const rows: RunRow[] = [];
   let previousEndPx = 0;

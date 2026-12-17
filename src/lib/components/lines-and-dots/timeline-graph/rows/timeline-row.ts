@@ -3,7 +3,7 @@ import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 
 declare const rowIdBrand: unique symbol;
 
-/** Only `rowId()` makes one, so the compiler keeps it apart from other strings. */
+/** Event IDs restart in every Run, so rows are keyed by Run and group ID. */
 export type RowId = string & { readonly [rowIdBrand]: true };
 
 export const rowId = (runId: string, groupId: string): RowId =>
@@ -25,12 +25,7 @@ export type EventGroupRow = {
 
 export type TimelineRow = GroupRow | EventGroupRow;
 
-export type RowFactory = {
-  groupRow: (group: LazyGroup) => GroupRow;
-  eventGroupRow: (eventGroup: TimelineEventGroup<LazyGroup>) => EventGroupRow;
-};
-
-export function createRowFactory(runId: string): RowFactory {
+export function createRowFactory(runId: string) {
   const rows = new WeakMap<object, TimelineRow>();
   const cached = <Row extends TimelineRow>(
     group: Row['group'],
@@ -45,14 +40,14 @@ export function createRowFactory(runId: string): RowFactory {
   };
 
   return {
-    groupRow: (group) =>
+    groupRow: (group: LazyGroup): GroupRow =>
       cached(group, () => ({
         kind: 'group',
         id: rowId(runId, group.id),
         runId,
         group,
       })),
-    eventGroupRow: (eventGroup) =>
+    eventGroupRow: (eventGroup: TimelineEventGroup<LazyGroup>): EventGroupRow =>
       cached(eventGroup, () => ({
         kind: 'eventGroup',
         id: rowId(runId, eventGroup.id),

@@ -7,14 +7,12 @@ type AxisSegment = Pick<
   'startTimeMs' | 'endTimeMs' | 'startPx' | 'endPx' | 'isCollapsed'
 >;
 
-export interface AxisTick {
-  /** In scale px. */
+interface AxisTick {
   px: number;
-  /** Time since the axis origin. */
   offsetMs: number;
 }
 
-export interface AxisTicks {
+interface AxisTicks {
   stepMs: number;
   ticks: AxisTick[];
 }
@@ -54,7 +52,6 @@ const ROUND_STEPS_MS = [
   DAY,
 ];
 
-/** The smallest round time step that is at least `minStepMs`. */
 export function getRoundStepMs(minStepMs: number): number {
   const roundStep = ROUND_STEPS_MS.find((stepMs) => stepMs >= minStepMs);
   if (roundStep !== undefined) {
@@ -72,8 +69,8 @@ export function getRoundStepMs(minStepMs: number): number {
 
 /**
  * Ticks at round offsets from `originMs`, at least `minTickSpacingPx` apart.
- * Expanded segments share one ms-per-px rate, which sets the step. Collapsed
- * segments get no ticks, and neither does the origin itself.
+ * Expanded segments share one ms-per-px rate. Collapsed segments and the
+ * origin get no tick.
  */
 export function getAxisTicks(
   segments: readonly AxisSegment[],
@@ -121,11 +118,7 @@ const getSecondDecimals = (stepMs: number): number => {
   return 3;
 };
 
-/**
- * Labels one tick in a unit shared by the whole axis: milliseconds when the
- * axis is under a second, decimal seconds when the step is under a second,
- * and whole units otherwise.
- */
+/** Every tick on an axis uses the same unit. */
 export function formatAxisLabel(
   offsetMs: number,
   { stepMs, maxOffsetMs }: { stepMs: number; maxOffsetMs: number },

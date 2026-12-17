@@ -2,7 +2,6 @@ import { Timespan } from './timespan';
 import type { TimeSegment } from './types';
 import type { GroupSpan } from '../rows/group-spans';
 
-/** When one Run of the range started and closed, if known. */
 export interface RunTimes {
   startMs: number | undefined;
   closeMs: number | undefined;
@@ -13,7 +12,6 @@ interface ActiveSpan {
   endMs: number;
 }
 
-/** A pending group, or one without an end time, runs until its Run ends. */
 function getGroupEndMs(groupSpan: GroupSpan, runEndMs: number): number {
   if (groupSpan.lastEventMs === null || groupSpan.isPending) {
     return runEndMs;
@@ -21,11 +19,8 @@ function getGroupEndMs(groupSpan: GroupSpan, runEndMs: number): number {
   return Math.min(groupSpan.lastEventMs, runEndMs);
 }
 
-/**
- * Where one Run hands over to the next: each Run's close and the next Run's
- * start. Idle time never spans these, so every Run's idle time collapses on its
- * own.
- */
+// Idle segments split at each hand-over, so each Run's idle time collapses on
+// its own.
 function getRunHandoverTimesMs(
   runs: readonly RunTimes[],
   workflowTimespan: Timespan,
@@ -48,11 +43,8 @@ function getRunHandoverTimesMs(
     .sort((a, b) => a - b);
 }
 
-/**
- * Merged spans of group activity. A group ends no later than its own Run's
- * close, so a pending group or one without an end time doesn't run on into
- * later Runs.
- */
+// A group ends by its own Run's close, so a pending one doesn't run on into
+// later Runs.
 function getActiveSpans(
   groupSpans: GroupSpan[],
   runs: readonly RunTimes[],

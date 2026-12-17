@@ -1,8 +1,4 @@
-/**
- * The Runs the chain page's timeline shows together, from `oldestRunId` to
- * `newestRunId` inclusive, both in the window. Every transition takes the
- * window's Run IDs in chain order, oldest first.
- */
+/** Inclusive. Functions here take the window's Run IDs oldest first. */
 export type RunRange = { oldestRunId: string; newestRunId: string };
 
 /** A Live range keeps at most 10 closed Runs plus the Latest Run. */
@@ -57,12 +53,9 @@ export function extendRange(
 }
 
 /**
- * A Live range extends its newest end to the successor, and slides its oldest
- * end forward by one when that would take it past `LIVE_RANGE_RUN_LIMIT`. A
- * pinned range stays as it is. `runIds` already includes the successor.
- *
- * No range yet means the page's opening one: Live, of one, at the Run the
- * successor follows.
+ * A Live range follows the successor, dropping its oldest Run past
+ * `LIVE_RANGE_RUN_LIMIT`. A pinned range stays put. `runIds` includes the
+ * successor. No range yet means the opening one: Live at the predecessor.
  */
 export function handOff(
   range: RunRange | undefined,
@@ -88,10 +81,7 @@ export function handOff(
   return { oldestRunId, newestRunId: successorRunId };
 }
 
-/**
- * The Run just before the oldest end, the target of ‹ View previous run.
- * `undefined` at the window's oldest Run: load older Runs first.
- */
+/** `undefined` at the window's oldest Run: load older Runs first. */
 export function getPreviousRunId(
   range: RunRange,
   runIds: readonly string[],

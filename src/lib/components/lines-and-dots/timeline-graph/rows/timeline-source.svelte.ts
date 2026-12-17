@@ -39,10 +39,7 @@ interface TimelineSourceInit {
   getEventGroupSelection?: () => SelectedEventGroup | undefined;
 }
 
-/**
- * The timeline's view of a Run range: the Runs in chain order (oldest first),
- * their rows, and their status combined.
- */
+/** A Run range's rows and combined status. Runs are oldest first. */
 export class TimelineSource {
   private readonly _getRuns: () => TimelineRun[];
   private readonly _getFilters: () => RowFilters;
@@ -127,10 +124,6 @@ export class TimelineSource {
     combineEventGroupOptions,
   );
 
-  /**
-   * One option per event group key in the range, labelled from the newest Run
-   * that has it. Keeps its identity while no Run's options change.
-   */
   readonly eventGroupOptions: EventGroupOption[] = $derived.by(() =>
     this._combineEventGroupOptions(
       ...this.runs.map((run) => run.eventGroupOptions),
@@ -169,11 +162,7 @@ export class TimelineSource {
     (...runGroupSpans: GroupSpan[][]): GroupSpan[] => runGroupSpans.flat(),
   );
 
-  /**
-   * Every Run's group spans in Run order. Runs in a chain don't overlap, so
-   * this is sorted by start time. Keeps its identity while no Run's spans
-   * change.
-   */
+  /** Runs don't overlap, so this stays sorted by start time. */
   readonly groupSpans: GroupSpan[] = $derived.by(() => {
     const filters = this._filters;
     return this._concatGroupSpans(
@@ -187,21 +176,11 @@ export class TimelineSource {
         ?.expandedEventGroup?.group,
     );
 
-  /**
-   * The selected event group's header and last lifecycle row in `rows`, with
-   * its lifecycle rows between them.
-   */
   readonly selectedEventGroupRows: SelectedEventGroupRows | undefined =
     $derived.by(() =>
       getSelectedEventGroupRows(this.rows, this.selectedEventGroup),
     );
 
-  /**
-   * One section per Run with rows or a gap, in on-screen order. A Run whose
-   * rows are all filtered out has none. A Run still loading has a gap of
-   * skeleton rows, and a Run that failed has a gap of one error row.
-   * Event-group rows have no gaps.
-   */
   readonly runSections: RunSection[] = $derived.by(() =>
     getRunSections(this.runs, this._runRows, {
       reverseSort: this.reverseSort,

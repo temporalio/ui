@@ -696,7 +696,7 @@
           {/if}
         {/each}
 
-        <!-- Last child so it paints above rows; onHeight sizes the panel's space in the layout. -->
+        <!-- Last child so it paints above rows. -->
         {#if !readOnly && activeGroup && activeRun && layout.panelTop !== null}
           <GroupDetailsRow
             y={layout.panelTop}
