@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { Timestamp } from '$lib/types';
-  import { formatDistanceAbbreviated } from '$lib/utilities/format-time';
+  import { validTimeToDate } from '$lib/utilities/format-time';
 
   import { RADIUS } from '../constants';
+  import { formatAxisLabel, getAxisTicks } from './axis-ticks';
   import type { TimelineScale } from '../scale/timeline-scale.svelte';
 
   type Props = {
@@ -22,55 +23,17 @@
     scale,
   }: Props = $props();
 
-  const TARGET_TICK_PX = 60;
-  const MIN_TICKS = 2;
-  const MAX_TICKS = 40;
+  const MIN_TICK_SPACING_PX = 60;
 
   const distance = $derived(x2 - x1);
-  const tickCount = $derived(
-    Math.min(
-      MAX_TICKS,
-      Math.max(MIN_TICKS, Math.round(distance / TARGET_TICK_PX)),
-    ),
+  const originMs = $derived(validTimeToDate(startTime).getTime());
+  const axisTicks = $derived(
+    getAxisTicks(scale.segments, originMs, MIN_TICK_SPACING_PX),
   );
-  const tickDistance = $derived(distance / tickCount);
-
-  // Every expanded segment shares one ms-per-px rate; collapsed segments get a
-  // fixed width, so the whole range's average would overstate the tick step.
-  const expandedSegment = $derived(
-    scale.segments.find(
-      (segment) => !segment.isCollapsed && segment.endPx > segment.startPx,
-    ),
-  );
-  const msPerPx = $derived(
-    expandedSegment
-      ? (expandedSegment.endTimeMs - expandedSegment.startTimeMs) /
-          (expandedSegment.endPx - expandedSegment.startPx)
-      : (scale.unproject(x2 - gutter) - scale.unproject(x1 - gutter)) /
-          distance,
-  );
-  const includeMilliseconds = $derived(msPerPx * tickDistance < 1000);
-
-  // Skip ticks inside collapsed segments — they'd show misleading labels and
-  // collide with the collapse marker.
-  const collapsedRanges = $derived(
-    scale.segments
-      .filter((segment) => segment.isCollapsed)
-      .map((segment) => ({
-        startX: gutter + segment.startPx,
-        endX: gutter + segment.endPx,
-      })),
-  );
-
-  const isInsideCollapsed = (x: number): boolean =>
-    collapsedRanges.some((range) => x >= range.startX && x <= range.endX);
-
-  // Tick x positions (skip i=0, the rail; skip any inside a collapsed range).
-  const ticks = $derived(
-    Array.from({ length: tickCount }, (_, i) => x1 + i * tickDistance).filter(
-      (x, i) => i !== 0 && !isInsideCollapsed(x),
-    ),
-  );
+  const labelUnit = $derived({
+    stepMs: axisTicks.stepMs,
+    maxOffsetMs: axisTicks.ticks.at(-1)?.offsetMs ?? 0,
+  });
 
   const baselineWidth = RADIUS / 2;
 </script>
@@ -84,7 +47,8 @@
   style:height="{baselineWidth}px"
 ></div>
 
-{#each ticks as tickX (tickX)}
+{#each axisTicks.ticks as tick (tick.offsetMs)}
+  {@const tickX = gutter + tick.px}
   <div
     class="grid-line top-0"
     style:left="{tickX}px"
@@ -95,11 +59,7 @@
     style:left="{tickX}px"
     style:top="{timelineHeight + RADIUS}px"
   >
-    {formatDistanceAbbreviated({
-      start: startTime,
-      end: new Date(scale.unproject(tickX - gutter)),
-      includeMilliseconds,
-    })}
+    {formatAxisLabel(tick.offsetMs, labelUnit)}
   </div>
 {/each}
 
