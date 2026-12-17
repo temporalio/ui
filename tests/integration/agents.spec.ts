@@ -20,14 +20,14 @@ test('shows the agents resource hub', async ({ page }) => {
     page.getByRole('heading', { name: 'Agents', level: 1 }),
   ).toBeVisible();
   await expect(
-    page.getByRole('heading', { name: 'Agent Harness', level: 2 }),
+    page.getByRole('heading', { name: 'Agent Kit', level: 2 }),
   ).toBeVisible();
 
   await expect(
-    page.getByRole('link', { name: 'GitHub repository for Agent Harness' }),
+    page.getByRole('link', { name: 'GitHub repository for Agent Kit' }),
   ).toHaveAttribute(
     'href',
-    'https://github.com/temporal-community/temporal-agent-harness',
+    'https://github.com/temporalio-labs/temporal-agent-kit',
   );
 
   await expect(
