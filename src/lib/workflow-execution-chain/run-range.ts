@@ -17,17 +17,6 @@ export const isSameRange = (first: RunRange, second: RunRange): boolean =>
   first.oldestRunId === second.oldestRunId &&
   first.newestRunId === second.newestRunId;
 
-export const endsAtLatestRun = (
-  range: RunRange,
-  latestRunId: string | null,
-): boolean => range.newestRunId === latestRunId;
-
-export const isLiveRange = (
-  range: RunRange,
-  latestRunId: string | null,
-  chainOpen: boolean,
-): boolean => chainOpen && endsAtLatestRun(range, latestRunId);
-
 export function runIdsInRange(
   range: RunRange,
   runIds: readonly string[],

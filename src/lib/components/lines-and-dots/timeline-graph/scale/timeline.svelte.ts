@@ -1,5 +1,5 @@
 import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
-import { validTimeToDate } from '$lib/utilities/format-time';
+import { getValidTimeMs, validTimeToDate } from '$lib/utilities/format-time';
 import { isNotNullish } from '$lib/utilities/type-predicates';
 
 import { buildTimeSegments, type RunTimes } from './build-time-segments';
@@ -65,9 +65,6 @@ type TimelineSourceView = Pick<
   | 'loading'
 >;
 
-const timeMsOf = (time: string | null | undefined): number | undefined =>
-  time ? validTimeToDate(time).getTime() : undefined;
-
 interface TimelineInit {
   getSource: () => TimelineSourceView;
   getCurrentTimeMs: () => number;
@@ -109,18 +106,18 @@ export class Timeline {
   }
 
   private readonly _loading = $derived.by(() => this._getSource().loading);
-  readonly oldestWorkflow = $derived.by(
+  private readonly _oldestWorkflow = $derived.by(
     () => this._getSource().oldestRun.workflow,
   );
-  readonly newestWorkflow = $derived.by(
+  private readonly _newestWorkflow = $derived.by(
     () => this._getSource().newestRun.workflow,
   );
-  private readonly _endUnbounded = $derived(!this.newestWorkflow.endTime);
+  private readonly _endUnbounded = $derived(!this._newestWorkflow.endTime);
 
   private readonly _endMs = $derived.by(() => {
     // `||` not `??`: a running workflow's endTime is often an empty string, not
     // null — fall back to "now" so validTimeToDate doesn't throw on "".
-    const end = this.newestWorkflow.endTime || this._getCurrentTimeMs();
+    const end = this._newestWorkflow.endTime || this._getCurrentTimeMs();
     return validTimeToDate(end).getTime();
   });
 
@@ -129,7 +126,7 @@ export class Timeline {
 
     const startCandidates = [
       firstEventTime,
-      this.oldestWorkflow.executionTime,
+      this._oldestWorkflow.executionTime,
     ].filter(isNotNullish);
 
     const earliestStartTime = startCandidates.length
@@ -139,10 +136,10 @@ export class Timeline {
       : undefined;
 
     const start =
-      (isWorkflowDelayed(this.oldestWorkflow) && this.oldestWorkflow.startTime
-        ? this.oldestWorkflow.startTime
+      (isWorkflowDelayed(this._oldestWorkflow) && this._oldestWorkflow.startTime
+        ? this._oldestWorkflow.startTime
         : earliestStartTime) ??
-      this.oldestWorkflow.startTime ??
+      this._oldestWorkflow.startTime ??
       this._endMs;
 
     return Math.min(validTimeToDate(start).getTime(), this._endMs);
@@ -165,8 +162,8 @@ export class Timeline {
 
   private readonly _runTimes = $derived.by<RunTimes[]>(() =>
     this._getSource().runs.map(({ workflow }) => ({
-      startMs: timeMsOf(workflow.startTime),
-      closeMs: timeMsOf(workflow.endTime),
+      startMs: getValidTimeMs(workflow.startTime),
+      closeMs: getValidTimeMs(workflow.endTime),
     })),
   );
 

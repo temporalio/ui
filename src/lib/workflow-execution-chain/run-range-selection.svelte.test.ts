@@ -57,7 +57,6 @@ describe('RunRangeSelection', () => {
 
     expect(selection.range).toEqual(range(3, 3));
     expect(selection.runIds).toEqual([runId(3)]);
-    expect(selection.newestRunId).toBe(runId(3));
     expect(selection.endsAtLatestRun).toBe(true);
     expect(selection.isLive).toBe(true);
     expect(selection.generation).toBe(0);
@@ -70,7 +69,6 @@ describe('RunRangeSelection', () => {
 
     expect(selection.range).toBeUndefined();
     expect(selection.runIds).toEqual([]);
-    expect(selection.newestRunId).toBeNull();
     expect(selection.endsAtLatestRun).toBe(false);
     expect(selection.isLive).toBe(false);
   });

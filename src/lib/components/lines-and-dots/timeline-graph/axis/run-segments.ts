@@ -1,5 +1,5 @@
 import type { WorkflowExecution } from '$lib/types/workflows';
-import { validTimeToDate } from '$lib/utilities/format-time';
+import { getValidTimeMs } from '$lib/utilities/format-time';
 
 import type { RunHeaderPlacement } from '../layout/timeline-layout';
 import type { TimelineRun } from '../rows/timeline-run';
@@ -16,11 +16,8 @@ export interface AxisRunSegment {
   endPx: number;
 }
 
-const timeMsOf = (time: string | null | undefined): number | undefined =>
-  time ? validTimeToDate(time).getTime() : undefined;
-
 const startPxOf = (run: AxisRun, scale: Projection): number | undefined => {
-  const startMs = timeMsOf(run.workflow.startTime);
+  const startMs = getValidTimeMs(run.workflow.startTime);
   return startMs === undefined ? undefined : scale.project(startMs);
 };
 
@@ -43,7 +40,7 @@ export function getRunSegments(
     const startPx = startPxs[index] ?? segments.at(-1)?.endPx ?? 0;
     const nextStartPx = startPxs[index + 1] ?? widthPx;
     const isNewest = index === runs.length - 1;
-    const endMs = timeMsOf(run.workflow.endTime);
+    const endMs = getValidTimeMs(run.workflow.endTime);
     const endPx =
       isNewest || endMs === undefined ? nextStartPx : scale.project(endMs);
     segments.push({
@@ -64,8 +61,8 @@ export interface RunRow extends AxisRunSegment {
 }
 
 /**
- * Puts each Run segment on its Run's header row. A lone Run uses the first
- * header row. Segments without a header row are left out.
+ * Puts each Run segment on its Run's header row. Segments without a header row
+ * are left out.
  */
 export function getRunRows(
   segments: readonly AxisRunSegment[],
@@ -75,8 +72,7 @@ export function getRunRows(
     headers.map((header) => [header.runId, header]),
   );
   return segments.flatMap((segment) => {
-    const header =
-      segments.length > 1 ? headerByRunId.get(segment.runId) : headers[0];
+    const header = headerByRunId.get(segment.runId);
     if (!header) {
       return [];
     }

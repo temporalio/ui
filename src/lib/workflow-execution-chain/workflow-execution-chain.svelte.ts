@@ -111,10 +111,6 @@ export class WorkflowExecutionChain {
     return this._follower.latestRunId;
   }
 
-  runOf(runId: string): ChainRun | undefined {
-    return this._context.records.get(runId)?.run ?? undefined;
-  }
-
   get pendingSuccessorRunId(): string | null {
     return this._follower.pendingSuccessorRunId;
   }

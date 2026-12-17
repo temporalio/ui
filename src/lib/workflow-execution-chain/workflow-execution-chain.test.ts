@@ -1108,7 +1108,7 @@ describe('WorkflowExecutionChain', () => {
         const reloadedTimelineRun = chain.timelineRunOf('run-3');
         expect(reloadedTimelineRun).toBeDefined();
         expect(reloadedTimelineRun?.workflow).toBe(
-          chain.runOf('run-3')?.workflow,
+          chain.runs.find((run) => run.runId === 'run-3')?.workflow,
         );
         expect(chain.timelineRunOf('run-3')).toBe(reloadedTimelineRun);
       });

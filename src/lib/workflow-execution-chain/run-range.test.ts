@@ -4,7 +4,6 @@ import {
   extendRange,
   getPreviousRunId,
   handOff,
-  isLiveRange,
   isSameRange,
   LIVE_RANGE_RUN_LIMIT,
   runIdsInRange,
@@ -31,20 +30,6 @@ describe('isSameRange', () => {
     expect(isSameRange(range(2, 4), range(2, 4))).toBe(true);
     expect(isSameRange(range(2, 4), range(2, 5))).toBe(false);
     expect(isSameRange(range(2, 4), range(1, 4))).toBe(false);
-  });
-});
-
-describe('isLiveRange', () => {
-  it('is live when the range ends at the Latest Run of an open chain', () => {
-    expect(isLiveRange(range(3, 5), 'run-5', true)).toBe(true);
-  });
-
-  it('is pinned when the range ends before the Latest Run', () => {
-    expect(isLiveRange(range(3, 4), 'run-5', true)).toBe(false);
-  });
-
-  it('is not live once the chain is closed', () => {
-    expect(isLiveRange(range(3, 5), 'run-5', false)).toBe(false);
   });
 });
 
@@ -96,14 +81,12 @@ describe('extendRange', () => {
     const extended = extendRange(live, window, 'run-6');
 
     expect(extended).toEqual(range(6, 9));
-    expect(isLiveRange(extended, 'run-9', true)).toBe(true);
   });
 
   it('pins a Live range shrunk from its newest end', () => {
     const extended = extendRange(range(3, 9), window, 'run-8');
 
     expect(extended).toEqual(range(3, 8));
-    expect(isLiveRange(extended, 'run-9', true)).toBe(false);
   });
 
   it('leaves the range alone for a Run outside the window', () => {

@@ -13,16 +13,12 @@ interface ActiveSpan {
   endMs: number;
 }
 
+/** A pending group, or one without an end time, runs until its Run ends. */
 function getGroupEndMs(groupSpan: GroupSpan, runEndMs: number): number {
-  if (groupSpan.lastEventMs === null) {
+  if (groupSpan.lastEventMs === null || groupSpan.isPending) {
     return runEndMs;
   }
-
-  if (groupSpan.isPending) {
-    return Math.max(runEndMs, groupSpan.lastEventMs);
-  }
-
-  return groupSpan.lastEventMs;
+  return Math.min(groupSpan.lastEventMs, runEndMs);
 }
 
 /**
@@ -81,7 +77,7 @@ function getActiveSpans(
 
     const groupStartMs = workflowTimespan.clamp(groupSpan.startMs);
     const groupEndMs = Math.max(
-      Math.min(getGroupEndMs(groupSpan, runEndMs), runEndMs),
+      getGroupEndMs(groupSpan, runEndMs),
       workflowStartMs,
     );
 

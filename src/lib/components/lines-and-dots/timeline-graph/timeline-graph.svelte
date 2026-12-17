@@ -82,6 +82,7 @@
   const loading = $derived(source.loading);
   const latestEventTimeMs = $derived(source.latestEventTimeMs);
   const newestWorkflow = $derived(source.newestRun.workflow);
+  const showsRunRange = $derived(source.runs.length > 1);
 
   const closeGroup = () => {
     panelHeight = 0;
@@ -224,7 +225,7 @@
     new TimelineLayout({
       rowCount: rows.length,
       runSections: source.runSections,
-      showRunHeadings: source.runs.length > 1,
+      showRunHeadings: showsRunRange,
       panel:
         activeIdx >= 0
           ? { rowIndex: activeIdx, height: panelHeight }
@@ -544,7 +545,7 @@
           {startTime}
           {scale}
         />
-        <WorkflowRow rows={runRows} showRunLabels={source.runs.length > 1} />
+        <WorkflowRow rows={runRows} showRunLabels={showsRunRange} />
         {#if !loading}
           <!-- Anchor's left provides the gutter offset for the layer's 0-based coords. -->
           <div class="absolute top-0" style:left="{GUTTER}px">
@@ -560,19 +561,17 @@
           </div>
         {/if}
 
-        {#if source.runs.length > 1}
-          {#each layout.runHeaders as header, headerIndex (header.runId)}
-            {#if header.headingTop !== null}
-              <RunHeading
-                runId={header.runId}
-                left={GUTTER + RADIUS / 4}
-                width={timelineWidth - RADIUS / 2}
-                top={header.headingTop}
-                showTopBorder={headerIndex > 0}
-              />
-            {/if}
-          {/each}
-        {/if}
+        {#each layout.runHeaders as header, headerIndex (header.runId)}
+          {#if header.headingTop !== null}
+            <RunHeading
+              runId={header.runId}
+              left={GUTTER + RADIUS / 4}
+              width={timelineWidth - RADIUS / 2}
+              top={header.headingTop}
+              showTopBorder={headerIndex > 0}
+            />
+          {/if}
+        {/each}
 
         {#if layout.eventGroupBounds?.outlineHeight}
           <div

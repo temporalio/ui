@@ -1,8 +1,6 @@
 import {
-  endsAtLatestRun,
   extendRange,
   handOff,
-  isLiveRange,
   isSameRange,
   runIdsInRange,
   type RunRange,
@@ -50,25 +48,14 @@ export class RunRangeSelection {
     this.range ? runIdsInRange(this.range, this._windowRunIds()) : [],
   );
 
-  readonly newestRunId: string | null = $derived(
-    this.range?.newestRunId ?? null,
-  );
-
   /** The range ends at the Latest Run. */
   readonly endsAtLatestRun: boolean = $derived(
-    Boolean(this.range && endsAtLatestRun(this.range, this._chain.latestRunId)),
+    this.range?.newestRunId === this._chain.latestRunId,
   );
 
   /** The range ends at the Latest Run and the chain is still open. */
   readonly isLive: boolean = $derived(
-    Boolean(
-      this.range &&
-      isLiveRange(
-        this.range,
-        this._chain.latestRunId,
-        this._chain.status !== 'closed',
-      ),
-    ),
+    this.endsAtLatestRun && this._chain.status !== 'closed',
   );
 
   /** Goes up each time a new range is selected, but not when one is extended. */

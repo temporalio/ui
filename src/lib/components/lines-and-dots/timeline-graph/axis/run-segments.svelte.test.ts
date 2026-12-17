@@ -203,11 +203,4 @@ describe('getRunRows', () => {
     );
     expect(rows.map(({ runId }) => runId)).toEqual(['run-b']);
   });
-
-  it('puts a lone Run on the first header row', () => {
-    const rows = getRunRows([segment('run-a')], [{ runId: 'other', y: 12 }]);
-    expect(rows.map(({ runId, y }) => ({ runId, y }))).toEqual([
-      { runId: 'run-a', y: 12 },
-    ]);
-  });
 });

@@ -129,7 +129,7 @@
     {:else if selection.range}
       <RunStrip {chain} {selection} range={selection.range} />
     {/if}
-    {#if selection.newestRunId && timelineRuns.length > 0}
+    {#if timelineRuns.length > 0}
       {#key selection.generation}
         <WorkflowTimeline
           runs={timelineRuns}
