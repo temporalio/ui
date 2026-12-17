@@ -774,4 +774,16 @@ describe('TimelineSource event groups', () => {
 
     expect(source.eventGroupOptions).toBe(run.eventGroupOptions);
   });
+
+  it('has user-defined event groups when any Run in the range has them', () => {
+    const plain = testRun('a', groupedRunEvents({})).run;
+    const grouped = testRun('b', groupedRunEvents({ activityGroup: 'A' })).run;
+
+    expect(makeEventGroupSource([plain]).source.hasUserDefinedEventGroups).toBe(
+      false,
+    );
+    expect(
+      makeEventGroupSource([plain, grouped]).source.hasUserDefinedEventGroups,
+    ).toBe(true);
+  });
 });

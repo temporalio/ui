@@ -38,6 +38,7 @@ axis/      Axis               timeline-axis.svelte, workflow-row.svelte, run-seg
 | --- | --- | --- |
 | Sort, event type and status filters, `?groups=` | URL | Navigation |
 | Run range, Live mode | Chain page | Page unmount |
+| Whether event groups are shown | User preference, passed in by the page. `WorkflowTimeline` shows them by default when any Run has user-defined event groups | User toggles it |
 | A Run's events and load status | `WorkflowHistoryController` | Controller disposal |
 | Selected event group | `WorkflowTimeline`, read by `TimelineSource` through a getter | Selection change, or the group leaves the rows |
 | Open row (details panel) | `WorkflowTimeline`, bound into `TimelineGraph` as `activeRowId` | Row closed, navigation, or event groups toggled |

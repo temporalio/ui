@@ -3,7 +3,6 @@
   import { page } from '$app/state';
 
   import ActivityCommands from '$lib/components/activity/activity-commands.svelte';
-  import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
   import {
     createControllerTimelineRun,
     type TimelineRun,
@@ -89,16 +88,8 @@
     );
   };
 
-  const hasTimelineEventGroups = $derived(
-    historyController.history.hasTimelineEventGroups,
-  );
-  const eventGroupsVisible = $derived(
-    $showTimelineEventGroups ??
-      historyController.history.hasUserDefinedEventGroups,
-  );
-
-  const onEventGroupsToggle = () => {
-    void showTimelineEventGroups.save(!eventGroupsVisible);
+  const onEventGroupsVisibleChange = (eventGroupsVisible: boolean) => {
+    void showTimelineEventGroups.save(eventGroupsVisible);
   };
 
   const workflowTaskFailedError = $derived.by(() => {
@@ -138,34 +129,10 @@
     failedOrPendingOnly={$eventStatusFilter}
     {onEventTypeFilterChange}
     eventGroupKeys={urlParams.eventGroups}
-    {eventGroupsVisible}
+    eventGroupsVisiblePreference={$showTimelineEventGroups}
+    {onEventGroupsVisibleChange}
   >
     {#snippet controls()}
-      <ToggleButtons
-        class={hasTimelineEventGroups
-          ? 'empty:hidden [&>:last-child_.menu-button-anchor>button]:rounded-r'
-          : 'empty:hidden [&_.menu-button-anchor>button]:rounded [&_.menu-button-anchor>button]:border-l'}
-      >
-        <EventGroupControls
-          options={historyController.history.eventGroupOptions}
-        >
-          {#snippet toggle()}
-            {#if hasTimelineEventGroups}
-              <ToggleButton
-                data-testid="toggle-event-groups"
-                size="sm"
-                variant="tertiary"
-                class="rounded-l [&:not(:last-child)]:border-r"
-                onclick={onEventGroupsToggle}
-              >
-                {eventGroupsVisible
-                  ? translate('workflows.hide-event-groups')
-                  : translate('workflows.show-event-groups')}
-              </ToggleButton>
-            {/if}
-          {/snippet}
-        </EventGroupControls>
-      </ToggleButtons>
       <ToggleButtons>
         <ToggleButton
           disabled={isNotPending}

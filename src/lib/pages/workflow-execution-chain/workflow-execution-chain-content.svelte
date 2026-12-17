@@ -4,7 +4,6 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
-  import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';
   import Skeleton from '$lib/holocene/skeleton/index.svelte';
@@ -106,13 +105,8 @@
     selection.runIds.flatMap((runId) => chain.timelineRunOf(runId) ?? []),
   );
 
-  const eventGroupsVisible = $derived(
-    $showTimelineEventGroups ??
-      timelineRuns.some((run) => run.hasUserDefinedEventGroups),
-  );
-
-  const onEventGroupsToggle = () => {
-    void showTimelineEventGroups.save(!eventGroupsVisible);
+  const onEventGroupsVisibleChange = (eventGroupsVisible: boolean) => {
+    void showTimelineEventGroups.save(eventGroupsVisible);
   };
 
   let showDownloadPrompt = $state(false);
@@ -147,32 +141,10 @@
           failedOrPendingOnly={filterParams.statusFilter}
           {onEventTypeFilterChange}
           eventGroupKeys={filterParams.eventGroups}
-          {eventGroupsVisible}
+          eventGroupsVisiblePreference={$showTimelineEventGroups}
+          {onEventGroupsVisibleChange}
         >
-          {#snippet controls(source)}
-            <ToggleButtons
-              class={source.hasTimelineEventGroups
-                ? 'empty:hidden [&>:last-child_.menu-button-anchor>button]:rounded-r'
-                : 'empty:hidden [&_.menu-button-anchor>button]:rounded [&_.menu-button-anchor>button]:border-l'}
-            >
-              <EventGroupControls options={source.eventGroupOptions}>
-                {#snippet toggle()}
-                  {#if source.hasTimelineEventGroups}
-                    <ToggleButton
-                      data-testid="toggle-event-groups"
-                      size="sm"
-                      variant="tertiary"
-                      class="rounded-l [&:not(:last-child)]:border-r"
-                      onclick={onEventGroupsToggle}
-                    >
-                      {eventGroupsVisible
-                        ? translate('workflows.hide-event-groups')
-                        : translate('workflows.show-event-groups')}
-                    </ToggleButton>
-                  {/if}
-                {/snippet}
-              </EventGroupControls>
-            </ToggleButtons>
+          {#snippet controls()}
             <ToggleButtons>
               <ToggleButton
                 data-testid="download"

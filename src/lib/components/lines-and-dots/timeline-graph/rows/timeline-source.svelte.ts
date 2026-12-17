@@ -115,6 +115,10 @@ export class TimelineSource {
     this.runs.some((run) => run.timelineEventGroups.length > 0),
   );
 
+  readonly hasUserDefinedEventGroups: boolean = $derived(
+    this.runs.some((run) => run.hasUserDefinedEventGroups),
+  );
+
   readonly showEventGroups: boolean = $derived.by(
     () => this._getEventGroupsVisible() && this.hasTimelineEventGroups,
   );

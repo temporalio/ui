@@ -3,6 +3,7 @@
 
   import { beforeNavigate } from '$app/navigation';
 
+  import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
   import EventTypeFilter from '$lib/components/lines-and-dots/event-type-filter.svelte';
   import {
     type RowId,
@@ -38,8 +39,9 @@
     failedOrPendingOnly: boolean;
     onEventTypeFilterChange: (change: EventTypeFilterChange) => void;
     eventGroupKeys?: EventGroupKey[];
-    eventGroupsVisible?: boolean;
-    controls?: Snippet<[TimelineSource]>;
+    eventGroupsVisiblePreference?: boolean | null;
+    onEventGroupsVisibleChange: (eventGroupsVisible: boolean) => void;
+    controls?: Snippet;
     activityActions?: Snippet<[PendingActivity]>;
   }
 
@@ -53,7 +55,8 @@
     failedOrPendingOnly,
     onEventTypeFilterChange,
     eventGroupKeys = [],
-    eventGroupsVisible = false,
+    eventGroupsVisiblePreference = null,
+    onEventGroupsVisibleChange,
     controls,
     activityActions,
   }: Props = $props();
@@ -80,6 +83,10 @@
     getEventGroupSelection: () => eventGroupSelection,
   });
 
+  const eventGroupsVisible = $derived(
+    eventGroupsVisiblePreference ?? source.hasUserDefinedEventGroups,
+  );
+
   beforeNavigate(() => {
     activeRowId = undefined;
   });
@@ -97,6 +104,10 @@
       eventGroupSelection = undefined;
     }
   });
+
+  const onEventGroupsToggle = () => {
+    onEventGroupsVisibleChange(!eventGroupsVisible);
+  };
 
   const onSort = () => {
     onSortChange(reverseSort ? 'ascending' : 'descending');
@@ -169,7 +180,30 @@
             : translate('workflows.hide-idle-time')}
         </ToggleButton>
       </ToggleButtons>
-      {@render controls?.(source)}
+      <ToggleButtons
+        class={source.hasTimelineEventGroups
+          ? 'empty:hidden [&>:last-child_.menu-button-anchor>button]:rounded-r'
+          : 'empty:hidden [&_.menu-button-anchor>button]:rounded [&_.menu-button-anchor>button]:border-l'}
+      >
+        <EventGroupControls options={source.eventGroupOptions}>
+          {#snippet toggle()}
+            {#if source.hasTimelineEventGroups}
+              <ToggleButton
+                data-testid="toggle-event-groups"
+                size="sm"
+                variant="tertiary"
+                class="rounded-l [&:not(:last-child)]:border-r"
+                onclick={onEventGroupsToggle}
+              >
+                {eventGroupsVisible
+                  ? translate('workflows.hide-event-groups')
+                  : translate('workflows.show-event-groups')}
+              </ToggleButton>
+            {/if}
+          {/snippet}
+        </EventGroupControls>
+      </ToggleButtons>
+      {@render controls?.()}
     </div>
   </div>
 
