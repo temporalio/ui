@@ -1,5 +1,6 @@
 import { BROWSER } from 'esm-env';
 
+import { clearAuthUser } from '$lib/stores/auth-user';
 import { consumeAuthCookies } from '$lib/utilities/auth-user-cookie';
 import { getApiOrigin } from '$lib/utilities/get-api-origin';
 
@@ -38,6 +39,9 @@ export const refreshTokens = async (): Promise<boolean> => {
         console.warn(
           `[Auth] Token refresh failed with status ${res.status}: ${res.statusText} (duration: ${duration.toFixed(2)}ms)`,
         );
+        if (res.status === 401) {
+          clearAuthUser();
+        }
         return false;
       }
 
