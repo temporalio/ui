@@ -24,6 +24,7 @@ import type {
   StartActivityExecutionRequest,
 } from '$lib/types/activity-execution';
 import type { Callback } from '$lib/types/nexus';
+import type { ActivityHandoffUpdate } from '$lib/utilities/activity-handoff-options';
 import { activityOptionsUpdateMask } from '$lib/utilities/activity-options-update-mask';
 import {
   decodePayloadAndParseDataToJSON,
@@ -568,6 +569,7 @@ export const updateActivityExecutionOptions = async (
   runId: string,
   activityOptions: ActivityOptions,
   identity?: string,
+  handoffUpdate?: ActivityHandoffUpdate,
 ): Promise<void> => {
   const route = routeForApi('standalone-activity.update-options', {
     namespace,
@@ -582,8 +584,13 @@ export const updateActivityExecutionOptions = async (
         namespace,
         activityId,
         runId,
-        activityOptions,
-        updateMask: activityOptionsUpdateMask(activityOptions),
+        activityOptions: handoffUpdate
+          ? { ...activityOptions, handoffOptions: handoffUpdate.options }
+          : activityOptions,
+        updateMask: [
+          activityOptionsUpdateMask(activityOptions),
+          ...(handoffUpdate?.paths ?? []),
+        ].join(','),
         ...(identity && { identity }),
       }),
     },

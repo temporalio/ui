@@ -60,6 +60,21 @@ interface RetryPolicy {
   maximumAttempts: number;
 }
 
+// TODO: Use the generated handoff option types once @temporalio/proto exposes
+// IActivityOptions.handoffOptions. Keep duration values as REST strings.
+export type ActivityHandoffOptions = {
+  startToHandoffTimeout?: string | null;
+  handoffToCloseTimeout?: string | null;
+  heartbeatTimeout?: string | null;
+  retryPolicy?:
+    | (Partial<Omit<RetryPolicy, 'initialInterval' | 'maximumInterval'>> & {
+        initialInterval?: string | null;
+        maximumInterval?: string | null;
+        nonRetryableErrorTypes?: string[];
+      })
+    | null;
+};
+
 export type ResolvedPrincipal = {
   type?: string;
   nameAtWriteTime?: string;
@@ -99,11 +114,7 @@ export interface ActivityExecutionInfo extends Omit<
   executionTime?: string;
   startDelay?: string;
   handoffTime?: string | null;
-  handoffOptions?: {
-    startToHandoffTimeout?: string | null;
-    handoffToCloseTimeout?: string | null;
-    heartbeatTimeout?: string | null;
-  } | null;
+  handoffOptions?: ActivityHandoffOptions | null;
   startedByPrincipal?: ResolvedPrincipal | null;
   lastWorkerPrincipal?: ResolvedPrincipal | null;
   closedByPrincipal?: ResolvedPrincipal | null;

@@ -20,7 +20,9 @@ export type Capabilities =
   temporal.api.workflowservice.v1.GetSystemInfoResponse.ICapabilities;
 
 export type NamespaceCapabilities =
-  NonNullable<temporal.api.namespace.v1.NamespaceInfo.ICapabilities>;
+  NonNullable<temporal.api.namespace.v1.NamespaceInfo.ICapabilities> & {
+    standaloneActivityHandoff?: boolean;
+  };
 export type GetWorkflowExecutionHistoryResponse =
   temporal.api.workflowservice.v1.IGetWorkflowExecutionHistoryResponse;
 export type GetSearchAttributesResponse =

@@ -73,6 +73,35 @@ export const Strings = {
     'Limits time an activity task can stay in a task queue before a worker picks it up. Defaults to "Schedule to Close Timeout" if not specified.',
   'form-timeout-required':
     'Either "Start to Close Timeout" or "Schedule to Close Timeout" is required.',
+  'form-handoff-configuration': 'Async Handoff Configuration',
+  'form-handoff-description':
+    'Use these async handoff timeouts and policies if you’re handing this Activity off to an external system to complete. Both handoff phase timeouts are required if no other closing timeout is defined.',
+  'form-start-to-handoff-hint':
+    'How long the Activity will wait for an async handoff confirmation.',
+  'form-handoff-to-close-hint':
+    'How long the Activity will wait for a response from the external system after handoff.',
+  'form-handoff-heartbeat-hint':
+    'Maximum permitted time between successful worker heartbeats before the server accepts the handoff.',
+  'form-post-handoff-heartbeat-hint':
+    'Maximum time between heartbeats after the server accepts the handoff.',
+  'form-handoff-timeout-required':
+    'Enter a positive duration for both handoff phase timeouts when neither Start to Close nor Schedule to Close is set.',
+  'form-handoff-duration-error': 'Enter a duration of zero or more.',
+  'form-handoff-retry-policy': 'Handoff Retry Policy',
+  'form-handoff-retry-hint':
+    'Define a retry policy for your Activity before the server accepts the async handoff.',
+  'form-handoff-initial-interval': 'Initial Interval',
+  'form-handoff-initial-interval-default-hint':
+    'Delay before the first retry. Leave blank or enter 0 to use the Namespace default.',
+  'form-handoff-initial-interval-no-delay-hint':
+    'Delay before the first retry. Leave blank or enter 0 for no delay.',
+  'form-handoff-backoff-coefficient': 'Backoff Coefficient',
+  'form-handoff-maximum-interval': 'Maximum Interval',
+  'form-handoff-maximum-interval-default-hint':
+    'Leave blank or enter 0 to use the Namespace default.',
+  'form-handoff-maximum-interval-unlimited-hint':
+    'A value of 0 will be interpreted as unlimited.',
+  'form-handoff-maximum-attempts': 'Maximum Attempts',
   'form-start-delay-label': 'Start Delay',
   'form-start-delay-hint':
     'Determines the amount of time to wait before initiating an Activity Execution.',
