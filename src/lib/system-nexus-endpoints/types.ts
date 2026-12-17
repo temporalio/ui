@@ -73,6 +73,7 @@ export type SystemNexusInputRendererProps = {
  */
 export type SystemNexusOperationDefinition = {
   kind: SystemNexusOperationKind;
+  serviceName: string;
   /** `operation` on NexusOperationScheduled attributes. */
   operationName: string;
   /** Fully-qualified proto message types for the operation's request/response. */

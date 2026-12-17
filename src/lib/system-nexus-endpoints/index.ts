@@ -23,9 +23,6 @@ import {
  */
 const OPERATIONS: SystemNexusOperationDefinition[] = [signalWithStartWorkflow];
 
-const byOperationName = new Map(
-  OPERATIONS.map((operation) => [operation.operationName, operation]),
-);
 const byResponseMessageType = new Map(
   OPERATIONS.map((operation) => [operation.responseMessageType, operation]),
 );
@@ -60,10 +57,13 @@ const operationForScheduled = (
 ): SystemNexusOperationDefinition | undefined => {
   if (!isNexusOperationScheduledEvent(event)) return undefined;
   if (!isSystemEndpoint(event)) return undefined;
-  const name = String(
-    event.nexusOperationScheduledEventAttributes?.operation ?? '',
+  const { service, operation } =
+    event.nexusOperationScheduledEventAttributes ?? {};
+  return OPERATIONS.find(
+    (definition) =>
+      definition.serviceName === service &&
+      definition.operationName === operation,
   );
-  return byOperationName.get(name);
 };
 
 const operationFor = (
