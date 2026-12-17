@@ -37,11 +37,17 @@ import (
 const clientAssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 
 // WithClientAssertionFile returns a context whose token endpoint requests authenticate with the JWT in provided path (RFC 7523).
+// It wraps the transport of an *http.Client already in ctx, so settings such as a custom CA are kept.
 func WithClientAssertionFile(ctx context.Context, path string) context.Context {
-	client := &http.Client{Transport: &clientAssertionTransport{
-		path: path,
-		next: http.DefaultTransport,
-	}}
+	client := &http.Client{}
+	if existing, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok && existing != nil {
+		*client = *existing
+	}
+	next := client.Transport
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	client.Transport = &clientAssertionTransport{path: path, next: next}
 	return context.WithValue(ctx, oauth2.HTTPClient, client)
 }
 
