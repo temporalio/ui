@@ -6,7 +6,10 @@
   import { isCloud } from '$lib/stores/advanced-visibility';
   import type { ActivityExecutionInfo } from '$lib/types/activity-execution';
   import { isActivityDelayed } from '$lib/utilities/delayed-activities';
-  import { formatDurationAbbreviated } from '$lib/utilities/format-time';
+  import {
+    durationStringToMilliseconds,
+    formatExecutionDuration,
+  } from '$lib/utilities/format-time';
   import { toActivityStatus } from '$lib/utilities/get-activity-status-and-count';
   import { formatSDKName } from '$lib/utilities/get-sdk-version';
   import { routeForStandaloneActivitiesWithQuery } from '$lib/utilities/route-for';
@@ -106,7 +109,11 @@
       >
       <DetailListTextValue
         text={activityExecutionInfo.executionDuration
-          ? formatDurationAbbreviated(activityExecutionInfo.executionDuration)
+          ? formatExecutionDuration(
+              durationStringToMilliseconds(
+                activityExecutionInfo.executionDuration,
+              ),
+            )
           : '-'}
       />
     </DetailListColumn>

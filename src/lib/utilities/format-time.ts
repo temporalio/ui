@@ -130,6 +130,16 @@ export function formatDurationAbbreviated(
   return formatDistanceToSingleLetters(formatDuration(duration, delimiter));
 }
 
+export function formatExecutionDuration(
+  milliseconds: number | null | undefined,
+): string {
+  if (milliseconds === null || milliseconds === undefined) {
+    return '';
+  }
+
+  return formatDurationAbbreviated(`${Math.round(milliseconds) / 1000}s`, ' ');
+}
+
 function formatDistanceToSingleLetters(distance: string) {
   if (!distance) return '';
   distance = distance

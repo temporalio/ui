@@ -23,7 +23,10 @@
   } from '$lib/utilities/column-width';
   import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
   import { formatBytes } from '$lib/utilities/format-bytes';
-  import { formatDistanceAbbreviated } from '$lib/utilities/format-time';
+  import {
+    formatExecutionDuration,
+    getMillisecondDuration,
+  } from '$lib/utilities/format-time';
   import type { QuickFilterValue } from '$lib/utilities/query/quick-filter';
   import {
     routeForWorkerDeployment,
@@ -128,11 +131,13 @@
   {:else if label === 'State Transitions' || label === 'History Length'}
     {displayValue}
   {:else if label === 'Execution Duration'}
-    {formatDistanceAbbreviated({
-      start: workflow?.startTime,
-      end: workflow?.endTime,
-      includeMilliseconds: true,
-    })}
+    {formatExecutionDuration(
+      getMillisecondDuration({
+        start: workflow?.startTime,
+        end: workflow?.endTime,
+        onlyUnderSecond: false,
+      }),
+    )}
   {:else if label === 'Parent Namespace'}
     {@render text(workflow?.parentNamespaceId ?? '', href)}
   {:else if href}

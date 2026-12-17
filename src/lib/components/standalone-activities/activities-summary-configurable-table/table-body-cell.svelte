@@ -19,7 +19,10 @@
     columnWidthStyle,
   } from '$lib/utilities/column-width';
   import { isActivityDelayed } from '$lib/utilities/delayed-activities';
-  import { formatDurationAbbreviated } from '$lib/utilities/format-time';
+  import {
+    durationStringToMilliseconds,
+    formatExecutionDuration,
+  } from '$lib/utilities/format-time';
   import { toActivityStatus } from '$lib/utilities/get-activity-status-and-count';
   import { routeForStandaloneActivityDetails } from '$lib/utilities/route-for';
 
@@ -67,7 +70,9 @@
     <Timestamp dateTime={displayValue} />
   {:else if label === 'Execution Duration'}
     {#if activity.executionDuration}
-      {formatDurationAbbreviated(activity.executionDuration)}
+      {formatExecutionDuration(
+        durationStringToMilliseconds(activity.executionDuration),
+      )}
     {/if}
   {:else if href}
     <Link {href}>{displayValue}</Link>
