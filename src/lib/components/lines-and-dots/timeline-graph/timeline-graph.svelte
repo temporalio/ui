@@ -14,10 +14,7 @@
   import { Button } from '$lib/io/button';
   import { IconClock, IconClose, IconWarning } from '$lib/io/icon';
   import { summarizeLifecycleGroups } from '$lib/models/event-history/timeline-event-groups';
-  import {
-    type LazyGroup,
-    materializeGroup,
-  } from '$lib/services/grouped-event-buffer';
+  import { materializeGroup } from '$lib/services/grouped-event-buffer';
   import type { PendingActivity } from '$lib/types/events';
   import {
     formatDistanceAbbreviated,
@@ -223,31 +220,6 @@
     return () => observer.disconnect();
   });
 
-  const eventGroupHeaderIndex = $derived(
-    selectedEventGroup
-      ? rows.findIndex(
-          (row) =>
-            row.kind === 'eventGroup' && row.group === selectedEventGroup,
-        )
-      : -1,
-  );
-
-  const eventGroupBottomIndex = $derived.by(() => {
-    if (!selectedEventGroup || eventGroupHeaderIndex < 0) return -1;
-    const lifecycleGroups = new Set<LazyGroup>(
-      selectedEventGroup.lifecycleGroups,
-    );
-    let bottomIndex = eventGroupHeaderIndex;
-    while (bottomIndex + 1 < rows.length) {
-      const nextRow = rows[bottomIndex + 1];
-      if (nextRow.kind !== 'group' || !lifecycleGroups.has(nextRow.group)) {
-        break;
-      }
-      bottomIndex++;
-    }
-    return bottomIndex;
-  });
-
   const layout = $derived(
     new TimelineLayout({
       rowCount: rows.length,
@@ -257,14 +229,12 @@
         activeIdx >= 0
           ? { rowIndex: activeIdx, height: panelHeight }
           : undefined,
-      eventGroup:
-        selectedEventGroup && eventGroupHeaderIndex >= 0
-          ? {
-              headerIndex: eventGroupHeaderIndex,
-              bottomIndex: eventGroupBottomIndex,
-              headerHeight: eventGroupHeaderHeight,
-            }
-          : undefined,
+      eventGroup: source.selectedEventGroupRows
+        ? {
+            ...source.selectedEventGroupRows,
+            headerHeight: eventGroupHeaderHeight,
+          }
+        : undefined,
     }),
   );
 
@@ -426,7 +396,9 @@
   };
 
   const closeEventGroup = async () => {
-    const headerRowId = rows[eventGroupHeaderIndex]?.id;
+    const headerIndex = source.selectedEventGroupRows?.headerIndex;
+    const headerRowId =
+      headerIndex === undefined ? undefined : rows[headerIndex].id;
     closeGroup();
     eventGroupSelection = undefined;
     await tick();

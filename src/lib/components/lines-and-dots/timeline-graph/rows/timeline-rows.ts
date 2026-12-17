@@ -309,6 +309,35 @@ export function getRunSections(
   return sections;
 }
 
+/** Where the selected event group's header and last lifecycle row are. */
+export type SelectedEventGroupRows = {
+  headerIndex: number;
+  bottomIndex: number;
+};
+
+/**
+ * The selected event group's rows in `combineRunRows`' output. Its lifecycle
+ * rows, already filtered, sit directly below its header in both sorts.
+ */
+export function getSelectedEventGroupRows(
+  rows: TimelineRow[],
+  selectedEventGroup: TimelineEventGroup<LazyGroup> | undefined,
+): SelectedEventGroupRows | undefined {
+  if (!selectedEventGroup) {
+    return undefined;
+  }
+  const headerIndex = rows.findIndex(
+    (row) => row.kind === 'eventGroup' && row.group === selectedEventGroup,
+  );
+  if (headerIndex < 0) {
+    return undefined;
+  }
+  return {
+    headerIndex,
+    bottomIndex: headerIndex + selectedEventGroup.lifecycleGroups.length,
+  };
+}
+
 export type RunRowBuilder = ReturnType<typeof createRunRowBuilder>;
 
 /**
@@ -432,18 +461,10 @@ export function createRunRowBuilder(run: TimelineRun) {
       rest = expand(rest);
     }
 
-    const unfilteredCount = pending.length + rest.length;
-    if (failedOrPendingOnly) {
-      const isVisible = (row: TimelineRow) =>
-        row.kind === 'eventGroup' || isFailedOrPendingGroup(row.group);
-      pending = pending.filter(isVisible);
-      rest = rest.filter(isVisible);
-    }
-
     return {
       pending,
       rest,
-      unfilteredCount,
+      unfilteredCount: pending.length + rest.length,
       selectedEventGroup,
     };
   }

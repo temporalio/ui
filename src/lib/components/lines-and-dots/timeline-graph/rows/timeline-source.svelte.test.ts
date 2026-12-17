@@ -452,6 +452,21 @@ describe('TimelineSource.runSections gaps', () => {
 const inEventGroup = (event: HistoryEvent, id: string): HistoryEvent =>
   ({ ...event, eventGroupMarkers: [{ label: { id } }] }) as HistoryEvent;
 
+/** Activity 5, timer 8 and pending timer 11, all in event group A. */
+const pendingEventGroupEvents = (): HistoryEvent[] => {
+  const [activityScheduled, ...activityRest] = makeActivityGroup(5);
+  const [timerStarted, timerFired] = makeTimerGroup(8);
+  return [
+    makeWorkflowStarted(1),
+    ...makeWorkflowTaskGroup(2),
+    inEventGroup(activityScheduled, 'A'),
+    ...activityRest,
+    inEventGroup(timerStarted, 'A'),
+    timerFired,
+    inEventGroup(makeTimerStarted(11), 'A'),
+  ];
+};
+
 /** Activity 5 in `activityGroup` and timer 8 in `timerGroup`, when given. */
 const groupedRunEvents = ({
   activityGroup,
@@ -480,10 +495,12 @@ function makeEventGroupSource(
     eventGroupKeys = [],
     eventGroupsVisible = false,
     reverseSort = false,
+    failedOrPendingOnly = false,
   }: {
     eventGroupKeys?: EventGroupKey[];
     eventGroupsVisible?: boolean;
     reverseSort?: boolean;
+    failedOrPendingOnly?: boolean;
   } = {},
 ) {
   let visible = $state(eventGroupsVisible);
@@ -495,7 +512,7 @@ function makeEventGroupSource(
         getRuns: () => runs,
         getFilters: () => ({
           eventTypes: undefined,
-          failedOrPendingOnly: false,
+          failedOrPendingOnly,
           eventGroupKeys,
         }),
         getReverseSort: () => reverseSort,
@@ -604,17 +621,7 @@ describe('TimelineSource event groups', () => {
   ])(
     'keeps a pending event group in its Run’s section with its lifecycle rows below its header (reverseSort $reverseSort)',
     ({ reverseSort, lifecycle }) => {
-      const [activityScheduled, ...activityRest] = makeActivityGroup(5);
-      const [timerStarted, timerFired] = makeTimerGroup(8);
-      const latest = testRun('a', [
-        makeWorkflowStarted(1),
-        ...makeWorkflowTaskGroup(2),
-        inEventGroup(activityScheduled, 'A'),
-        ...activityRest,
-        inEventGroup(timerStarted, 'A'),
-        timerFired,
-        inEventGroup(makeTimerStarted(11), 'A'),
-      ]);
+      const latest = testRun('a', pendingEventGroupEvents());
       const older = testRun('b', groupedRunEvents({ activityGroup: 'B' }));
       const { source, setEventGroupSelection } = makeEventGroupSource(
         [older.run, latest.run],
@@ -632,6 +639,70 @@ describe('TimelineSource event groups', () => {
       );
     },
   );
+
+  it.each([
+    {
+      reverseSort: false,
+      failedOrPendingOnly: false,
+      expected: ['a:event-group:label:A', 'a:11', 'a:5', 'a:8'],
+    },
+    {
+      reverseSort: true,
+      failedOrPendingOnly: false,
+      expected: ['a:event-group:label:A', 'a:11', 'a:8', 'a:5'],
+    },
+    {
+      reverseSort: false,
+      failedOrPendingOnly: true,
+      expected: ['a:event-group:label:A', 'a:11'],
+    },
+    {
+      reverseSort: true,
+      failedOrPendingOnly: true,
+      expected: ['a:event-group:label:A', 'a:11'],
+    },
+  ])(
+    'reports the selected event group’s header and last lifecycle row (reverseSort $reverseSort, failedOrPendingOnly $failedOrPendingOnly)',
+    ({ reverseSort, failedOrPendingOnly, expected }) => {
+      const latest = testRun('a', pendingEventGroupEvents());
+      const older = testRun('b', groupedRunEvents({ activityGroup: 'A' }));
+      const { source, setEventGroupSelection } = makeEventGroupSource(
+        [older.run, latest.run],
+        { eventGroupsVisible: true, reverseSort, failedOrPendingOnly },
+      );
+
+      setEventGroupSelection({ runId: 'a', key: 'label:A' });
+      flushSync();
+
+      const { headerIndex, bottomIndex } = source.selectedEventGroupRows!;
+      expect(
+        source.rows.slice(headerIndex, bottomIndex + 1).map((row) => row.id),
+      ).toEqual(expected);
+    },
+  );
+
+  it('reports a selected event group in a later Run’s section', () => {
+    const { source, setEventGroupSelection } = makeEventGroupSource(
+      rangeOfThree(),
+      { eventGroupsVisible: true },
+    );
+
+    setEventGroupSelection({ runId: 'b', key: 'label:A' });
+    flushSync();
+
+    expect(source.selectedEventGroupRows).toEqual({
+      headerIndex: 2,
+      bottomIndex: 3,
+    });
+  });
+
+  it('reports no selected event group rows without a selection', () => {
+    const { source } = makeEventGroupSource(rangeOfThree(), {
+      eventGroupsVisible: true,
+    });
+
+    expect(source.selectedEventGroupRows).toBeUndefined();
+  });
 
   it('closes the open event group when the selection is cleared', () => {
     const { source, setEventGroupSelection } = makeEventGroupSource(

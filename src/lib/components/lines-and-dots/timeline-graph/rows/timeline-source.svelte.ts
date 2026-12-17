@@ -15,11 +15,13 @@ import {
   createRunRowBuilder,
   getEventGroupKeysInRange,
   getRunSections,
+  getSelectedEventGroupRows,
   type RowFilters,
   type RunRowBuilder,
   type RunRows,
   type RunSection,
   type SelectedEventGroup,
+  type SelectedEventGroupRows,
 } from './timeline-rows';
 import { isRunLoaded, type TimelineRun } from './timeline-run';
 
@@ -183,6 +185,15 @@ export class TimelineSource {
     $derived(
       this._runRows.find((runRows) => runRows.selectedEventGroup)
         ?.selectedEventGroup,
+    );
+
+  /**
+   * The selected event group's header and last lifecycle row in `rows`, with
+   * its lifecycle rows between them.
+   */
+  readonly selectedEventGroupRows: SelectedEventGroupRows | undefined =
+    $derived.by(() =>
+      getSelectedEventGroupRows(this.rows, this.selectedEventGroup),
     );
 
   /**
