@@ -232,19 +232,21 @@ export class CardLoader {
   }
 
   /**
-   * Queues the range's Runs that are waiting or were released, newest first,
-   * ahead of any range Run already queued. The Latest Run starts on its own.
+   * Queues the range's Runs that are waiting or were released, newest first.
+   * Every Run left in the foreground queue is one of them, so they are queued
+   * again from scratch. The Latest Run starts on its own.
    */
   private _queueRangeLoads(): void {
     const waitingRunIds = this._rangeRunIds.filter(
       (runId) => runId !== this._latestRunId && this._needsLoad(runId),
     );
-    this._foregroundQueue.hold();
     for (const runId of waitingRunIds) {
       this._backgroundQueue.remove(runId);
-      this._foregroundQueue.prioritize(runId);
+      this._foregroundQueue.remove(runId);
     }
-    this._foregroundQueue.release();
+    for (const runId of [...waitingRunIds].reverse()) {
+      this._foregroundQueue.push(runId);
+    }
   }
 
   private _needsLoad(runId: string): boolean {

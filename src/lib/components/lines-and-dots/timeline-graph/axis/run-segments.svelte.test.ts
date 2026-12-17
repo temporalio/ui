@@ -3,11 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
-import {
-  type AxisRunSegment,
-  getRunRows,
-  getRunSegments,
-} from './run-segments';
+import { getRunRows } from './run-segments';
 import { buildGroupSpans } from '../rows/group-spans';
 import type { TimelineRun } from '../rows/timeline-run';
 import { TimelineScale } from '../scale/timeline-scale.svelte';
@@ -109,13 +105,16 @@ const rounded = <T extends object>(entries: T[]) =>
     ),
   );
 
-describe('getRunSegments', () => {
+const headersOf = (runs: AxisRun[]) =>
+  runs.map(({ runId }, index) => ({ runId, y: index }));
+
+describe('getRunRows', () => {
   it('spans each Run from its start to its close, leaving gaps empty', () => {
     const range = threeRuns();
     withScale(range, ({ scale }) => {
       expect(
         rounded(
-          getRunSegments(range.runs, scale, WIDTH_PX).map(
+          getRunRows(range.runs, headersOf(range.runs), scale, WIDTH_PX).map(
             ({ runId, startPx, endPx }) => ({ runId, startPx, endPx }),
           ),
         ),
@@ -137,7 +136,7 @@ describe('getRunSegments', () => {
 
       expect(
         rounded(
-          getRunSegments(range.runs, scale, WIDTH_PX).map(
+          getRunRows(range.runs, headersOf(range.runs), scale, WIDTH_PX).map(
             ({ runId, startPx, endPx }) => ({ runId, startPx, endPx }),
           ),
         ),
@@ -166,7 +165,7 @@ describe('getRunSegments', () => {
     };
     withScale(range, ({ scale }) => {
       expect(
-        getRunSegments(range.runs, scale, WIDTH_PX).map(
+        getRunRows(range.runs, headersOf(range.runs), scale, WIDTH_PX).map(
           ({ startPx, endPx }) => ({ startPx, endPx }),
         ),
       ).toEqual([{ startPx: 0, endPx: WIDTH_PX }]);
@@ -174,33 +173,42 @@ describe('getRunSegments', () => {
   });
 });
 
-describe('getRunRows', () => {
-  const segment = (runId: string): AxisRunSegment => ({
-    runId,
-    workflow: {} as WorkflowExecution,
-    startPx: 0,
-    endPx: 10,
-  });
+describe('getRunRows header placement', () => {
+  const range = threeRuns();
 
-  it("places each Run segment on its Run's header row", () => {
-    const rows = getRunRows(
-      [segment('run-a'), segment('run-b')],
-      [
-        { runId: 'run-b', y: 20 },
+  it("places each Run on its Run's header row", () => {
+    withScale(range, ({ scale }) => {
+      const rows = getRunRows(
+        range.runs,
+        [
+          { runId: 'run-c', y: 20 },
+          { runId: 'run-b', y: 50 },
+          { runId: 'run-a', y: 80 },
+        ],
+        scale,
+        WIDTH_PX,
+      );
+      expect(rows.map(({ runId, y }) => ({ runId, y }))).toEqual([
         { runId: 'run-a', y: 80 },
-      ],
-    );
-    expect(rows.map(({ runId, y }) => ({ runId, y }))).toEqual([
-      { runId: 'run-a', y: 80 },
-      { runId: 'run-b', y: 20 },
-    ]);
+        { runId: 'run-b', y: 50 },
+        { runId: 'run-c', y: 20 },
+      ]);
+    });
   });
 
-  it('leaves out a Run segment without a header row', () => {
-    const rows = getRunRows(
-      [segment('run-a'), segment('run-b')],
-      [{ runId: 'run-b', y: 20 }],
-    );
-    expect(rows.map(({ runId }) => runId)).toEqual(['run-b']);
+  it('leaves out a Run without a header row, keeping the others in place', () => {
+    withScale(range, ({ scale }) => {
+      const rows = getRunRows(
+        range.runs,
+        [{ runId: 'run-c', y: 20 }],
+        scale,
+        WIDTH_PX,
+      );
+      expect(
+        rounded(
+          rows.map(({ runId, startPx, endPx }) => ({ runId, startPx, endPx })),
+        ),
+      ).toEqual([{ runId: 'run-c', startPx: 600, endPx: WIDTH_PX }]);
+    });
   });
 });

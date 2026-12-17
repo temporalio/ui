@@ -304,10 +304,9 @@ export class TimelineLayout {
     this._rowRanges = items.filter(isRowRange);
 
     let contentBottom = topPadding;
-    let spacingHeight = 0;
-    let panelItem: PlacedItem | undefined;
-    let headerItem: PlacedItem | undefined;
-    let footerItem: PlacedItem | undefined;
+    const spaceBelowRows: Partial<
+      Record<'panel' | 'eventGroupHeader' | 'eventGroupFooter', PlacedItem>
+    > = {};
     this.gapBlocks = [];
     this.runHeaders = [];
     for (const item of items) {
@@ -315,7 +314,7 @@ export class TimelineLayout {
       switch (item.kind) {
         case 'rows':
           break;
-        case 'runHeader': {
+        case 'runHeader':
           this.runHeaders.push({
             runId: item.runId,
             y: item.top + item.height - ROW_HEIGHT / 2,
@@ -325,7 +324,6 @@ export class TimelineLayout {
                 : item.top + item.headingOffset,
           });
           break;
-        }
         case 'gap':
           this.gapBlocks.push({
             runId: item.runId,
@@ -334,31 +332,24 @@ export class TimelineLayout {
             height: item.height + RADIUS,
           });
           break;
-        case 'panel':
-          spacingHeight += item.height;
-          panelItem = item;
-          break;
-        case 'eventGroupHeader':
-          spacingHeight += item.height;
-          headerItem = item;
-          break;
-        case 'eventGroupFooter':
-          spacingHeight += item.height;
-          footerItem = item;
-          break;
+        default:
+          spaceBelowRows[item.kind] = item;
       }
     }
 
+    const { panel, eventGroupHeader, eventGroupFooter } = spaceBelowRows;
+    const spacingHeight = Object.values(spaceBelowRows).reduce(
+      (total, item) => total + item.height,
+      0,
+    );
     this.totalHeight = Math.max(
       contentBottom + ROW_HEIGHT / 2,
       MIN_TIMELINE_HEIGHT + spacingHeight,
     );
-    this.panelTop = panelItem
-      ? panelItem.top - ROW_HEIGHT / 2 + PANEL_OFFSET
-      : null;
+    this.panelTop = panel ? panel.top - ROW_HEIGHT / 2 + PANEL_OFFSET : null;
     this.eventGroupBounds =
-      eventGroup && headerItem && footerItem
-        ? getEventGroupBounds(eventGroup, headerItem, footerItem)
+      eventGroup && eventGroupHeader && eventGroupFooter
+        ? getEventGroupBounds(eventGroup, eventGroupHeader, eventGroupFooter)
         : undefined;
   }
 

@@ -8,12 +8,18 @@ import type { TimelineScale } from '../scale/timeline-scale.svelte';
 type AxisRun = Pick<TimelineRun, 'runId' | 'workflow'>;
 type Projection = Pick<TimelineScale, 'project'>;
 
-/** One Run's stretch of the workflow row, in scale px. */
-export interface AxisRunSegment {
+type RowPlacement = Pick<RunHeaderPlacement, 'runId' | 'y'>;
+
+/**
+ * One Run's stretch of the workflow row, in scale px, on its Run's header row;
+ * `y` is the row's center line.
+ */
+export interface RunRow {
   runId: string;
   workflow: WorkflowExecution;
   startPx: number;
   endPx: number;
+  y: number;
 }
 
 const startPxOf = (run: AxisRun, scale: Projection): number | undefined => {
@@ -24,58 +30,43 @@ const startPxOf = (run: AxisRun, scale: Projection): number | undefined => {
 /**
  * The oldest Run starts at the timeline's start and the newest ends at its
  * end. Every other Run spans its own start to close, so the time between Runs
- * is left empty.
+ * is left empty. A Run without a header row is left out.
  */
-export function getRunSegments(
+export function getRunRows(
   runs: readonly AxisRun[],
+  headers: readonly RowPlacement[],
   scale: Projection,
   widthPx: number,
-): AxisRunSegment[] {
+): RunRow[] {
+  const headerYByRunId = new Map(
+    headers.map((header) => [header.runId, header.y]),
+  );
   const startPxs = runs.map((run, index) =>
     index === 0 ? 0 : startPxOf(run, scale),
   );
 
-  const segments: AxisRunSegment[] = [];
+  const rows: RunRow[] = [];
+  let previousEndPx = 0;
   for (const [index, run] of runs.entries()) {
-    const startPx = startPxs[index] ?? segments.at(-1)?.endPx ?? 0;
+    const startPx = startPxs[index] ?? previousEndPx;
     const nextStartPx = startPxs[index + 1] ?? widthPx;
     const isNewest = index === runs.length - 1;
     const endMs = getValidTimeMs(run.workflow.endTime);
-    const endPx =
-      isNewest || endMs === undefined ? nextStartPx : scale.project(endMs);
-    segments.push({
-      runId: run.runId,
-      workflow: run.workflow,
+    const endPx = Math.max(
       startPx,
-      endPx: Math.max(startPx, endPx),
-    });
-  }
-  return segments;
-}
-
-type RowPlacement = Pick<RunHeaderPlacement, 'runId' | 'y'>;
-
-/** A Run segment placed on its Run's header row; `y` is the row's center line. */
-export interface RunRow extends AxisRunSegment {
-  y: number;
-}
-
-/**
- * Puts each Run segment on its Run's header row. Segments without a header row
- * are left out.
- */
-export function getRunRows(
-  segments: readonly AxisRunSegment[],
-  headers: readonly RowPlacement[],
-): RunRow[] {
-  const headerByRunId = new Map(
-    headers.map((header) => [header.runId, header]),
-  );
-  return segments.flatMap((segment) => {
-    const header = headerByRunId.get(segment.runId);
-    if (!header) {
-      return [];
+      isNewest || endMs === undefined ? nextStartPx : scale.project(endMs),
+    );
+    previousEndPx = endPx;
+    const y = headerYByRunId.get(run.runId);
+    if (y !== undefined) {
+      rows.push({
+        runId: run.runId,
+        workflow: run.workflow,
+        startPx,
+        endPx,
+        y,
+      });
     }
-    return [{ ...segment, y: header.y }];
-  });
+  }
+  return rows;
 }

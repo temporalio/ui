@@ -24,7 +24,7 @@
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
   import EndTimeInterval from '../end-time-interval.svelte';
-  import { getRunRows, getRunSegments } from './axis/run-segments';
+  import { getRunRows } from './axis/run-segments';
   import {
     EVENT_GROUP_BORDER_WIDTH,
     EVENT_GROUP_HEADER_MIN_HEIGHT,
@@ -240,10 +240,7 @@
   );
 
   const runRows = $derived(
-    getRunRows(
-      getRunSegments(source.runs, scale, timelineWidth),
-      layout.runHeaders,
-    ),
+    getRunRows(source.runs, layout.runHeaders, scale, timelineWidth),
   );
 
   const timelineHeight = $derived(layout.totalHeight);

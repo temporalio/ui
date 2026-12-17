@@ -72,9 +72,11 @@ export function handOff(
   const successorIndex = runIds.indexOf(successorRunId);
   const predecessorRunId =
     successorIndex > 0 ? runIds[successorIndex - 1] : undefined;
-  const openingRange = predecessorRunId ? selectRun(predecessorRunId) : null;
-  const liveRange = range ?? openingRange;
-  if (!liveRange || liveRange.newestRunId !== predecessorRunId) {
+  if (!predecessorRunId) {
+    return range;
+  }
+  const liveRange = range ?? selectRun(predecessorRunId);
+  if (liveRange.newestRunId !== predecessorRunId) {
     return range;
   }
   const oldestIndex = runIds.indexOf(liveRange.oldestRunId);

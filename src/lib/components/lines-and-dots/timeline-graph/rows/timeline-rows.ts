@@ -38,15 +38,21 @@ export type RowFilters = {
 
 export type SelectedEventGroup = { runId: string; key: EventGroupKey };
 
+type RowSides = { pending: TimelineRow[]; rest: TimelineRow[] };
+
+/** The selected event group and the lifecycle rows that go below its header. */
+export type ExpandedEventGroup = {
+  group: TimelineEventGroup<LazyGroup>;
+  lifecycleRows: RowSides;
+};
+
 /**
- * One Run's rows, split so several Runs' sides can be concatenated before they
- * are joined.
+ * One Run's rows in event order, split into pending and the rest. Sort is
+ * applied only when Runs' rows are combined.
  */
-export type RunRows = {
-  pending: TimelineRow[];
-  rest: TimelineRow[];
+export type RunRows = RowSides & {
   unfilteredCount: number;
-  selectedEventGroup: TimelineEventGroup<LazyGroup> | undefined;
+  expandedEventGroup?: ExpandedEventGroup;
 };
 
 /** Satisfied by both EventGroup and LazyGroup, so neither needs building. */
@@ -151,10 +157,32 @@ export function combineEventGroupOptions(
   return [...combined.values()];
 }
 
+function appendInOrder(
+  combined: TimelineRow[],
+  { pending, rest }: RowSides,
+  reverseSort: boolean,
+  expanded: ExpandedEventGroup | undefined,
+): void {
+  for (const side of [pending, rest]) {
+    for (let step = 0; step < side.length; step++) {
+      const row = side[reverseSort ? side.length - 1 - step : step];
+      combined.push(row);
+      if (
+        expanded &&
+        row.kind === 'eventGroup' &&
+        row.group === expanded.group
+      ) {
+        appendInOrder(combined, expanded.lifecycleRows, reverseSort, undefined);
+      }
+    }
+  }
+}
+
 /**
  * Every Run's rows in on-screen order, top row first, one section per Run:
  * the Run's pending rows, then the rest. Descending walks the Runs newest
- * first and each side of a Run backwards, so the newest row comes first.
+ * first and each side of a Run backwards, so the newest row comes first. A
+ * selected event group's lifecycle rows follow its header, in the same order.
  */
 export function combineRunRows(
   runRows: RunRows[],
@@ -162,16 +190,8 @@ export function combineRunRows(
 ): TimelineRow[] {
   const combined: TimelineRow[] = [];
   for (const runIndex of sectionOrder(runRows.length, reverseSort)) {
-    const { pending, rest } = runRows[runIndex];
-    for (const side of [pending, rest]) {
-      if (!reverseSort) {
-        combined.push(...side);
-        continue;
-      }
-      for (let index = side.length - 1; index >= 0; index--) {
-        combined.push(side[index]);
-      }
-    }
+    const rows = runRows[runIndex];
+    appendInOrder(combined, rows, reverseSort, rows.expandedEventGroup);
   }
   return combined;
 }
@@ -256,7 +276,10 @@ export type RunSection = {
   gap?: LoadingGap;
 };
 
-const rowCountOf = ({ pending, rest }: RunRows) => pending.length + rest.length;
+const rowCountOf = ({ pending, rest, expandedEventGroup }: RunRows) =>
+  pending.length +
+  rest.length +
+  (expandedEventGroup?.group.lifecycleGroups.length ?? 0);
 
 /**
  * Each Run's section, in on-screen order, at row indexes of `combineRunRows`'
@@ -401,72 +424,81 @@ export function createRunRowBuilder(run: TimelineRun) {
       isRunLoaded(run),
       descMinIdOf(run.status),
     );
-    return {
-      pending,
-      rest,
-      unfilteredCount: categoryGroups.length,
-      selectedEventGroup: undefined,
-    };
+    return { pending, rest, unfilteredCount: categoryGroups.length };
   }
 
-  function eventGroupRows(
-    filters: RowFilters,
-    selection: SelectedEventGroup | undefined,
-    reverseSort: boolean,
-  ): RunRows {
-    const { eventTypes, failedOrPendingOnly, eventGroupKeys } = filters;
-    const loaded = isRunLoaded(run);
-    const descMinId = descMinIdOf(run.status);
+  const filteredEventGroups = memoizeLast(
+    (
+      timelineEventGroups: TimelineEventGroup<LazyGroup>[],
+      eventTypes: EventTypeCategory[] | undefined,
+      failedOrPendingOnly: boolean,
+      eventGroupKeys: readonly EventGroupKey[],
+    ) =>
+      filterEventGroupsByType(
+        eventGroupKeys.length > 0
+          ? timelineEventGroups.filter((group) =>
+              eventGroupKeys.includes(group.key),
+            )
+          : timelineEventGroups,
+        (lifecycleGroup) =>
+          (!eventTypes || eventTypes.includes(lifecycleGroup.category)) &&
+          (!failedOrPendingOnly || isFailedOrPendingGroup(lifecycleGroup)),
+      ),
+  );
 
-    const eventGroups = filterEventGroupsByType(
-      eventGroupKeys.length > 0
-        ? run.timelineEventGroups.filter((group) =>
-            eventGroupKeys.includes(group.key),
-          )
-        : run.timelineEventGroups,
-      (lifecycleGroup) =>
-        (!eventTypes || eventTypes.includes(lifecycleGroup.category)) &&
-        (!failedOrPendingOnly || isFailedOrPendingGroup(lifecycleGroup)),
-    );
-
-    const selectedEventGroup =
-      selection?.runId === run.runId
-        ? eventGroups.find((group) => group.key === selection.key)
-        : undefined;
-
-    const partition = partitionTimelineGroups(eventGroups, loaded, descMinId);
-    let pending: TimelineRow[] = partition.pending.map(rows.eventGroupRow);
-    let rest: TimelineRow[] = partition.rest.map(rows.eventGroupRow);
-
-    if (selectedEventGroup) {
+  const buildEventGroupRows = memoizeLast(
+    (
+      eventGroups: TimelineEventGroup<LazyGroup>[],
+      loaded: boolean,
+      descMinId: number,
+      selectedKey: EventGroupKey | undefined,
+    ): RunRows => {
+      const partition = partitionTimelineGroups(eventGroups, loaded, descMinId);
+      const pending = partition.pending.map(rows.eventGroupRow);
+      const rest = partition.rest.map(rows.eventGroupRow);
+      const selectedGroup =
+        selectedKey === undefined
+          ? undefined
+          : eventGroups.find((group) => group.key === selectedKey);
+      if (!selectedGroup) {
+        return { pending, rest, unfilteredCount: pending.length + rest.length };
+      }
       const lifecycle = partitionTimelineGroups(
-        selectedEventGroup.lifecycleGroups,
+        selectedGroup.lifecycleGroups,
         loaded,
         descMinId,
       );
-      const lifecyclePending = lifecycle.pending.map(rows.groupRow);
-      const lifecycleRest = lifecycle.rest.map(rows.groupRow);
-      // combineRunRows copies each side backwards when descending, so the
-      // header goes last here to come out above its lifecycle rows.
-      const expand = (side: TimelineRow[]) =>
-        side.flatMap((row): TimelineRow[] => {
-          if (row.kind !== 'eventGroup' || row.group !== selectedEventGroup) {
-            return [row];
-          }
-          return reverseSort
-            ? [...lifecycleRest, ...lifecyclePending, row]
-            : [row, ...lifecyclePending, ...lifecycleRest];
-        });
-      pending = expand(pending);
-      rest = expand(rest);
-    }
+      return {
+        pending,
+        rest,
+        unfilteredCount:
+          pending.length + rest.length + selectedGroup.lifecycleGroups.length,
+        expandedEventGroup: {
+          group: selectedGroup,
+          lifecycleRows: {
+            pending: lifecycle.pending.map(rows.groupRow),
+            rest: lifecycle.rest.map(rows.groupRow),
+          },
+        },
+      };
+    },
+  );
 
-    return {
-      pending,
-      rest,
-      unfilteredCount: pending.length + rest.length,
-      selectedEventGroup,
-    };
+  function eventGroupRows(
+    { eventTypes, failedOrPendingOnly, eventGroupKeys }: RowFilters,
+    selection: SelectedEventGroup | undefined,
+  ): RunRows {
+    return buildEventGroupRows(
+      filteredEventGroups(
+        run.timelineEventGroups,
+        eventTypes,
+        failedOrPendingOnly,
+        eventGroupKeys,
+      ),
+      isRunLoaded(run),
+      descMinIdOf(run.status),
+      selection?.runId === run.runId ? selection.key : undefined,
+    );
   }
 
   return { groupRows, eventGroupRows, groupSpans };

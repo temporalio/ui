@@ -157,11 +157,7 @@ export class TimelineSource {
     }
     const selection = this._getEventGroupSelection();
     return this.runs.map((run) =>
-      this._rowBuilderFor(run).eventGroupRows(
-        filters,
-        selection,
-        this.reverseSort,
-      ),
+      this._rowBuilderFor(run).eventGroupRows(filters, selection),
     );
   });
 
@@ -187,8 +183,8 @@ export class TimelineSource {
 
   readonly selectedEventGroup: TimelineEventGroup<LazyGroup> | undefined =
     $derived(
-      this._runRows.find((runRows) => runRows.selectedEventGroup)
-        ?.selectedEventGroup,
+      this._runRows.find((runRows) => runRows.expandedEventGroup)
+        ?.expandedEventGroup?.group,
     );
 
   /**

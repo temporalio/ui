@@ -31,33 +31,33 @@ export type RowFactory = {
 };
 
 export function createRowFactory(runId: string): RowFactory {
-  const groupRows = new WeakMap<LazyGroup, GroupRow>();
-  const eventGroupRows = new WeakMap<
-    TimelineEventGroup<LazyGroup>,
-    EventGroupRow
-  >();
+  const rows = new WeakMap<object, TimelineRow>();
+  const cached = <Row extends TimelineRow>(
+    group: Row['group'],
+    create: () => Row,
+  ): Row => {
+    let row = rows.get(group) as Row | undefined;
+    if (!row) {
+      row = create();
+      rows.set(group, row);
+    }
+    return row;
+  };
 
   return {
-    groupRow: (group) => {
-      let row = groupRows.get(group);
-      if (!row) {
-        row = { kind: 'group', id: rowId(runId, group.id), runId, group };
-        groupRows.set(group, row);
-      }
-      return row;
-    },
-    eventGroupRow: (eventGroup) => {
-      let row = eventGroupRows.get(eventGroup);
-      if (!row) {
-        row = {
-          kind: 'eventGroup',
-          id: rowId(runId, eventGroup.id),
-          runId,
-          group: eventGroup,
-        };
-        eventGroupRows.set(eventGroup, row);
-      }
-      return row;
-    },
+    groupRow: (group) =>
+      cached(group, () => ({
+        kind: 'group',
+        id: rowId(runId, group.id),
+        runId,
+        group,
+      })),
+    eventGroupRow: (eventGroup) =>
+      cached(eventGroup, () => ({
+        kind: 'eventGroup',
+        id: rowId(runId, eventGroup.id),
+        runId,
+        group: eventGroup,
+      })),
   };
 }

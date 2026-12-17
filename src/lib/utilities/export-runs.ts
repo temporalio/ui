@@ -28,22 +28,21 @@ export class RunExportError extends Error {
 
 const downloadZip = async (
   workflowId: string,
-  runIds: string[],
-  fileContents: string[],
+  files: Record<string, string>,
   signal?: AbortSignal,
 ) => {
   const { strToU8, zipSync } = await import('fflate');
-  const files = Object.fromEntries(
-    runIds.map((runId, index) => [
-      zippedRunFileName(index, runIds.length, runId),
-      strToU8(fileContents[index]),
+  const zipFiles = Object.fromEntries(
+    Object.entries(files).map(([fileName, content]) => [
+      fileName,
+      strToU8(content),
     ]),
   );
 
   signal?.throwIfAborted();
 
   downloadBlob(
-    new Blob([zipSync(files) as Uint8Array<ArrayBuffer>], {
+    new Blob([zipSync(zipFiles) as Uint8Array<ArrayBuffer>], {
       type: 'application/zip',
     }),
     `${workflowId}.zip`,
@@ -65,7 +64,7 @@ export const exportRuns = async ({
   onProgress?: (runNumber: number, runCount: number) => void;
   signal?: AbortSignal;
 }): Promise<void> => {
-  const fileContents: string[] = [];
+  const files: Record<string, string> = {};
 
   for (const [index, runId] of runIds.entries()) {
     signal?.throwIfAborted();
@@ -77,7 +76,8 @@ export const exportRuns = async ({
         runId,
         decodeSetting,
       });
-      fileContents.push(eventsFileContent(events));
+      files[zippedRunFileName(index, runIds.length, runId)] =
+        eventsFileContent(events);
     } catch (error) {
       throw new RunExportError(runId, error);
     }
@@ -87,11 +87,11 @@ export const exportRuns = async ({
 
   if (runIds.length === 1) {
     downloadBlob(
-      new Blob([fileContents[0]], { type: 'text/plain' }),
+      new Blob(Object.values(files), { type: 'text/plain' }),
       `${runIds[0]}/events.json`,
     );
     return;
   }
 
-  await downloadZip(workflowId, runIds, fileContents, signal);
+  await downloadZip(workflowId, files, signal);
 };
