@@ -3,10 +3,7 @@
   import { translate } from '$lib/i18n/translate';
   import { IconFilter } from '$lib/io/icon';
   import type { NexusOperationExecutionInfo } from '$lib/types/nexus-operation-execution';
-  import {
-    durationStringToMilliseconds,
-    formatExecutionDuration,
-  } from '$lib/utilities/format-time';
+  import { formatDurationAbbreviated } from '$lib/utilities/format-time';
   import { routeForStandaloneNexusOperationsWithQuery } from '$lib/utilities/route-for';
   import type { StandaloneNexusOperationPoller } from '$lib/utilities/standalone-nexus-operation-poller.svelte';
 
@@ -82,11 +79,7 @@
       >
       <DetailListTextValue
         text={nexusOperationInfo.executionDuration
-          ? formatExecutionDuration(
-              durationStringToMilliseconds(
-                nexusOperationInfo.executionDuration,
-              ),
-            )
+          ? formatDurationAbbreviated(nexusOperationInfo.executionDuration)
           : '-'}
       />
       <DetailListLabel

@@ -17,10 +17,7 @@
     COLUMN_WIDTH_CLAMP_CLASSES,
     columnWidthStyle,
   } from '$lib/utilities/column-width';
-  import {
-    durationStringToMilliseconds,
-    formatExecutionDuration,
-  } from '$lib/utilities/format-time';
+  import { formatDistanceAbbreviated } from '$lib/utilities/format-time';
   import { routeForStandaloneNexusOperationDetails } from '$lib/utilities/route-for';
 
   import NexusOperationStatusBadge from '../nexus-operation-status-badge.svelte';
@@ -65,9 +62,11 @@
     <Timestamp dateTime={displayValue} />
   {:else if label === 'Execution Duration'}
     {#if operation.executionDuration}
-      {formatExecutionDuration(
-        durationStringToMilliseconds(operation.executionDuration),
-      )}
+      {formatDistanceAbbreviated({
+        start: operation.scheduleTime,
+        end: operation.closeTime,
+        includeMilliseconds: true,
+      })}
     {/if}
   {:else if href}
     <Link {href}>{displayValue}</Link>

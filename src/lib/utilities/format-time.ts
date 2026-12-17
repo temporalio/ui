@@ -125,19 +125,26 @@ export function formatDuration(
 
 export function formatDurationAbbreviated(
   duration: Duration | string,
-  delimiter?: string,
+  delimiter = ' ',
 ): string {
-  return formatDistanceToSingleLetters(formatDuration(duration, delimiter));
+  return formatDistanceToSingleLetters(
+    formatDuration(roundToWholeMilliseconds(duration), delimiter),
+  );
 }
 
-export function formatExecutionDuration(
-  milliseconds: number | null | undefined,
-): string {
-  if (milliseconds === null || milliseconds === undefined) {
-    return '';
+function roundToWholeMilliseconds(
+  duration: Duration | string,
+): Duration | string {
+  if (typeof duration !== 'string') {
+    return duration;
   }
 
-  return formatDurationAbbreviated(`${Math.round(milliseconds) / 1000}s`, ' ');
+  const milliseconds = durationStringToMilliseconds(duration);
+  if (milliseconds === null) {
+    return duration;
+  }
+
+  return `${Math.round(milliseconds) / 1000}s`;
 }
 
 function formatDistanceToSingleLetters(distance: string) {

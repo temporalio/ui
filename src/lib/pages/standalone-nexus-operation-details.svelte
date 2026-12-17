@@ -17,10 +17,7 @@
     eventLinkTargetTypeLabel,
     toEventLinkView,
   } from '$lib/utilities/event-link';
-  import {
-    durationStringToMilliseconds,
-    formatExecutionDuration,
-  } from '$lib/utilities/format-time';
+  import { formatDurationAbbreviated } from '$lib/utilities/format-time';
   import { routeForStandaloneNexusOperationsWithQuery } from '$lib/utilities/route-for';
   import {
     toNexusOperationCancellationStateReadable,
@@ -140,9 +137,7 @@
         >
         <DetailListTextValue
           text={info.executionDuration
-            ? formatExecutionDuration(
-                durationStringToMilliseconds(info.executionDuration),
-              )
+            ? formatDurationAbbreviated(info.executionDuration)
             : '-'}
         />
         <DetailListLabel

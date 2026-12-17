@@ -5,7 +5,6 @@ import {
   formatDistance,
   formatDistanceAbbreviated,
   formatDurationAbbreviated,
-  formatExecutionDuration,
   formatSecondsAbbreviated,
   fromSecondsToDaysOrHours,
   fromSecondsToMinutesAndSeconds,
@@ -371,44 +370,33 @@ describe('getTimestampDifference', () => {
     expect(getTimestampDifference(start, end)).toBe(50316513);
   });
 
-  describe('formatExecutionDuration', () => {
-    it('should round to whole milliseconds if under one second', () => {
-      expect(formatExecutionDuration(699.736983)).toBe('700ms');
-      expect(formatExecutionDuration(869.20383)).toBe('869ms');
-    });
-    it('should space-delimit seconds and milliseconds', () => {
-      expect(formatExecutionDuration(1255.412)).toBe('1s 255ms');
-    });
-    it('should omit milliseconds when the duration rounds to whole seconds', () => {
-      expect(formatExecutionDuration(1000.4)).toBe('1s');
-    });
-    it('should space-delimit larger units', () => {
-      expect(formatExecutionDuration(2652361000)).toBe('30d 16h 46m 1s');
-    });
-    it('should return an empty string for a missing duration', () => {
-      expect(formatExecutionDuration(null)).toBe('');
-      expect(formatExecutionDuration(undefined)).toBe('');
-    });
-  });
-
   describe('formatDurationAbbreviated', () => {
-    it('should return duration abbreviated with full milliseconds if under one second', () => {
-      expect(formatDurationAbbreviated('0.86920383s')).toBe('869.20383ms');
+    it('should return duration abbreviated with rounded milliseconds if under one second', () => {
+      expect(formatDurationAbbreviated('0.86920383s')).toBe('869ms');
+      expect(formatDurationAbbreviated('0.699736983s')).toBe('700ms');
     });
     it('should return duration abbreviated with rounded milliseconds if under one minute', () => {
-      expect(formatDurationAbbreviated('13.439023207s')).toBe('13s, 439ms');
+      expect(formatDurationAbbreviated('13.439023207s')).toBe('13s 439ms');
+    });
+    it('should omit milliseconds when the duration rounds to whole seconds', () => {
+      expect(formatDurationAbbreviated('1.0004s')).toBe('1s');
     });
     it('should return duration abbreviated with no milliseconds if over one minute', () => {
-      expect(formatDurationAbbreviated('64.2134111s')).toBe('1m, 4s');
+      expect(formatDurationAbbreviated('64.2134111s')).toBe('1m 4s');
     });
     it('should return duration abbreviated', () => {
-      expect(formatDurationAbbreviated('2652361s')).toBe('30d, 16h, 46m, 1s');
+      expect(formatDurationAbbreviated('2652361s')).toBe('30d 16h 46m 1s');
     });
     it('should return duration abbreviated', () => {
-      expect(formatDurationAbbreviated('2694361s')).toBe('31d, 4h, 26m, 1s');
+      expect(formatDurationAbbreviated('2694361s')).toBe('31d 4h 26m 1s');
     });
     it('should return duration abbreviated', () => {
-      expect(formatDurationAbbreviated('32694361s')).toBe('378d, 9h, 46m, 1s');
+      expect(formatDurationAbbreviated('32694361s')).toBe('378d 9h 46m 1s');
+    });
+    it('should use a custom delimiter', () => {
+      expect(formatDurationAbbreviated('13.439023207s', ', ')).toBe(
+        '13s, 439ms',
+      );
     });
   });
 });
