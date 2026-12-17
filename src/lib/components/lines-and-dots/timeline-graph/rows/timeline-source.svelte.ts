@@ -15,11 +15,10 @@ import {
   createRunRowBuilder,
   getEventGroupKeysInRange,
   getRunSections,
-  type LoadingGap,
   type RowFilters,
-  type RunHeader,
   type RunRowBuilder,
   type RunRows,
+  type RunSection,
   type SelectedEventGroup,
 } from './timeline-rows';
 import { isRunLoaded, type TimelineRun } from './timeline-run';
@@ -186,22 +185,16 @@ export class TimelineSource {
         ?.selectedEventGroup,
     );
 
-  private readonly _runSections = $derived.by(() =>
+  /**
+   * One section per Run with rows or a gap, in on-screen order. A Run whose
+   * rows are all filtered out has none. A Run still loading has a gap of
+   * skeleton rows, and a Run that failed has a gap of one error row.
+   * Event-group rows have no gaps.
+   */
+  readonly runSections: RunSection[] = $derived.by(() =>
     getRunSections(this.runs, this._runRows, {
       reverseSort: this.reverseSort,
       showGaps: !this.showEventGroups,
     }),
   );
-
-  /**
-   * One header per Run with rows or a gap, in on-screen order. A Run whose
-   * rows are all filtered out has none.
-   */
-  readonly runHeaders: RunHeader[] = $derived(this._runSections.runHeaders);
-
-  /**
-   * Skeleton rows for each Run still loading and an error row for each Run
-   * that failed. Event-group rows have no gaps.
-   */
-  readonly loadingGaps: LoadingGap[] = $derived(this._runSections.loadingGaps);
 }

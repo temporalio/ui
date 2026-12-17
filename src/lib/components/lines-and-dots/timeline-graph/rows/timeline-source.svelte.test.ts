@@ -254,14 +254,19 @@ const loading = (
   totalExpectedEvents: number,
 ): TimelineRunStatus => ({ kind: 'loading', descMinId, totalExpectedEvents });
 
-describe('TimelineSource.loadingGaps', () => {
+const gapsOf = (source: TimelineSource) =>
+  source.runSections.flatMap(({ runId, gap }) =>
+    gap ? [{ runId, ...gap }] : [],
+  );
+
+describe('TimelineSource.runSections gaps', () => {
   it('has no gaps when every Run is loaded', () => {
     const { source } = makeSource([
       testRun('run-a', closedRunEvents()).run,
       testRun('run-b', openRunEvents()).run,
     ]);
 
-    expect(source.loadingGaps).toEqual([]);
+    expect(gapsOf(source)).toEqual([]);
   });
 
   it('opens a Run’s gap between its ascending-cursor and descending-cursor rows', () => {
@@ -269,14 +274,14 @@ describe('TimelineSource.loadingGaps', () => {
     const { source, setReverseSort } = makeSource([run.run]);
 
     expect(source.rows.map((row) => row.group.id)).toEqual(['5', '100', '102']);
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'loading', index: 1, rowCount: 17 },
     ]);
 
     setReverseSort(true);
     flushSync();
     expect(source.rows.map((row) => row.group.id)).toEqual(['102', '100', '5']);
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'loading', index: 2, rowCount: 17 },
     ]);
   });
@@ -285,14 +290,14 @@ describe('TimelineSource.loadingGaps', () => {
     const run = testRun('run-a', closedRunEvents(), loading(0, 20));
     const { source, setReverseSort } = makeSource([run.run]);
 
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'loading', index: 2, rowCount: 8 },
     ]);
 
     setReverseSort(true);
     flushSync();
     expect(source.rows.map((row) => row.group.id)).toEqual(['8', '5']);
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'loading', index: 0, rowCount: 8 },
     ]);
   });
@@ -302,14 +307,14 @@ describe('TimelineSource.loadingGaps', () => {
     const { source, setReverseSort } = makeSource([run.run]);
 
     expect(source.rows.map((row) => row.group.id)).toEqual(['8', '5', '6']);
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'loading', index: 2, rowCount: 7 },
     ]);
 
     setReverseSort(true);
     flushSync();
     expect(source.rows.map((row) => row.group.id)).toEqual(['8', '6', '5']);
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'loading', index: 2, rowCount: 7 },
     ]);
   });
@@ -332,7 +337,7 @@ describe('TimelineSource.loadingGaps', () => {
       'run-b:5',
       'run-b:6',
     ]);
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'error', index: 1, rowCount: 1 },
       { runId: 'run-b', kind: 'loading', index: 5, rowCount: 7 },
     ]);
@@ -347,7 +352,7 @@ describe('TimelineSource.loadingGaps', () => {
       'run-a:100',
       'run-a:5',
     ]);
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-b', kind: 'loading', index: 2, rowCount: 7 },
       { runId: 'run-a', kind: 'error', index: 5, rowCount: 1 },
     ]);
@@ -363,7 +368,7 @@ describe('TimelineSource.loadingGaps', () => {
       ascendingOnly.run,
     ]);
 
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-b', kind: 'loading', index: 3, rowCount: 17 },
       { runId: 'run-c', kind: 'loading', index: 7, rowCount: 8 },
     ]);
@@ -379,7 +384,7 @@ describe('TimelineSource.loadingGaps', () => {
       'run-a:8',
       'run-a:5',
     ]);
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-c', kind: 'loading', index: 0, rowCount: 8 },
       { runId: 'run-b', kind: 'loading', index: 4, rowCount: 17 },
     ]);
@@ -392,7 +397,7 @@ describe('TimelineSource.loadingGaps', () => {
       testRun('run-c', closedRunEvents(), loading(0, 20)).run,
     ]);
 
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'loading', index: 2, rowCount: 3 },
       { runId: 'run-b', kind: 'loading', index: 3, rowCount: 17 },
       { runId: 'run-c', kind: 'loading', index: 7, rowCount: 8 },
@@ -408,7 +413,7 @@ describe('TimelineSource.loadingGaps', () => {
     });
     const { source } = makeSource([errored.run]);
 
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'error', index: 1, rowCount: 1 },
     ]);
   });
@@ -421,14 +426,14 @@ describe('TimelineSource.loadingGaps', () => {
     });
     const { source } = makeSource([stopped.run]);
 
-    expect(source.loadingGaps).toEqual([]);
+    expect(gapsOf(source)).toEqual([]);
   });
 
   it('assumes 50 rows for a loading Run with no rows and no estimate', () => {
     const empty = testRun('run-a', [], loading(0, 0));
     const { source } = makeSource([empty.run]);
 
-    expect(source.loadingGaps).toEqual([
+    expect(gapsOf(source)).toEqual([
       { runId: 'run-a', kind: 'loading', index: 0, rowCount: 50 },
     ]);
   });
@@ -440,7 +445,7 @@ describe('TimelineSource.loadingGaps', () => {
     run.setStatus({ kind: 'loaded' });
     flushSync();
 
-    expect(source.loadingGaps).toEqual([]);
+    expect(gapsOf(source)).toEqual([]);
   });
 });
 

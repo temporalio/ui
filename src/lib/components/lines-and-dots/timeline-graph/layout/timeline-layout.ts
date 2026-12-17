@@ -10,7 +10,7 @@ import {
 import type {
   LoadingGap,
   LoadingGapKind,
-  RunHeader,
+  RunSection,
 } from '../rows/timeline-rows';
 
 const MIN_TIMELINE_HEIGHT = 120;
@@ -18,9 +18,6 @@ const PANEL_OFFSET = 1.33 * RADIUS;
 const EVENT_GROUP_OUTLINE_PADDING = 4;
 const CANVAS_TOP_PADDING = ROW_HEIGHT / 2;
 const UNKNOWN_BAND_ROW_LIMIT = 100;
-const SINGLE_RUN_HEADERS: readonly RunHeader[] = [
-  { runId: '', firstRowIndex: 0 },
-];
 
 export type OpenPanel = {
   rowIndex: number;
@@ -35,11 +32,10 @@ export type OpenEventGroup = {
 
 export type TimelineLayoutInput = {
   rowCount: number;
-  /** In on-screen order. Defaults to one header above every row. */
-  runHeaders?: readonly RunHeader[];
+  /** In on-screen order. */
+  runSections: readonly RunSection[];
   /** Puts a heading above each Run's header, for a range of more than one. */
   showRunHeadings?: boolean;
-  loadingGaps?: readonly LoadingGap[];
   panel?: OpenPanel;
   eventGroup?: OpenEventGroup;
 };
@@ -82,8 +78,7 @@ type Spacer =
       kind: 'runHeader';
       rowsAbove: number;
       height: number;
-      header: RunHeader;
-      section: number;
+      runId: string;
       /** From the spacer's top to its heading's, or null with no heading. */
       headingOffset: number | null;
     }
@@ -91,8 +86,8 @@ type Spacer =
       kind: 'gap';
       rowsAbove: number;
       height: number;
+      runId: string;
       gap: LoadingGap;
-      section: number;
     }
   | { kind: 'panel'; rowsAbove: number; height: number }
   | { kind: 'eventGroupHeader'; rowsAbove: number; height: number }
@@ -112,85 +107,71 @@ type PlacedItem<Item extends LayoutItem = LayoutItem> = Item & { top: number };
 
 /**
  * At the same row index, space that belongs to the row above (the panel, the
- * event group's header and footer) comes first. Then a Run's header and gap
- * come in section order, header before gap, so a gap closing one Run's section
- * stays above the next Run's header.
+ * event group's header and footer) comes first. Run headers and gaps share a
+ * rank: the sort is stable, so they keep the order of the Run sections, and a
+ * gap closing one Run's section stays above the next Run's header.
  */
 const SPACER_ORDER: Record<Spacer['kind'], number> = {
   panel: 0,
   eventGroupHeader: 1,
   eventGroupFooter: 2,
   runHeader: 3,
-  gap: 4,
+  gap: 3,
 };
-
-const sectionOf = (spacer: Spacer): number =>
-  spacer.kind === 'runHeader' || spacer.kind === 'gap' ? spacer.section : -1;
 
 function compareSpacers(a: Spacer, b: Spacer): number {
   return (
-    a.rowsAbove - b.rowsAbove ||
-    sectionOf(a) - sectionOf(b) ||
-    SPACER_ORDER[a.kind] - SPACER_ORDER[b.kind]
+    a.rowsAbove - b.rowsAbove || SPACER_ORDER[a.kind] - SPACER_ORDER[b.kind]
   );
 }
 
-/**
- * The section a gap belongs to: its Run's, or else the last header at or
- * above it.
- */
-function getGapSection(
-  gap: LoadingGap,
-  runHeaders: readonly RunHeader[],
-): number {
-  const runSection = runHeaders.findIndex(
-    (header) => header.runId === gap.runId,
-  );
-  if (runSection !== -1) {
-    return runSection;
+function getRunHeaderSpacer(
+  { runId, firstRowIndex }: RunSection,
+  { showRunHeadings, isFirst }: { showRunHeadings: boolean; isFirst: boolean },
+): Spacer {
+  if (!showRunHeadings) {
+    return {
+      kind: 'runHeader',
+      rowsAbove: firstRowIndex,
+      height: ROW_HEIGHT,
+      runId,
+      headingOffset: null,
+    };
   }
-  return runHeaders.findLastIndex(
-    (header) => header.firstRowIndex <= gap.index,
-  );
+  const headingOffset = isFirst ? 0 : RUN_HEADING_SPACING;
+  return {
+    kind: 'runHeader',
+    rowsAbove: firstRowIndex,
+    height:
+      headingOffset + RUN_HEADING_HEIGHT + RUN_HEADING_SPACING + ROW_HEIGHT,
+    runId,
+    headingOffset,
+  };
 }
 
 function getSpacers({
-  runHeaders = SINGLE_RUN_HEADERS,
+  runSections,
   showRunHeadings = false,
-  loadingGaps = [],
   panel,
   eventGroup,
 }: TimelineLayoutInput): Spacer[] {
-  const spacers: Spacer[] = runHeaders.map((header, section) => {
-    if (!showRunHeadings) {
-      return {
-        kind: 'runHeader',
-        rowsAbove: header.firstRowIndex,
-        height: ROW_HEIGHT,
-        header,
-        section,
-        headingOffset: null,
-      };
+  const spacers: Spacer[] = [];
+  for (const [sectionIndex, section] of runSections.entries()) {
+    spacers.push(
+      getRunHeaderSpacer(section, {
+        showRunHeadings,
+        isFirst: sectionIndex === 0,
+      }),
+    );
+    if (section.gap) {
+      spacers.push({
+        kind: 'gap',
+        rowsAbove: section.gap.index,
+        height: section.gap.rowCount * ROW_HEIGHT,
+        runId: section.runId,
+        gap: section.gap,
+      });
     }
-    const headingOffset = section === 0 ? 0 : RUN_HEADING_SPACING;
-    return {
-      kind: 'runHeader',
-      rowsAbove: header.firstRowIndex,
-      height:
-        headingOffset + RUN_HEADING_HEIGHT + RUN_HEADING_SPACING + ROW_HEIGHT,
-      header,
-      section,
-      headingOffset,
-    };
-  });
-  for (const gap of loadingGaps) {
-    spacers.push({
-      kind: 'gap',
-      rowsAbove: gap.index,
-      height: gap.rowCount * ROW_HEIGHT,
-      gap,
-      section: getGapSection(gap, runHeaders),
-    });
   }
   if (panel) {
     spacers.push({
@@ -298,8 +279,9 @@ function getEventGroupBounds(
 }
 
 /**
- * Geometry for one render of the timeline. Run headers, rows, loading gaps, the details panel and the selected event group's header and footer are
- * laid out as one list of items in on-screen order, each placed below the one
+ * Geometry for one render of the timeline. Each Run section's header and
+ * loading gap, rows, the details panel and the selected event group's header
+ * and footer are laid out as one list of items in on-screen order, each placed below the one
  * before it. Rows are positioned by index, index 0 at the top; a row's y is the
  * center line of its dots, in px from the top of the canvas.
  */
@@ -337,7 +319,7 @@ export class TimelineLayout {
           break;
         case 'runHeader': {
           this.runHeaders.push({
-            runId: item.header.runId,
+            runId: item.runId,
             y: item.top + item.height - ROW_HEIGHT / 2,
             headingTop:
               item.headingOffset === null
@@ -348,7 +330,7 @@ export class TimelineLayout {
         }
         case 'gap':
           this.gapBlocks.push({
-            runId: item.gap.runId,
+            runId: item.runId,
             kind: item.gap.kind,
             top: item.top + ROW_HEIGHT / 2 - RADIUS,
             height: item.height + RADIUS,

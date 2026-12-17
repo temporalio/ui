@@ -249,9 +249,8 @@
   const layout = $derived(
     new TimelineLayout({
       rowCount: rows.length,
-      runHeaders: source.runHeaders,
+      runSections: source.runSections,
       showRunHeadings: source.runs.length > 1,
-      loadingGaps: source.loadingGaps,
       panel:
         activeIdx >= 0
           ? { rowIndex: activeIdx, height: panelHeight }

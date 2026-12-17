@@ -186,16 +186,12 @@ describe('getRunSections', () => {
 
     expect(
       getRunSections(runs, runRows, { reverseSort: false, showGaps: true }),
-    ).toEqual({
-      runHeaders: [
-        { runId: 'run-a', firstRowIndex: 0 },
-        { runId: 'run-b', firstRowIndex: 2 },
-      ],
-      loadingGaps: [],
-    });
+    ).toEqual([
+      { runId: 'run-a', firstRowIndex: 0 },
+      { runId: 'run-b', firstRowIndex: 2 },
+    ]);
     expect(
-      getRunSections(runs, runRows, { reverseSort: true, showGaps: true })
-        .runHeaders,
+      getRunSections(runs, runRows, { reverseSort: true, showGaps: true }),
     ).toEqual([
       { runId: 'run-b', firstRowIndex: 0 },
       { runId: 'run-a', firstRowIndex: 3 },
@@ -214,8 +210,7 @@ describe('getRunSections', () => {
     );
 
     expect(
-      getRunSections(runs, runRows, { reverseSort: false, showGaps: true })
-        .runHeaders,
+      getRunSections(runs, runRows, { reverseSort: false, showGaps: true }),
     ).toEqual([{ runId: 'run-b', firstRowIndex: 0 }]);
   });
 
@@ -232,15 +227,14 @@ describe('getRunSections', () => {
 
     expect(
       getRunSections(runs, runRows, { reverseSort: false, showGaps: true }),
-    ).toEqual({
-      runHeaders: [
-        { runId: 'run-a', firstRowIndex: 0 },
-        { runId: 'run-b', firstRowIndex: 0 },
-      ],
-      loadingGaps: [
-        { runId: 'run-a', kind: 'loading', index: 0, rowCount: 10 },
-      ],
-    });
+    ).toEqual([
+      {
+        runId: 'run-a',
+        firstRowIndex: 0,
+        gap: { kind: 'loading', index: 0, rowCount: 10 },
+      },
+      { runId: 'run-b', firstRowIndex: 0 },
+    ]);
   });
 
   it('shows every Run’s header when no Run has rows', () => {
@@ -255,8 +249,7 @@ describe('getRunSections', () => {
     );
 
     expect(
-      getRunSections(runs, runRows, { reverseSort: false, showGaps: true })
-        .runHeaders,
+      getRunSections(runs, runRows, { reverseSort: false, showGaps: true }),
     ).toEqual([
       { runId: 'run-a', firstRowIndex: 0 },
       { runId: 'run-b', firstRowIndex: 0 },
