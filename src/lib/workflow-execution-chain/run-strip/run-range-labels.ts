@@ -5,16 +5,16 @@ import type { RunRange } from '../run-range';
 
 export const runRangeDescription = (
   { oldestRunId, newestRunId }: RunRange,
-  live: boolean,
+  isLive: boolean,
 ): string => {
   if (oldestRunId === newestRunId) {
     return translate(
-      live ? 'workflows.selected-run-live' : 'workflows.selected-run',
+      isLive ? 'workflows.selected-run-live' : 'workflows.selected-run',
       { runId: shortRunId(newestRunId) },
     );
   }
   return translate(
-    live ? 'workflows.selected-runs-live' : 'workflows.selected-runs',
+    isLive ? 'workflows.selected-runs-live' : 'workflows.selected-runs',
     {
       oldestRunId: shortRunId(oldestRunId),
       newestRunId: shortRunId(newestRunId),

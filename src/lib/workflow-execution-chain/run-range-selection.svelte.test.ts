@@ -58,8 +58,8 @@ describe('RunRangeSelection', () => {
     expect(selection.range).toEqual(range(3, 3));
     expect(selection.runIds).toEqual([runId(3)]);
     expect(selection.newestRunId).toBe(runId(3));
-    expect(selection.live).toBe(true);
-    expect(selection.inLiveMode).toBe(true);
+    expect(selection.endsAtLatestRun).toBe(true);
+    expect(selection.isLive).toBe(true);
     expect(selection.generation).toBe(0);
     expect(prioritizeRange).not.toHaveBeenCalled();
   });
@@ -71,8 +71,8 @@ describe('RunRangeSelection', () => {
     expect(selection.range).toBeUndefined();
     expect(selection.runIds).toEqual([]);
     expect(selection.newestRunId).toBeNull();
-    expect(selection.live).toBe(false);
-    expect(selection.inLiveMode).toBe(false);
+    expect(selection.endsAtLatestRun).toBe(false);
+    expect(selection.isLive).toBe(false);
   });
 
   describe('select', () => {
@@ -83,8 +83,8 @@ describe('RunRangeSelection', () => {
       selection.select(runId(2), { extend: false });
 
       expect(selection.range).toEqual(range(2, 2));
-      expect(selection.live).toBe(false);
-      expect(selection.inLiveMode).toBe(false);
+      expect(selection.endsAtLatestRun).toBe(false);
+      expect(selection.isLive).toBe(false);
       expect(selection.generation).toBe(1);
       expect(prioritizeRange).toHaveBeenLastCalledWith([runId(2)]);
     });
@@ -125,7 +125,7 @@ describe('RunRangeSelection', () => {
       selection.select(runId(3), { extend: true });
 
       expect(selection.range).toEqual(range(3, 5));
-      expect(selection.live).toBe(true);
+      expect(selection.endsAtLatestRun).toBe(true);
       expect(selection.generation).toBe(0);
     });
 
@@ -149,7 +149,7 @@ describe('RunRangeSelection', () => {
       selection.jumpToLive();
 
       expect(selection.range).toEqual(range(5, 5));
-      expect(selection.live).toBe(true);
+      expect(selection.endsAtLatestRun).toBe(true);
       expect(selection.generation).toBe(2);
       expect(prioritizeRange).toHaveBeenLastCalledWith([runId(5)]);
     });
@@ -164,14 +164,14 @@ describe('RunRangeSelection', () => {
     });
   });
 
-  it('is live but not in Live mode once the chain closes', () => {
+  it('ends at the Latest Run but is not live once the chain closes', () => {
     const { chain, close } = createFakeChain(3);
     const selection = new RunRangeSelection(chain);
 
     close();
 
-    expect(selection.live).toBe(true);
-    expect(selection.inLiveMode).toBe(false);
+    expect(selection.endsAtLatestRun).toBe(true);
+    expect(selection.isLive).toBe(false);
   });
 
   describe('hand-off', () => {
@@ -194,7 +194,7 @@ describe('RunRangeSelection', () => {
       handOffTo(runId(6));
 
       expect(selection.range).toEqual(range(3, 6));
-      expect(selection.live).toBe(true);
+      expect(selection.endsAtLatestRun).toBe(true);
       expect(selection.generation).toBe(0);
     });
 
@@ -218,7 +218,7 @@ describe('RunRangeSelection', () => {
       handOffTo(runId(6));
 
       expect(selection.range).toEqual(range(2, 2));
-      expect(selection.live).toBe(false);
+      expect(selection.endsAtLatestRun).toBe(false);
       expect(prioritizeRange).not.toHaveBeenCalled();
     });
 

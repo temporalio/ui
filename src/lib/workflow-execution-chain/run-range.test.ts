@@ -6,7 +6,6 @@ import {
   handOff,
   isLiveRange,
   isSameRange,
-  jumpToLive,
   LIVE_RANGE_RUN_LIMIT,
   runIdsInRange,
   type RunRange,
@@ -24,12 +23,6 @@ const range = (oldest: number, newest: number): RunRange => ({
 describe('selectRun', () => {
   it('selects a range of one', () => {
     expect(selectRun('run-3')).toEqual(range(3, 3));
-  });
-});
-
-describe('jumpToLive', () => {
-  it('selects a range of one at the Latest Run', () => {
-    expect(jumpToLive('run-9')).toEqual(range(9, 9));
   });
 });
 

@@ -13,9 +13,6 @@ export const selectRun = (runId: string): RunRange => ({
   newestRunId: runId,
 });
 
-export const jumpToLive = (latestRunId: string): RunRange =>
-  selectRun(latestRunId);
-
 export const isSameRange = (first: RunRange, second: RunRange): boolean =>
   first.oldestRunId === second.oldestRunId &&
   first.newestRunId === second.newestRunId;

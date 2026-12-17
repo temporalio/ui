@@ -4,7 +4,6 @@ import {
   handOff,
   isLiveRange,
   isSameRange,
-  jumpToLive,
   runIdsInRange,
   type RunRange,
   selectRun,
@@ -44,7 +43,7 @@ export class RunRangeSelection {
       return this._selectedRange;
     }
     const { latestRunId } = this._chain;
-    return latestRunId ? jumpToLive(latestRunId) : undefined;
+    return latestRunId ? selectRun(latestRunId) : undefined;
   });
 
   readonly runIds: string[] = $derived.by(() =>
@@ -56,12 +55,12 @@ export class RunRangeSelection {
   );
 
   /** The range ends at the Latest Run. */
-  readonly live: boolean = $derived(
+  readonly endsAtLatestRun: boolean = $derived(
     Boolean(this.range && endsAtLatestRun(this.range, this._chain.latestRunId)),
   );
 
   /** The range ends at the Latest Run and the chain is still open. */
-  readonly inLiveMode: boolean = $derived(
+  readonly isLive: boolean = $derived(
     Boolean(
       this.range &&
       isLiveRange(
@@ -96,7 +95,7 @@ export class RunRangeSelection {
     if (!latestRunId) {
       return;
     }
-    this._selectNewRange(jumpToLive(latestRunId));
+    this._selectNewRange(selectRun(latestRunId));
   }
 
   dispose(): void {

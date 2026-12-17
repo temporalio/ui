@@ -25,7 +25,7 @@ type RunStripFollowAttachmentOptions = {
   getSegments: () => readonly RunSegment[];
   getLayoutKey: () => string;
   getNewestRunId: () => string;
-  isLive: () => boolean;
+  isAtLatestRun: () => boolean;
   onMetricsChange: (metrics: ScrollMetrics) => void;
   onFollowingEndChange: (followingEnd: boolean) => void;
 };
@@ -78,7 +78,7 @@ export const createRunStripFollowAttachment =
   (options: RunStripFollowAttachmentOptions): Attachment<HTMLElement> =>
   (scroller) => {
     let stuckToEnd = true;
-    let wasLive = untrack(options.isLive);
+    let wasAtLatestRun = untrack(options.isAtLatestRun);
     let visibleAnchor: { id: string; x: number } | null = null;
     let programmaticScrollLeft: number | null = null;
     let knownScrollLeft = scroller.scrollLeft;
@@ -109,7 +109,7 @@ export const createRunStripFollowAttachment =
     };
 
     const reportFollowingEnd = () => {
-      const following = options.isLive() && stuckToEnd;
+      const following = options.isAtLatestRun() && stuckToEnd;
       if (following === followingEnd) {
         return;
       }
@@ -159,8 +159,8 @@ export const createRunStripFollowAttachment =
       endPinFrame = requestAnimationFrame(pinEnd);
     };
 
-    const scrollToSelection = (live: boolean, newestRunId: string) => {
-      if (live) {
+    const scrollToSelection = (atLatestRun: boolean, newestRunId: string) => {
+      if (atLatestRun) {
         keepEndInView();
         return;
       }
@@ -172,12 +172,12 @@ export const createRunStripFollowAttachment =
       }
     };
 
-    const followSelection = (live: boolean, newestRunId: string) => {
-      if (live && !wasLive) {
+    const followSelection = (atLatestRun: boolean, newestRunId: string) => {
+      if (atLatestRun && !wasAtLatestRun) {
         stuckToEnd = true;
       }
-      wasLive = live;
-      scrollToSelection(live, newestRunId);
+      wasAtLatestRun = atLatestRun;
+      scrollToSelection(atLatestRun, newestRunId);
       rememberVisibleAnchor();
       reportFollowingEnd();
       reportMetrics();
@@ -185,7 +185,7 @@ export const createRunStripFollowAttachment =
 
     const holdScrollPosition = () => {
       noticeUnreportedScroll();
-      if (options.isLive() && stuckToEnd) {
+      if (options.isAtLatestRun() && stuckToEnd) {
         keepEndInView();
         keepEndInViewWhileResizing();
         return;
@@ -212,9 +212,9 @@ export const createRunStripFollowAttachment =
     };
 
     $effect(() => {
-      const live = options.isLive();
+      const atLatestRun = options.isAtLatestRun();
       const newestRunId = options.getNewestRunId();
-      untrack(() => followSelection(live, newestRunId));
+      untrack(() => followSelection(atLatestRun, newestRunId));
     });
 
     $effect(() => {

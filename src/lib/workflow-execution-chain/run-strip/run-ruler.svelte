@@ -17,11 +17,11 @@
   interface Props {
     segments: RunSegment[];
     range: RunRange;
-    live: boolean;
+    endsAtLatestRun: boolean;
     nowX: number | undefined;
   }
 
-  let { segments, range, live, nowX }: Props = $props();
+  let { segments, range, endsAtLatestRun, nowX }: Props = $props();
 
   const FIRST_LABEL_WIDTH = 128;
   const RUN_LABEL_WIDTH = 80;
@@ -46,7 +46,7 @@
         }
       : undefined,
   );
-  const pinnedX = $derived(live ? undefined : oldestSegment?.x);
+  const pinnedX = $derived(endsAtLatestRun ? undefined : oldestSegment?.x);
   const firstSegment = $derived(segments[0]);
 
   const formatTickLabel = (
@@ -172,7 +172,7 @@
     >
   {/each}
   {#if nowX !== undefined}
-    {#if live}
+    {#if endsAtLatestRun}
       <span
         class="absolute left-0 top-3 -translate-x-full whitespace-nowrap rounded-full bg-interactive-primary px-2 py-0.5 text-[10px] font-medium uppercase leading-none tracking-wide text-white transition-[translate] motion-reduce:transition-none"
         style:translate="{nowX}px"

@@ -17,13 +17,11 @@
     cardWidths: readonly number[];
     now: number;
     range: RunRange;
-    live: boolean;
-    inLiveMode: boolean;
+    isLive: boolean;
     onSelect: (runId: string, options: { extend: boolean }) => void;
   }
 
-  let { chain, cardWidths, now, range, live, inLiveMode, onSelect }: Props =
-    $props();
+  let { chain, cardWidths, now, range, isLive, onSelect }: Props = $props();
 
   const SKELETON_CARDS = [0, 1, 2, 3];
 
@@ -91,7 +89,7 @@
         {now}
         selected={rangeRunIds.has(run.runId)}
         isLatest={run.runId === chain.latestRunId}
-        {live}
+        {isLive}
         stale={chain.isStatusStale(run.runId)}
         tabIndex={rovingFocus.tabIndex(run.runId)}
         bind:buttonElement={cardElements[run.runId]}
@@ -114,5 +112,5 @@
   >{translate('workflows.runs-group-description')}</span
 >
 <span id={rangeDescriptionId} class="sr-only"
-  >{runRangeDescription(range, inLiveMode)}</span
+  >{runRangeDescription(range, isLive)}</span
 >

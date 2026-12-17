@@ -4,7 +4,6 @@
   import LiveRegion from '$lib/holocene/live-region.svelte';
   import type { I18nKey } from '$lib/i18n';
   import { translate } from '$lib/i18n/translate';
-  import { isWorkflowOpen } from '$lib/models/workflow-status';
   import { createWallClock } from '$lib/runes/wall-clock.svelte';
   import { createAnnouncer } from '$lib/stores/announcer';
   import { getValidTimeMs } from '$lib/utilities/format-time';
@@ -25,7 +24,7 @@
     layoutSegments,
     MIN_CARD_WIDTH,
     type RunSpan,
-    steppedLiveDuration,
+    steppedGrowingDuration,
     TRAILING_PADDING,
   } from './card-layout';
   import { runRangeAnnouncement } from './run-range-labels';
@@ -67,17 +66,11 @@
   let newerArrivedForRunId = $state<string | null>(null);
 
   const runs = $derived(chain.runs);
-  const live = $derived(selection.live);
-  const inLiveMode = $derived(selection.inLiveMode);
-  const latestRun = $derived(
-    runs.find((run) => run.runId === chain.latestRunId),
-  );
-  const latestRunOpen = $derived(
-    Boolean(latestRun && isWorkflowOpen(latestRun.workflow)),
-  );
+  const endsAtLatestRun = $derived(selection.endsAtLatestRun);
+  const isLive = $derived(selection.isLive);
   const followingChain = $derived(chain.status === 'ready');
   const now = $derived(followingChain ? readWallClock() : Date.now());
-  const latestIsLive = $derived(
+  const latestRunIsGrowing = $derived(
     followingChain && runs.at(-1)?.runId === chain.latestRunId,
   );
 
@@ -93,7 +86,7 @@
         id: run.runId,
         startMs,
         endMs: Math.max(startMs, endMs),
-        live: latestIsLive && index === runs.length - 1,
+        isGrowing: latestRunIsGrowing && index === runs.length - 1,
       };
     }),
   );
@@ -107,8 +100,8 @@
   );
   const allocatedWidths = $derived(
     allocateCardWidths(
-      runSpans.map(({ startMs, endMs, live }) =>
-        live ? steppedLiveDuration(endMs - startMs) : endMs - startMs,
+      runSpans.map(({ startMs, endMs, isGrowing }) =>
+        isGrowing ? steppedGrowingDuration(endMs - startMs) : endMs - startMs,
       ),
       cardsViewportWidth,
     ),
@@ -150,7 +143,7 @@
   );
 
   const newerRunArrived = $derived(
-    !live &&
+    !endsAtLatestRun &&
       newerArrivedForRunId !== null &&
       newerArrivedForRunId === range.newestRunId,
   );
@@ -221,7 +214,7 @@
       announcer.announce(translate(DISCOVERY_ERROR_MESSAGES[event.step]));
       return;
     }
-    if (live) {
+    if (endsAtLatestRun) {
       announcer.announce(
         translate('workflows.announce-added-latest-run', {
           shortId: shortRunId(event.runId),
@@ -256,7 +249,7 @@
         getSegments: () => segments,
         getLayoutKey: () => layoutKey,
         getNewestRunId: () => range.newestRunId,
-        isLive: () => live,
+        isAtLatestRun: () => endsAtLatestRun,
         onMetricsChange: updateScrollMetrics,
         onFollowingEndChange: freezeWidthsUnlessFollowingEnd,
       })}
@@ -267,7 +260,7 @@
         class="group/strip relative w-max min-w-full"
         style:padding-right="{TRAILING_PADDING}px"
       >
-        <RunRuler {segments} {range} {live} {nowX} />
+        <RunRuler {segments} {range} {endsAtLatestRun} {nowX} />
 
         <div class="flex items-stretch gap-1.5">
           <PreviousRunButton
@@ -282,13 +275,12 @@
             {cardWidths}
             {now}
             {range}
-            {live}
-            {inLiveMode}
+            {isLive}
             onSelect={selectAndAnnounce}
           />
           <JumpToLiveButton
-            {live}
-            {latestRunOpen}
+            {endsAtLatestRun}
+            {isLive}
             chainClosed={chain.status === 'closed'}
             {newerRunArrived}
             contentScrolledUnder={scrollIndicators.scrolledFromEnd}

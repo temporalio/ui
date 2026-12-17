@@ -38,7 +38,7 @@
     now: number;
     selected: boolean;
     isLatest: boolean;
-    live: boolean;
+    isLive: boolean;
     stale: boolean;
     tabIndex: 0 | -1;
     buttonElement?: HTMLButtonElement | null;
@@ -58,7 +58,7 @@
     now,
     selected,
     isLatest,
-    live,
+    isLive,
     stale,
     tabIndex,
     buttonElement = $bindable(),
@@ -71,8 +71,8 @@
 
   const workflow = $derived(run.workflow);
   const open = $derived(isWorkflowOpen(workflow));
-  const showsLive = $derived(
-    isLatest && live && open && !stale && cardLoad.status !== 'error',
+  const showsLiveBadge = $derived(
+    isLatest && isLive && open && !stale && cardLoad.status !== 'error',
   );
   const mode = $derived.by((): RunCardMode | null => {
     if (stale) {
@@ -81,7 +81,7 @@
     if (!isLatest) {
       return null;
     }
-    return showsLive ? 'live' : 'latest';
+    return showsLiveBadge ? 'live' : 'latest';
   });
   const duration = $derived(
     formatDistanceAbbreviated({
@@ -181,7 +181,7 @@
       {duration}
       status={workflow.status}
       {open}
-      live={showsLive}
+      {showsLiveBadge}
       {stale}
     />
 
