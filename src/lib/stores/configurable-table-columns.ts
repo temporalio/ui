@@ -1,9 +1,16 @@
-import { derived, type Readable, type Writable } from 'svelte/store';
+import {
+  derived,
+  get,
+  type Readable,
+  writable,
+  type Writable,
+} from 'svelte/store';
 
 import { page } from '$app/stores';
 
 import type { Settings } from '$lib/types/global';
 import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
+import { has } from '$lib/utilities/has';
 
 import { namespaces } from './namespaces';
 import { persistStore } from './persist-store';
@@ -103,6 +110,13 @@ type Action =
         namespace: string;
         table: ConfigurableTableType;
       };
+    }
+  | {
+      type: 'CONFIGURABLE_COLUMN.RESET';
+      payload: {
+        namespace: string;
+        table: ConfigurableTableType;
+      };
     };
 
 export const DEFAULT_WORKFLOWS_COLUMNS: ConfigurableTableHeader[] = [
@@ -133,6 +147,33 @@ const DEFAULT_AVAILABLE_WORKFLOWS_COLUMNS_CORE: ConfigurableTableHeader[] = [
   ...DEFAULT_AVAILABLE_WORKFLOWS_COLUMNS,
   { label: 'Parent Namespace' },
 ];
+
+const WORKFLOW_SYSTEM_COLUMN_LABELS = new Set(
+  [
+    ...DEFAULT_WORKFLOWS_COLUMNS,
+    ...DEFAULT_AVAILABLE_WORKFLOWS_COLUMNS_CORE,
+  ].map(({ label }) => label),
+);
+
+const serverDefaultWorkflowColumns = writable<string[]>([]);
+
+export const initializeWorkflowColumnDefaults = (labels: string[] = []) =>
+  serverDefaultWorkflowColumns.set(labels);
+
+export const defaultWorkflowColumns: Readable<ConfigurableTableHeader[]> =
+  derived(
+    [serverDefaultWorkflowColumns, customSearchAttributes],
+    ([$labels, $customSearchAttributes]) => {
+      const columns = $labels
+        .filter(
+          (label) =>
+            WORKFLOW_SYSTEM_COLUMN_LABELS.has(label) ||
+            has($customSearchAttributes, label),
+        )
+        .map((label) => ({ label }));
+      return columns.length ? columns : DEFAULT_WORKFLOWS_COLUMNS;
+    },
+  );
 
 const DEFAULT_SCHEDULES_COLUMNS: ConfigurableTableHeader[] = [
   { label: 'Status' },
@@ -328,6 +369,7 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
   [
     namespaces,
     page,
+    defaultWorkflowColumns,
     persistedWorkflowTableColumns,
     persistedSchedulesTableColumns,
     persistedActivitiesTableColumns,
@@ -337,6 +379,7 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
   ([
     $namespaces,
     $page,
+    $defaultWorkflowColumns,
     $persistedWorkflowTableColumns,
     $persistedSchedulesTableColumns,
     $persistedActivitiesTableColumns,
@@ -344,41 +387,37 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
     $persistedNexusOperationsTableColumns,
   ]) => {
     const state: TableColumns = {};
-    const useOrAddDefaultTableColumnsToNamespace = (
+    const useSavedOrDefaultColumns = (
       columns: State,
       namespace: string,
       defaultColumns: ConfigurableTableHeader[],
     ) => {
-      if (!columns?.[namespace]?.length) {
-        columns[namespace] = [...defaultColumns];
-        return columns[namespace];
-      }
-
-      return columns[namespace];
+      const saved = columns?.[namespace];
+      return saved?.length ? saved : [...defaultColumns];
     };
 
     const getTableColumns = (namespace: string) => ({
-      workflows: useOrAddDefaultTableColumnsToNamespace(
+      workflows: useSavedOrDefaultColumns(
         $persistedWorkflowTableColumns,
         namespace,
-        DEFAULT_WORKFLOWS_COLUMNS,
+        $defaultWorkflowColumns,
       ),
-      schedules: useOrAddDefaultTableColumnsToNamespace(
+      schedules: useSavedOrDefaultColumns(
         $persistedSchedulesTableColumns,
         namespace,
         DEFAULT_SCHEDULES_COLUMNS,
       ),
-      activities: useOrAddDefaultTableColumnsToNamespace(
+      activities: useSavedOrDefaultColumns(
         $persistedActivitiesTableColumns,
         namespace,
         DEFAULT_ACTIVITIES_COLUMNS,
       ),
-      deployments: useOrAddDefaultTableColumnsToNamespace(
+      deployments: useSavedOrDefaultColumns(
         $persistedDeploymentsTableColumns,
         namespace,
         DEFAULT_DEPLOYMENTS_COLUMNS,
       ),
-      'nexus-operations': useOrAddDefaultTableColumnsToNamespace(
+      'nexus-operations': useSavedOrDefaultColumns(
         $persistedNexusOperationsTableColumns,
         namespace,
         DEFAULT_NEXUS_OPERATIONS_COLUMNS,
@@ -529,7 +568,7 @@ export const availableCustomSearchAttributeColumns: (
 const getDefaultColumns = (table: ConfigurableTableType) => {
   switch (table) {
     case TABLE_TYPE.WORKFLOWS:
-      return DEFAULT_WORKFLOWS_COLUMNS;
+      return get(defaultWorkflowColumns);
     case TABLE_TYPE.SCHEDULES:
       return DEFAULT_SCHEDULES_COLUMNS;
     case TABLE_TYPE.ACTIVITIES:
@@ -595,6 +634,10 @@ const reducer = (action: Action, state: State): State => {
           return { ...column, width: Math.max(MIN_COLUMN_WIDTH, width) };
         }),
       };
+    }
+    case 'CONFIGURABLE_COLUMN.RESET': {
+      const { [action.payload.namespace]: _removed, ...rest } = state;
+      return rest;
     }
     default:
       return state;
@@ -666,5 +709,15 @@ export const moveColumn = (
   dispatch({
     type: 'CONFIGURABLE_COLUMN.MOVE',
     payload: { from, to, namespace, table },
+  });
+};
+
+export const resetColumns = (
+  namespace: string,
+  table: ConfigurableTableType,
+) => {
+  dispatch({
+    type: 'CONFIGURABLE_COLUMN.RESET',
+    payload: { namespace, table },
   });
 };

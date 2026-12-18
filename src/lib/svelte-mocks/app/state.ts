@@ -17,6 +17,7 @@ const settings: Settings = {
   disableWriteActions: false,
   showTemporalSystemNamespace: false,
   navCollapsedByDefault: false,
+  defaultWorkflowColumns: [],
   batchActionsDisabled: false,
   workflowResetDisabled: false,
   workflowPauseDisabled: false,

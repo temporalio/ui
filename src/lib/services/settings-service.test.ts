@@ -208,6 +208,47 @@ describe('fetchSettings', () => {
     expect(settings.navCollapsedByDefault).toBe(false);
   });
 
+  it('maps defaultWorkflowColumns from settings response in order', async () => {
+    vi.mocked(requestFromAPI).mockResolvedValue(
+      settingsResponse({
+        DefaultWorkflowColumns: ['Type', 'Status', 'CustomerId'],
+      }),
+    );
+
+    const settings = await fetchSettings();
+
+    expect(settings.defaultWorkflowColumns).toEqual([
+      'Type',
+      'Status',
+      'CustomerId',
+    ]);
+  });
+
+  it.each([undefined, null, 'Status', 42, {}])(
+    'defaults defaultWorkflowColumns to an empty list for %j',
+    async (DefaultWorkflowColumns) => {
+      vi.mocked(requestFromAPI).mockResolvedValue({
+        ...settingsResponse(),
+        DefaultWorkflowColumns,
+      });
+
+      const settings = await fetchSettings();
+
+      expect(settings.defaultWorkflowColumns).toEqual([]);
+    },
+  );
+
+  it('trims defaultWorkflowColumns and drops blank, duplicate, and non-string labels', async () => {
+    vi.mocked(requestFromAPI).mockResolvedValue({
+      ...settingsResponse(),
+      DefaultWorkflowColumns: [' Status ', ' ', 42, null, 'Type', 'Status'],
+    });
+
+    const settings = await fetchSettings();
+
+    expect(settings.defaultWorkflowColumns).toEqual(['Status', 'Type']);
+  });
+
   it('maps disableNewsFetch from settings response', async () => {
     vi.mocked(requestFromAPI).mockResolvedValue(
       settingsResponse({ DisableNewsFetch: true }),

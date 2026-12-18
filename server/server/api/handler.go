@@ -70,6 +70,7 @@ type SettingsResponse struct {
 	DefaultNamespace              string
 	ShowTemporalSystemNamespace   bool
 	NavCollapsedByDefault         bool
+	DefaultWorkflowColumns        []string
 	FeedbackURL                   string
 	DisableNewsFetch              bool
 	NotifyOnNewVersion            bool
@@ -298,6 +299,7 @@ func GetSettings(cfgProvider *config.ConfigProviderWithRefresh) func(echo.Contex
 			DefaultNamespace:            cfg.DefaultNamespace,
 			ShowTemporalSystemNamespace: cfg.ShowTemporalSystemNamespace,
 			NavCollapsedByDefault:       cfg.NavCollapsedByDefault,
+			DefaultWorkflowColumns:      cfg.DefaultWorkflowColumns,
 			FeedbackURL:                 cfg.FeedbackURL,
 			DisableNewsFetch:            cfg.DisableNewsFetch,
 			NotifyOnNewVersion:          cfg.NotifyOnNewVersion,

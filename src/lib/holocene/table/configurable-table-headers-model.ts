@@ -16,4 +16,6 @@ export type ConfigurableTableHeadersModel = {
   onAdd: (id: string) => void;
   onRemove: (id: string) => void;
   onMove: (from: number, to: number) => void;
+  onReset?: () => void;
+  resetDisabled?: boolean;
 };

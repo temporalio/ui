@@ -11,7 +11,9 @@
     type ConfigurableTableHeader,
     moveColumn,
     type NamespaceScopedTableType,
+    persistedWorkflowTableColumns,
     removeColumn,
+    resetColumns,
     TABLE_TYPE,
   } from '$lib/stores/configurable-table-columns';
 
@@ -61,6 +63,11 @@
     onRemove: (id: string) => removeColumn(id, namespace, table),
     onMove: (from: number, to: number) =>
       moveColumn(from, to, namespace, table),
+    onReset:
+      table === TABLE_TYPE.WORKFLOWS
+        ? () => resetColumns(namespace, table)
+        : undefined,
+    resetDisabled: !$persistedWorkflowTableColumns[namespace]?.length,
   });
 </script>
 
