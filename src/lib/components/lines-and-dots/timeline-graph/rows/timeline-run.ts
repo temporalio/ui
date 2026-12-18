@@ -1,10 +1,11 @@
 import type { EventGroup } from '$lib/models/event-groups/event-groups';
 import type { EventGroupKey } from '$lib/models/event-history/event-group-markers';
 import type { TimelineEventGroup } from '$lib/models/event-history/timeline-event-groups';
-import type {
-  EventGroupMatcher,
-  EventGroupOption,
-  LazyGroup,
+import {
+  type EventGroupMatcher,
+  type EventGroupOption,
+  type LazyGroup,
+  materializeGroup,
 } from '$lib/services/grouped-event-buffer';
 import type { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte';
 import type { WorkflowEvent } from '$lib/types/events';
@@ -48,15 +49,22 @@ export interface TimelineRun {
   resume(): void;
 }
 
+const NO_LAZY_GROUPS: LazyGroup[] = [];
+const NO_TIMELINE_EVENT_GROUPS: TimelineEventGroup<LazyGroup>[] = [];
+const NO_EVENT_GROUP_OPTIONS: EventGroupOption[] = [];
+
 function controllerStatus(
-  controller: WorkflowHistoryController,
+  controller: WorkflowHistoryController | undefined,
+  workflow: WorkflowExecution,
   getLoadError: () => Error | NetworkError | undefined,
 ): TimelineRunStatus {
-  if (controller.fetchComplete) {
+  if (controller?.fetchComplete) {
     return { kind: 'loaded' };
   }
-  const { descMinId, totalExpectedEvents } = controller;
-  if (controller.loading) {
+  const descMinId = controller?.descMinId ?? 0;
+  const totalExpectedEvents =
+    controller?.totalExpectedEvents || Number(workflow.historyEvents) || 0;
+  if (!controller || controller.loading) {
     return { kind: 'loading', descMinId, totalExpectedEvents };
   }
   return {
@@ -68,57 +76,58 @@ function controllerStatus(
 }
 
 interface ControllerTimelineRunOptions {
+  identity: WorkflowExecutionIdentity;
+  getController: () => WorkflowHistoryController | undefined;
+  getWorkflow: () => WorkflowExecution;
   getLoadError?: () => Error | NetworkError | undefined;
 }
 
 /**
- * Create once per controller: rows are cached against the returned object.
- * `getLoadError` reports a load that failed for good; the controller's own
- * error is also set between retries.
+ * Reads whichever controller `getController` returns. Without one, the Run is
+ * loading and has no history yet. `getLoadError` reports a load that failed
+ * for good; the controller's own error is also set between retries.
  */
-export function createControllerTimelineRun(
-  controller: WorkflowHistoryController,
-  getWorkflow: () => WorkflowExecution,
-  { getLoadError = () => undefined }: ControllerTimelineRunOptions = {},
-): TimelineRun {
-  const { history } = controller;
+export function createControllerTimelineRun({
+  identity,
+  getController,
+  getWorkflow,
+  getLoadError = () => undefined,
+}: ControllerTimelineRunOptions): TimelineRun {
+  const historyOf = () => getController()?.history;
   return {
-    get runId() {
-      return controller.workflowExecutionIdentity.runId;
-    },
+    runId: identity.runId,
+    identity,
     get workflow() {
       return getWorkflow();
     },
-    get identity() {
-      return controller.workflowExecutionIdentity;
-    },
     get status() {
-      return controllerStatus(controller, getLoadError);
+      return controllerStatus(getController(), getWorkflow(), getLoadError);
     },
     get lazyGroups() {
-      return history.lazyGroupsWithoutWorkflowTasks;
+      return historyOf()?.lazyGroupsWithoutWorkflowTasks ?? NO_LAZY_GROUPS;
     },
     get latestEventTimeMs() {
-      return history.latestEventTimeMs;
+      return historyOf()?.latestEventTimeMs;
     },
     get firstEventTime() {
-      return history.events[0]?.eventTime;
+      return historyOf()?.events[0]?.eventTime;
     },
     get workflowTaskFailedEvent() {
-      return history.workflowTaskFailedEvent;
+      return historyOf()?.workflowTaskFailedEvent;
     },
     get timelineEventGroups() {
-      return history.timelineEventGroups;
+      return historyOf()?.timelineEventGroups ?? NO_TIMELINE_EVENT_GROUPS;
     },
     get eventGroupOptions() {
-      return history.eventGroupOptions;
+      return historyOf()?.eventGroupOptions ?? NO_EVENT_GROUP_OPTIONS;
     },
     get hasUserDefinedEventGroups() {
-      return history.hasUserDefinedEventGroups;
+      return historyOf()?.hasUserDefinedEventGroups ?? false;
     },
-    eventGroupMatcher: (keys) => history.eventGroupMatcher(keys),
-    materializeGroup: (group) => history.materializeGroup(group),
-    resume: () => controller.resume(),
+    eventGroupMatcher: (keys) => historyOf()?.eventGroupMatcher(keys),
+    materializeGroup: (group) =>
+      historyOf()?.materializeGroup(group) ?? materializeGroup(group),
+    resume: () => getController()?.resume(),
   };
 }
 

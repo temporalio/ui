@@ -9,7 +9,7 @@ import type { CardLoad, ChainRun, RunCardSummary } from './types';
  */
 export class RunCard {
   controller = $state.raw<WorkflowHistoryController | undefined>();
-  timelineRun = $state.raw<TimelineRun | undefined>();
+  timelineRun: TimelineRun | undefined;
   loadState = $state.raw<CardLoad | undefined>();
   summary = $state.raw<RunCardSummary | undefined>();
   firstEventSeen = false;

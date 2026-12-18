@@ -994,6 +994,31 @@ describe('WorkflowExecutionChain', () => {
         expect(chain.cardLoads.get('run-3')).toEqual({ status: 'queued' });
       });
 
+      it('gives a queued range Run a loading timeline Run that reads its history once it loads', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(8));
+        const chain = track(await loadChain(server));
+
+        chain.prioritizeRange(runIds(8).slice(3));
+        await settle();
+
+        const timelineRun = chain.timelineRunOf('run-4');
+        expect(chain.cardLoads.get('run-4')).toEqual({ status: 'queued' });
+        expect(timelineRun?.status.kind).toBe('loading');
+        expect(timelineRun?.lazyGroups).toEqual([]);
+
+        await finishLoad('run-7');
+        await finishLoad('run-6');
+        await finishLoad('run-5');
+
+        expect(chain.cardLoads.get('run-4')).toEqual({ status: 'loading' });
+        expect(chain.timelineRunOf('run-4')).toBe(timelineRun);
+        expect(timelineRun?.lazyGroups).toBe(
+          server.controllers.get('run-4')!.history
+            .lazyGroupsWithoutWorkflowTasks,
+        );
+      });
+
       it('holds the background until every range Run shows something', async () => {
         server.holdLoads = true;
         server.addChain(runIds(8));
@@ -1094,23 +1119,23 @@ describe('WorkflowExecutionChain', () => {
         expect(chain.controllers.has('run-3')).toBe(true);
       });
 
-      it('gives a released Run a new timeline Run when it loads again', async () => {
+      it("reads a released Run's new history when it loads again", async () => {
         const chain = await loadTwentyCards();
-        const keptTimelineRun = chain.timelineRunOf('run-21');
-
-        expect(keptTimelineRun).toBeDefined();
-        expect(chain.timelineRunOf('run-21')).toBe(keptTimelineRun);
-        expect(chain.timelineRunOf('run-3')).toBeUndefined();
+        const timelineRun = chain.timelineRunOf('run-3');
+        expect(timelineRun?.status.kind).toBe('loading');
+        expect(timelineRun?.lazyGroups).toEqual([]);
 
         chain.prioritizeRange(['run-3']);
         await settle();
 
-        const reloadedTimelineRun = chain.timelineRunOf('run-3');
-        expect(reloadedTimelineRun).toBeDefined();
-        expect(reloadedTimelineRun?.workflow).toBe(
+        expect(chain.timelineRunOf('run-3')).toBe(timelineRun);
+        expect(timelineRun?.lazyGroups).toBe(
+          server.controllers.get('run-3')!.history
+            .lazyGroupsWithoutWorkflowTasks,
+        );
+        expect(timelineRun?.workflow).toBe(
           chain.runs.find((run) => run.runId === 'run-3')?.workflow,
         );
-        expect(chain.timelineRunOf('run-3')).toBe(reloadedTimelineRun);
       });
 
       it('keeps a Run that was in the range over the least recently used', async () => {

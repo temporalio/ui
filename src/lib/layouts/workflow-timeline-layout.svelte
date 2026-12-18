@@ -44,10 +44,11 @@
   const initialWorkflow = $workflowRun.workflow;
   const timelineRuns: TimelineRun[] = initialWorkflow
     ? [
-        createControllerTimelineRun(
-          historyController,
-          () => workflow ?? initialWorkflow,
-        ),
+        createControllerTimelineRun({
+          identity: historyController.workflowExecutionIdentity,
+          getController: () => historyController,
+          getWorkflow: () => workflow ?? initialWorkflow,
+        }),
       ]
     : [];
 

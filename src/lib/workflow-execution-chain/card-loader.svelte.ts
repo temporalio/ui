@@ -101,13 +101,25 @@ export class CardLoader {
     return card?.controller?.closeEvent ?? card?.summary?.closeEvent;
   }
 
-  /** A Run whose history is reloaded gets a new one. */
   timelineRunOf(runId: string): TimelineRun | undefined {
     const record = this._context.records.get(runId);
     if (!record?.run) {
       return undefined;
     }
+    record.card.timelineRun ??= this._createTimelineRun(record);
     return record.card.timelineRun;
+  }
+
+  private _createTimelineRun(record: RunRecord): TimelineRun {
+    const { namespace, workflowId } = this._context.identity;
+    const { card } = record;
+    return createControllerTimelineRun({
+      identity: { namespace, workflowId, runId: record.runId },
+      getController: () => card.controller,
+      getWorkflow: () => workflowOf(record),
+      getLoadError: () =>
+        card.loadState?.status === 'error' ? card.loadState.error : undefined,
+    });
   }
 
   sdkInfoOf(runId: string): RunCardSummary['sdkInfo'] | undefined {
@@ -341,7 +353,6 @@ export class CardLoader {
     }
     card.summary = summarizeHistory(controller);
     card.controller = undefined;
-    card.timelineRun = undefined;
     controller.dispose();
     this._recentlyUsedRunIds = this._recentlyUsedRunIds.filter(
       (usedRunId) => usedRunId !== runId,
@@ -363,16 +374,6 @@ export class CardLoader {
       },
     );
     record.card.controller = controller;
-    record.card.timelineRun = createControllerTimelineRun(
-      controller,
-      () => workflowOf(record),
-      {
-        getLoadError: () => {
-          const loadState = record.card.loadState;
-          return loadState?.status === 'error' ? loadState.error : undefined;
-        },
-      },
-    );
     return controller;
   }
 
