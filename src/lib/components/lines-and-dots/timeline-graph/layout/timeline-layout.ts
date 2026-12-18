@@ -353,13 +353,12 @@ export class TimelineLayout {
     const endVisible = this._countRowsAbove(bandTop + bandHeight, {
       includeRowAtY: true,
     });
-    if (firstVisible >= endVisible) {
+    const start = Math.max(0, firstVisible - overscan);
+    const end = Math.min(rowCount, endVisible + overscan);
+    if (start >= end) {
       return [0, 0];
     }
-    return [
-      Math.max(0, firstVisible - overscan),
-      Math.min(rowCount, endVisible + overscan),
-    ];
+    return [start, end];
   }
 
   /** How many rows have their center line above `y` (or at it, if included). */

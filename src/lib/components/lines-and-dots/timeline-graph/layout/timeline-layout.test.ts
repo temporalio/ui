@@ -452,6 +452,25 @@ describe('TimelineLayout getWindowBounds', () => {
     ).toEqual([6, 21]);
   });
 
+  it('mounts the overscan rows next to a band that shows no rows', () => {
+    const layout = new TimelineLayout({ rowCount: 100, runSections: ONE_RUN });
+
+    expect(
+      layout.getWindowBounds({
+        bandTop: -10 * H,
+        bandHeight: 5 * H,
+        overscan: 12,
+      }),
+    ).toEqual([0, 12]);
+    expect(
+      layout.getWindowBounds({
+        bandTop: 200 * H,
+        bandHeight: 5 * H,
+        overscan: 12,
+      }),
+    ).toEqual([88, 100]);
+  });
+
   it('skips the loading gap', () => {
     const layout = new TimelineLayout({
       rowCount: 20,
