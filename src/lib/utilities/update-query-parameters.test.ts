@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import {
   gotoOptions,
@@ -223,7 +223,7 @@ describe('updateQueryParameters with custom base path', () => {
   });
 
   it('should not duplicate the base path in the url', () => {
-    const url = new URL(`https://temporal.io/${base}/namespaces`);
+    const url = new URL(`https://temporal.io/${basePath()}/namespaces`);
     const parameter = 'parameter';
     const value = 'value';
 
@@ -231,23 +231,23 @@ describe('updateQueryParameters with custom base path', () => {
 
     const [href] = goto.mock.calls[0];
 
-    expect(href).toBe(`/${base}/namespaces?parameter=value`);
+    expect(href).toBe(`/${basePath()}/namespaces?parameter=value`);
   });
 
   it('should not duplicate the base path when no value is provided', () => {
-    const url = new URL(`https://temporal.io/${base}/namespaces`);
+    const url = new URL(`https://temporal.io/${basePath()}/namespaces`);
     const parameter = 'parameter';
 
     updateQueryParameters({ parameter, url, goto });
 
     const [href] = goto.mock.calls[0];
 
-    expect(href).toBe(`/${base}/namespaces`);
+    expect(href).toBe(`/${basePath()}/namespaces`);
   });
 
   it('should not duplicate the base path when updating existing params', () => {
     const url = new URL(
-      `https://temporal.io/${base}/namespaces?parameter=oldvalue`,
+      `https://temporal.io/${basePath()}/namespaces?parameter=oldvalue`,
     );
     const parameter = 'parameter';
     const value = 'newvalue';
@@ -256,7 +256,7 @@ describe('updateQueryParameters with custom base path', () => {
 
     const [href] = goto.mock.calls[0];
 
-    expect(href).toBe(`/${base}/namespaces?parameter=newvalue`);
+    expect(href).toBe(`/${basePath()}/namespaces?parameter=newvalue`);
   });
 });
 
@@ -266,29 +266,29 @@ describe('updateMultipleQueryParameters with custom base path', () => {
   });
 
   it('should not duplicate the base path in the url', () => {
-    const url = new URL(`https://temporal.io/${base}/namespaces`);
+    const url = new URL(`https://temporal.io/${basePath()}/namespaces`);
     const parameters = [{ parameter: 'parameter', value: 'value' }];
 
     updateMultipleQueryParameters({ parameters, url, goto });
 
     const [href] = goto.mock.calls[0];
 
-    expect(href).toBe(`/${base}/namespaces?parameter=value`);
+    expect(href).toBe(`/${basePath()}/namespaces?parameter=value`);
   });
 
   it('should not duplicate the base path when no value is provided', () => {
-    const url = new URL(`https://temporal.io/${base}/namespaces`);
+    const url = new URL(`https://temporal.io/${basePath()}/namespaces`);
     const parameters = [{ parameter: 'parameter' }];
 
     updateMultipleQueryParameters({ parameters, url, goto });
 
     const [href] = goto.mock.calls[0];
 
-    expect(href).toBe(`/${base}/namespaces`);
+    expect(href).toBe(`/${basePath()}/namespaces`);
   });
 
   it('should not duplicate the base path with multiple parameters', () => {
-    const url = new URL(`https://temporal.io/${base}/namespaces`);
+    const url = new URL(`https://temporal.io/${basePath()}/namespaces`);
     const parameters = [
       { parameter: 'A', value: 'value1' },
       { parameter: 'B', value: 'value2' },
@@ -298,12 +298,12 @@ describe('updateMultipleQueryParameters with custom base path', () => {
 
     const [href] = goto.mock.calls[0];
 
-    expect(href).toBe(`/${base}/namespaces?A=value1&B=value2`);
+    expect(href).toBe(`/${basePath()}/namespaces?A=value1&B=value2`);
   });
 
   it('should not duplicate the base path when updating existing params', () => {
     const url = new URL(
-      `https://temporal.io/${base}/namespaces?parameter=oldvalue&other=value`,
+      `https://temporal.io/${basePath()}/namespaces?parameter=oldvalue&other=value`,
     );
     const parameters = [{ parameter: 'parameter', value: 'newvalue' }];
 
@@ -311,7 +311,9 @@ describe('updateMultipleQueryParameters with custom base path', () => {
 
     const [href] = goto.mock.calls[0];
 
-    expect(href).toBe(`/${base}/namespaces?other=value&parameter=newvalue`);
+    expect(href).toBe(
+      `/${basePath()}/namespaces?other=value&parameter=newvalue`,
+    );
   });
 });
 

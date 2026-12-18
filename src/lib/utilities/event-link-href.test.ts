@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import { getEventLinkHref } from './event-link-href';
 
@@ -19,7 +19,7 @@ describe('getEventLinkHref', () => {
 
     const result = getEventLinkHref(link);
     expect(result).toBe(
-      `${base}/namespaces/test-ns/workflows/test-wf/test-run/history/events/42`,
+      `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/history/events/42`,
     );
   });
 
@@ -37,7 +37,7 @@ describe('getEventLinkHref', () => {
 
     const result = getEventLinkHref(link);
     expect(result).toBe(
-      `${base}/namespaces/test-ns/workflows/test-wf/test-run/history/events/1`,
+      `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/history/events/1`,
     );
   });
 
@@ -55,7 +55,7 @@ describe('getEventLinkHref', () => {
 
     const result = getEventLinkHref(link);
     expect(result).toBe(
-      `${base}/namespaces/test-ns/workflows/test-wf/test-run/history/events/req-123`,
+      `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/history/events/req-123`,
     );
   });
 
@@ -70,7 +70,7 @@ describe('getEventLinkHref', () => {
 
     const result = getEventLinkHref(link);
     expect(result).toBe(
-      `${base}/namespaces/test-ns/workflows/test-wf/test-run/timeline`,
+      `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/timeline`,
     );
   });
 
@@ -92,7 +92,7 @@ describe('getEventLinkHref', () => {
 
     const result = getEventLinkHref(link);
     expect(result).toBe(
-      `${base}/namespaces/test-ns/workflows/test-wf/test-run/history/events/99`,
+      `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/history/events/99`,
     );
   });
 
@@ -111,7 +111,7 @@ describe('getEventLinkHref', () => {
 
     const result = getEventLinkHref(link);
     expect(result).toBe(
-      `${base}/namespaces/test-ns/nexus-operations/operation-1/run-1/callbacks?requestId=req-1`,
+      `${basePath()}/namespaces/test-ns/nexus-operations/operation-1/run-1/callbacks?requestId=req-1`,
     );
   });
 });

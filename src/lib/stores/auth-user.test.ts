@@ -2,7 +2,7 @@ import { get } from 'svelte/store';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import {
   authUser,
@@ -40,7 +40,7 @@ describe('auth-user logout', () => {
     await logout();
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      `http://localhost:8233${base}/auth/logout`,
+      `http://localhost:8233${basePath()}/auth/logout`,
       {
         method: 'GET',
         credentials: 'include',
@@ -48,7 +48,7 @@ describe('auth-user logout', () => {
       },
     );
     expect(getAuthUser()).toEqual({});
-    expect(window.location.assign).toHaveBeenCalledWith(`${base}/`);
+    expect(window.location.assign).toHaveBeenCalledWith(`${basePath()}/`);
   });
 
   it('should clear local auth state even when the logout request fails', async () => {
@@ -57,7 +57,7 @@ describe('auth-user logout', () => {
     await logout();
 
     expect(getAuthUser()).toEqual({});
-    expect(window.location.assign).toHaveBeenCalledWith(`${base}/`);
+    expect(window.location.assign).toHaveBeenCalledWith(`${basePath()}/`);
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import {
   fetchAllWorkflows,
@@ -37,7 +37,7 @@ describe('workflow service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/test/workflows`,
+        `${origin}${basePath()}/api/v1/namespaces/test/workflows`,
         {
           handleError: expect.any(Function),
           onError: expect.any(Function),
@@ -57,7 +57,7 @@ describe('workflow service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/test/workflows`,
+        `${origin}${basePath()}/api/v1/namespaces/test/workflows`,
         {
           params: {
             query: `WorkflowId="${workflowId}"`,

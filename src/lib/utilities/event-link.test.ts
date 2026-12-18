@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import {
   eventLinkTargetTypeLabel,
@@ -26,16 +26,16 @@ describe('toEventLinkView', () => {
       variant: 'workflowEvent',
       label: 'Workflow Link',
       value: 'test-wf/test-run/history/events/42',
-      href: `${base}/namespaces/test-ns/workflows/test-wf/test-run/history/events/42`,
+      href: `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/history/events/42`,
       namespace: {
         label: 'Namespace Link',
         value: 'test-ns',
-        href: `${base}/namespaces/test-ns`,
+        href: `${basePath()}/namespaces/test-ns`,
       },
       event: {
         label: 'Handler Event',
         value: 'NexusOperationScheduled (42)',
-        href: `${base}/namespaces/test-ns/workflows/test-wf/test-run/history/events/42`,
+        href: `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/history/events/42`,
       },
     });
   });
@@ -60,7 +60,7 @@ describe('toEventLinkView', () => {
     expect(view.namespace?.label).toBe('Caller Namespace');
     expect(view.event?.label).toBe('Caller Event');
     expect(view.event?.href).toBe(
-      `${base}/namespaces/caller-ns/workflows/caller-wf/caller-run/history/events/7`,
+      `${basePath()}/namespaces/caller-ns/workflows/caller-wf/caller-run/history/events/7`,
     );
   });
 
@@ -78,7 +78,7 @@ describe('toEventLinkView', () => {
     });
 
     expect(view.href).toBe(
-      `${base}/namespaces/test-ns/workflows/test-wf/test-run/history/events/req-123`,
+      `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/history/events/req-123`,
     );
     expect(view.event?.value).toBe('NexusOperationCompleted req-123');
   });
@@ -95,7 +95,7 @@ describe('toEventLinkView', () => {
     expect(view).toMatchObject({
       variant: 'workflowEvent',
       value: 'test-wf/test-run/timeline',
-      href: `${base}/namespaces/test-ns/workflows/test-wf/test-run/timeline`,
+      href: `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/timeline`,
     });
     expect(view.event).toBeUndefined();
   });
@@ -114,11 +114,11 @@ describe('toEventLinkView', () => {
       variant: 'workflow',
       label: 'Workflow Link',
       value: 'test-wf/test-run/timeline',
-      href: `${base}/namespaces/test-ns/workflows/test-wf/test-run/timeline`,
+      href: `${basePath()}/namespaces/test-ns/workflows/test-wf/test-run/timeline`,
       namespace: {
         label: 'Namespace Link',
         value: 'test-ns',
-        href: `${base}/namespaces/test-ns`,
+        href: `${basePath()}/namespaces/test-ns`,
       },
     });
     expect(view.event).toBeUndefined();
@@ -137,7 +137,7 @@ describe('toEventLinkView', () => {
       variant: 'nexusOperation',
       label: 'Standalone Nexus Operation Link',
       value: 'operation-1',
-      href: `${base}/namespaces/test-ns/nexus-operations/operation-1/run-1/details`,
+      href: `${basePath()}/namespaces/test-ns/nexus-operations/operation-1/run-1/details`,
     });
   });
 
@@ -157,11 +157,11 @@ describe('toEventLinkView', () => {
       variant: 'nexusOperation',
       label: 'Caller Event',
       value: 'operation-1',
-      href: `${base}/namespaces/caller-ns/nexus-operations/operation-1/run-1/details`,
+      href: `${basePath()}/namespaces/caller-ns/nexus-operations/operation-1/run-1/details`,
       namespace: {
         label: 'Caller Namespace',
         value: 'caller-ns',
-        href: `${base}/namespaces/caller-ns`,
+        href: `${basePath()}/namespaces/caller-ns`,
       },
     });
   });
@@ -179,11 +179,11 @@ describe('toEventLinkView', () => {
       variant: 'activity',
       label: 'Standalone Activity Link',
       value: 'activity-1',
-      href: `${base}/namespaces/test-ns/activities/activity-1/run-1/details`,
+      href: `${basePath()}/namespaces/test-ns/activities/activity-1/run-1/details`,
       namespace: {
         label: 'Namespace Link',
         value: 'test-ns',
-        href: `${base}/namespaces/test-ns`,
+        href: `${basePath()}/namespaces/test-ns`,
       },
     });
     expect(eventLinkTargetTypeLabel(view.variant)).toBe('Standalone Activity');
@@ -203,7 +203,7 @@ describe('toEventLinkView', () => {
       variant: 'batchJob',
       label: 'Job ID',
       value: 'job-1',
-      href: `${base}/namespaces/test-ns/batch-operations/job-1`,
+      href: `${basePath()}/namespaces/test-ns/batch-operations/job-1`,
     });
   });
 
@@ -263,11 +263,11 @@ describe('toEventLinkView', () => {
         variant: 'callback',
         label: 'Callback Link',
         value: 'source-id',
-        href: `${base}/namespaces/source-ns/nexus-operations/source-id/source-run/callbacks?requestId=callback-request`,
+        href: `${basePath()}/namespaces/source-ns/nexus-operations/source-id/source-run/callbacks?requestId=callback-request`,
         namespace: {
           label: 'Namespace Link',
           value: 'source-ns',
-          href: `${base}/namespaces/source-ns`,
+          href: `${basePath()}/namespaces/source-ns`,
         },
       });
     });
@@ -276,7 +276,7 @@ describe('toEventLinkView', () => {
       const view = toEventLinkView(callbackLink('EXECUTION_TYPE_ACTIVITY'));
 
       expect(view.href).toBe(
-        `${base}/namespaces/source-ns/activities/source-id/source-run/details`,
+        `${basePath()}/namespaces/source-ns/activities/source-id/source-run/details`,
       );
     });
 
@@ -284,7 +284,7 @@ describe('toEventLinkView', () => {
       const view = toEventLinkView(callbackLink('EXECUTION_TYPE_WORKFLOW'));
 
       expect(view.href).toBe(
-        `${base}/namespaces/source-ns/workflows/source-id/source-run/timeline?requestId=callback-request`,
+        `${basePath()}/namespaces/source-ns/workflows/source-id/source-run/timeline?requestId=callback-request`,
       );
     });
 
@@ -296,7 +296,7 @@ describe('toEventLinkView', () => {
       );
 
       expect(view.href).toBe(
-        `${base}/namespaces/source-ns/workflows/source-id/source-run/timeline?requestId=callback-request&updateId=update-1`,
+        `${basePath()}/namespaces/source-ns/workflows/source-id/source-run/timeline?requestId=callback-request&updateId=update-1`,
       );
     });
 
@@ -308,7 +308,7 @@ describe('toEventLinkView', () => {
       );
 
       expect(view.href).toBe(
-        `${base}/namespaces/source-ns/workflows/source-id/source-run/timeline?requestId=callback-request`,
+        `${basePath()}/namespaces/source-ns/workflows/source-id/source-run/timeline?requestId=callback-request`,
       );
     });
 
@@ -318,7 +318,7 @@ describe('toEventLinkView', () => {
       );
 
       expect(view.href).toBe(
-        `${base}/namespaces/source-ns/nexus-operations/source-id/source-run/callbacks`,
+        `${basePath()}/namespaces/source-ns/nexus-operations/source-id/source-run/callbacks`,
       );
     });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import { fetchNamespaces } from './namespaces-service';
 import { namespaces, namespacesLoading } from '../stores/namespaces';
@@ -50,7 +50,7 @@ describe('fetchNamespaces', () => {
 
     await fetchNamespaces({ runtimeEnvironment: { isCloud: false } }, request);
     expect(request).toHaveBeenCalledWith(
-      `${origin}${base}/api/v1/namespaces?`,
+      `${origin}${basePath()}/api/v1/namespaces?`,
       {
         headers: {
           'Caller-Type': 'operator',

@@ -1,4 +1,4 @@
-export const base = '/temporal';
+const base = '/temporal';
 
 // A mock function for resolve from $app/paths: https://svelte.dev/docs/kit/$app-paths#resolve
 export const resolve = (route: string, params?: Record<string, string>) => {

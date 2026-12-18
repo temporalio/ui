@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import { routeForApi } from './route-for-api';
 import { getApiOrigin } from '../utilities/get-api-origin';
@@ -18,49 +18,49 @@ describe('routeForApi', () => {
   it('should return a route for workflow', () => {
     const route = routeForApi('workflow', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow`,
     );
   });
 
   it('should return a route for events', () => {
     const route = routeForApi('events.ascending', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow/history`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow/history`,
     );
   });
 
   it('should return a route for events', () => {
     const route = routeForApi('events.descending', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow/history-reverse`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow/history-reverse`,
     );
   });
 
   it('should return a route for task-queue', () => {
     const route = routeForApi('task-queue', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/task-queues/queue`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/task-queues/queue`,
     );
   });
 
   it('should return a route for cluster', () => {
     const route = routeForApi('cluster');
-    expect(route).toBe(`${origin}${base}/api/v1/cluster-info`);
+    expect(route).toBe(`${origin}${basePath()}/api/v1/cluster-info`);
   });
 
   it('should return a route for settings', () => {
     const route = routeForApi('settings');
-    expect(route).toBe(`${origin}${base}/api/v1/settings`);
+    expect(route).toBe(`${origin}${basePath()}/api/v1/settings`);
   });
 
   it('should return a route for the private UI extension registry', () => {
     const route = routeForApi('ui-extensions');
-    expect(route).toBe(`${origin}${base}/api/v1/ui-extensions`);
+    expect(route).toBe(`${origin}${basePath()}/api/v1/ui-extensions`);
   });
 
   it('should return a route for user', () => {
     const route = routeForApi('user');
-    expect(route).toBe(`${origin}${base}/api/v1/me`);
+    expect(route).toBe(`${origin}${basePath()}/api/v1/me`);
   });
 
   it('should return a route for workflow', () => {
@@ -71,7 +71,7 @@ describe('routeForApi', () => {
 
     const route = routeForApi('workflow', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow`,
     );
   });
 
@@ -84,7 +84,7 @@ describe('routeForApi', () => {
 
     const route = routeForApi('workflow', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow`,
     );
   });
 
@@ -97,28 +97,28 @@ describe('routeForApi', () => {
 
     const route = routeForApi('workflow', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow`,
     );
   });
 
   it('should return a route for workflow.terminate', () => {
     const route = routeForApi('workflow.terminate', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow/terminate`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow/terminate`,
     );
   });
 
   it('should return a route for workflow.cancel', () => {
     const route = routeForApi('workflow.cancel', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow/cancel`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow/cancel`,
     );
   });
 
   it('should return a route for workflow.reset', () => {
     const route = routeForApi('workflow.reset', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow/reset`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow/reset`,
     );
   });
 
@@ -132,7 +132,7 @@ describe('routeForApi', () => {
 
     const route = routeForApi('workflow.signal', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow/signal/signalName`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow/signal/signalName`,
     );
   });
 
@@ -143,7 +143,7 @@ describe('routeForApi', () => {
 
     const route = routeForApi('schedules', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/schedules`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/schedules`,
     );
   });
 
@@ -155,7 +155,7 @@ describe('routeForApi', () => {
 
     const route = routeForApi('schedule', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/schedules/scheduleName`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/schedules/scheduleName`,
     );
   });
 
@@ -167,7 +167,7 @@ describe('routeForApi', () => {
 
     const route = routeForApi('schedule.edit', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/schedules/scheduleName/update`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/schedules/scheduleName/update`,
     );
   });
 
@@ -179,7 +179,7 @@ describe('routeForApi', () => {
 
     const route = routeForApi('schedule.patch', parameters);
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/schedules/scheduleName/patch`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/schedules/scheduleName/patch`,
     );
   });
 });
@@ -192,7 +192,7 @@ describe('worker deployment version API routes', () => {
       buildId: 'build-1',
     });
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/worker-deployment-versions/my-deployment/build-1`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/worker-deployment-versions/my-deployment/build-1`,
     );
   });
 
@@ -202,7 +202,7 @@ describe('worker deployment version API routes', () => {
       deploymentName: 'my-deployment',
     });
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/worker-deployment-versions/my-deployment`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/worker-deployment-versions/my-deployment`,
     );
   });
 
@@ -213,7 +213,7 @@ describe('worker deployment version API routes', () => {
       buildId: 'build-1',
     });
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/worker-deployment-versions/my-deployment/build-1/update-compute-config`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/worker-deployment-versions/my-deployment/build-1/update-compute-config`,
     );
   });
 
@@ -227,7 +227,7 @@ describe('worker deployment version API routes', () => {
       },
     );
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/worker-deployment-versions/my-deployment/build-1/validate-compute-config`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/worker-deployment-versions/my-deployment/build-1/validate-compute-config`,
     );
   });
 
@@ -237,7 +237,7 @@ describe('worker deployment version API routes', () => {
       deploymentName: 'my-deployment',
     });
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/worker-deployments/my-deployment/set-current-version`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/worker-deployments/my-deployment/set-current-version`,
     );
   });
 });
@@ -249,7 +249,7 @@ describe('API Request Encoding', () => {
       workflowId: 'workflow#with#hashes',
     });
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/namespace/workflows/workflow%23with%23hashes`,
+      `${origin}${basePath()}/api/v1/namespaces/namespace/workflows/workflow%23with%23hashes`,
     );
   });
 
@@ -262,7 +262,7 @@ describe('API Request Encoding', () => {
         'temporal.canary.cron-workflow.sanity-2022-05-02T16:03:11-06:00/workflow.advanced-visibility.scan',
     });
     expect(route).toBe(
-      `${origin}${base}/api/v1/namespaces/canary/workflows/temporal.canary.cron-workflow.sanity-2022-05-02T16%3A03%3A11-06%3A00%2Fworkflow.advanced-visibility.scan`,
+      `${origin}${basePath()}/api/v1/namespaces/canary/workflows/temporal.canary.cron-workflow.sanity-2022-05-02T16%3A03%3A11-06%3A00%2Fworkflow.advanced-visibility.scan`,
     );
   });
 });

@@ -2,7 +2,7 @@ import { writable } from 'svelte/store';
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import {
   batchCancelWorkflows,
@@ -61,7 +61,7 @@ describe('Batch Service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledTimes(2);
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+        `${origin}${basePath()}/api/v1/namespaces/default/batch-operations/xxx`,
         {
           notifyOnError: false,
           options: {
@@ -83,7 +83,7 @@ describe('Batch Service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledTimes(2);
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+        `${origin}${basePath()}/api/v1/namespaces/default/batch-operations/xxx`,
         {
           notifyOnError: false,
           options: {
@@ -113,7 +113,7 @@ describe('Batch Service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledTimes(2);
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+        `${origin}${basePath()}/api/v1/namespaces/default/batch-operations/xxx`,
         {
           notifyOnError: false,
           options: {
@@ -135,7 +135,7 @@ describe('Batch Service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledTimes(2);
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+        `${origin}${basePath()}/api/v1/namespaces/default/batch-operations/xxx`,
         {
           notifyOnError: false,
           options: {
@@ -168,7 +168,7 @@ describe('Batch Service', () => {
       });
 
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+        `${origin}${basePath()}/api/v1/namespaces/default/batch-operations/xxx`,
         {
           notifyOnError: false,
           options: {
@@ -189,7 +189,7 @@ describe('Batch Service', () => {
       });
 
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+        `${origin}${basePath()}/api/v1/namespaces/default/batch-operations/xxx`,
         {
           notifyOnError: false,
           options: {

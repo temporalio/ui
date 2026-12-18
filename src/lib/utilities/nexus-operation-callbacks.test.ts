@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { base } from '$app/paths';
-
 import type { EventLink } from '$lib/types';
 import { toEventLinkView } from '$lib/utilities/event-link';
+import { basePath } from '$lib/utilities/resolve-path';
 import { routeForWorkflow } from '$lib/utilities/route-for';
 
 import {
@@ -139,7 +138,7 @@ describe('callbackTargetHref', () => {
 
   it('uses the link view href for other link types', () => {
     expect(hrefFor({ batchJob: { jobId: 'job-1' } })).toBe(
-      `${base}/namespaces/default/batch-operations/job-1`,
+      `${basePath()}/namespaces/default/batch-operations/job-1`,
     );
   });
 });
@@ -157,7 +156,7 @@ describe('callbackTargetEvent', () => {
       ),
     ).toEqual({
       label: 'WorkflowExecutionUpdateAccepted (8)',
-      href: `${base}/namespaces/default/workflows/wf/run/history/events/8`,
+      href: `${basePath()}/namespaces/default/workflows/wf/run/history/events/8`,
     });
   });
 

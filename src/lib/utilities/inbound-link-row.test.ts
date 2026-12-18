@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { base } from '$app/paths';
-
 import type { EventLink } from '$lib/types';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import { toInboundLinkRow } from './inbound-link-row';
 
@@ -36,16 +35,16 @@ describe('toInboundLinkRow', () => {
     expect(row.callerEvent).toEqual({
       label: 'Caller Event',
       value: 'NexusOperationScheduled (5)',
-      href: `${base}/namespaces/caller-ns/workflows/caller-wf/caller-run/history/events/5`,
+      href: `${basePath()}/namespaces/caller-ns/workflows/caller-wf/caller-run/history/events/5`,
     });
     expect(row.callerExecution).toEqual({
       value: 'caller-wf',
-      href: `${base}/namespaces/caller-ns/workflows/caller-wf/caller-run/timeline`,
+      href: `${basePath()}/namespaces/caller-ns/workflows/caller-wf/caller-run/timeline`,
       typeLabel: 'Workflow Execution',
     });
     expect(row.callerNamespace).toMatchObject({
       value: 'caller-ns',
-      href: `${base}/namespaces/caller-ns`,
+      href: `${basePath()}/namespaces/caller-ns`,
     });
   });
 
@@ -69,7 +68,7 @@ describe('toInboundLinkRow', () => {
     expect(row.callerEvent).toEqual({
       label: 'Caller Event',
       value: 'SignalWithStartWorkflowExecution',
-      href: `${base}/namespaces/caller-ns/workflows/caller-wf/caller-run/history/events/5`,
+      href: `${basePath()}/namespaces/caller-ns/workflows/caller-wf/caller-run/history/events/5`,
     });
   });
 
@@ -85,7 +84,7 @@ describe('toInboundLinkRow', () => {
     expect(row.callerEvent).toBeUndefined();
     expect(row.callerExecution).toEqual({
       value: 'caller-wf',
-      href: `${base}/namespaces/caller-ns/workflows/caller-wf/caller-run/timeline`,
+      href: `${basePath()}/namespaces/caller-ns/workflows/caller-wf/caller-run/timeline`,
       typeLabel: 'Workflow Execution',
     });
   });
@@ -102,7 +101,7 @@ describe('toInboundLinkRow', () => {
     expect(row.callerEvent).toBeUndefined();
     expect(row.callerExecution).toEqual({
       value: 'caller-op',
-      href: `${base}/namespaces/caller-ns/nexus-operations/caller-op/caller-run/details`,
+      href: `${basePath()}/namespaces/caller-ns/nexus-operations/caller-op/caller-run/details`,
       typeLabel: 'Standalone Nexus Operation',
     });
   });
@@ -115,11 +114,11 @@ describe('toInboundLinkRow', () => {
     expect(row.callerEvent).toEqual({
       label: 'Caller Event',
       value: 'callback-request',
-      href: `${base}/namespaces/caller-ns/nexus-operations/caller-id/caller-run/callbacks?requestId=callback-request`,
+      href: `${basePath()}/namespaces/caller-ns/nexus-operations/caller-id/caller-run/callbacks?requestId=callback-request`,
     });
     expect(row.callerExecution).toEqual({
       value: 'caller-id',
-      href: `${base}/namespaces/caller-ns/nexus-operations/caller-id/caller-run/details`,
+      href: `${basePath()}/namespaces/caller-ns/nexus-operations/caller-id/caller-run/details`,
       typeLabel: 'Standalone Nexus Operation',
     });
     expect(row.callerNamespace).toMatchObject({ value: 'caller-ns' });
@@ -130,7 +129,7 @@ describe('toInboundLinkRow', () => {
 
     expect(row.callerExecution).toEqual({
       value: 'caller-id',
-      href: `${base}/namespaces/caller-ns/workflows/caller-id/caller-run/timeline`,
+      href: `${basePath()}/namespaces/caller-ns/workflows/caller-id/caller-run/timeline`,
       typeLabel: 'Workflow Execution',
     });
   });
@@ -140,7 +139,7 @@ describe('toInboundLinkRow', () => {
 
     expect(row.callerExecution).toEqual({
       value: 'caller-id',
-      href: `${base}/namespaces/caller-ns/activities/caller-id/caller-run/details`,
+      href: `${basePath()}/namespaces/caller-ns/activities/caller-id/caller-run/details`,
       typeLabel: 'Standalone Activity',
     });
   });

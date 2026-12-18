@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import {
   buildAgentCoreComputeConfig,
@@ -59,7 +59,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployments`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployments`,
         expect.objectContaining({
           params: {
             pageSize: '50',
@@ -80,7 +80,7 @@ describe('deployments service', () => {
       await fn(100, '');
 
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployments`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployments`,
         expect.objectContaining({
           params: {
             pageSize: '100',
@@ -100,7 +100,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployments/${encodedDeploymentName}`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployments/${encodedDeploymentName}`,
         expect.objectContaining({
           options: expect.objectContaining({
             method: 'POST',
@@ -120,7 +120,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployments/${encodedDeploymentName}`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployments/${encodedDeploymentName}`,
         expect.objectContaining({
           request: expect.any(Function),
         }),
@@ -136,7 +136,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}`,
         expect.objectContaining({
           request: expect.any(Function),
         }),
@@ -152,7 +152,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployments/${encodedDeploymentName}`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployments/${encodedDeploymentName}`,
         expect.objectContaining({
           options: expect.objectContaining({
             method: 'DELETE',
@@ -195,7 +195,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}`,
         expect.objectContaining({
           options: expect.objectContaining({
             method: 'DELETE',
@@ -242,7 +242,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}`,
         expect.objectContaining({
           options: expect.objectContaining({
             method: 'POST',
@@ -308,7 +308,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}/update-compute-config`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}/update-compute-config`,
         expect.objectContaining({
           options: expect.objectContaining({
             method: 'POST',
@@ -429,7 +429,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}/validate-compute-config`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}/validate-compute-config`,
         expect.objectContaining({
           options: expect.objectContaining({
             method: 'POST',
@@ -457,7 +457,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}/validate-compute-config`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployment-versions/${encodedDeploymentName}/${encodedBuildId}/validate-compute-config`,
         expect.objectContaining({
           options: expect.objectContaining({
             method: 'POST',
@@ -477,7 +477,7 @@ describe('deployments service', () => {
 
       expect(requestFromAPI).toHaveBeenCalledOnce();
       expect(requestFromAPI).toHaveBeenCalledWith(
-        `${origin}${base}/api/v1/namespaces/${encodedNamespace}/worker-deployments/${encodedDeploymentName}/set-current-version`,
+        `${origin}${basePath()}/api/v1/namespaces/${encodedNamespace}/worker-deployments/${encodedDeploymentName}/set-current-version`,
         expect.objectContaining({
           options: expect.objectContaining({
             method: 'POST',
