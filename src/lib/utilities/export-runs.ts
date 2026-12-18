@@ -26,24 +26,37 @@ export class RunExportError extends Error {
   }
 }
 
-const downloadZip = async (
-  workflowId: string,
-  files: Record<string, string>,
-) => {
-  const { strToU8, zipSync } = await import('fflate');
-  const zipFiles = Object.fromEntries(
-    Object.entries(files).map(([fileName, content]) => [
-      fileName,
-      strToU8(content),
-    ]),
-  );
+const startZip = async () => {
+  const { ZipDeflate, strToU8, Zip } = await import('fflate');
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let zip: InstanceType<typeof Zip>;
+  const zipped = new Promise<Blob>((resolve, reject) => {
+    zip = new Zip((error, chunk, isFinal) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      chunks.push(chunk as Uint8Array<ArrayBuffer>);
+      if (isFinal) {
+        resolve(new Blob(chunks, { type: 'application/zip' }));
+      }
+    });
+  });
+  // Nothing awaits `zipped` when a run fails and the zip is cancelled.
+  zipped.catch(() => {});
 
-  downloadBlob(
-    new Blob([zipSync(zipFiles) as Uint8Array<ArrayBuffer>], {
-      type: 'application/zip',
-    }),
-    `${workflowId}.zip`,
-  );
+  return {
+    addFile: (fileName: string, content: string) => {
+      const file = new ZipDeflate(fileName);
+      zip.add(file);
+      file.push(strToU8(content), true);
+    },
+    finish: () => {
+      zip.end();
+      return zipped;
+    },
+    cancel: () => zip.terminate(),
+  };
 };
 
 export const exportRuns = async ({
@@ -59,10 +72,7 @@ export const exportRuns = async ({
   decodeSetting: DownloadEventHistorySetting;
   onProgress?: (runNumber: number, runCount: number) => void;
 }): Promise<void> => {
-  const files: Record<string, string> = {};
-
-  for (const [index, runId] of runIds.entries()) {
-    onProgress?.(index + 1, runIds.length);
+  const fetchRunFileContent = async (runId: string) => {
     try {
       const events = await fetchEventsForExport({
         namespace,
@@ -70,20 +80,35 @@ export const exportRuns = async ({
         runId,
         decodeSetting,
       });
-      files[zippedRunFileName(index, runIds.length, runId)] =
-        eventsFileContent(events);
+      return eventsFileContent(events);
     } catch (error) {
       throw new RunExportError(runId, error);
     }
-  }
+  };
 
   if (runIds.length === 1) {
+    onProgress?.(1, 1);
+    const content = await fetchRunFileContent(runIds[0]);
     downloadBlob(
-      new Blob(Object.values(files), { type: 'text/plain' }),
+      new Blob([content], { type: 'text/plain' }),
       `${runIds[0]}/events.json`,
     );
     return;
   }
 
-  await downloadZip(workflowId, files);
+  const zip = await startZip();
+  try {
+    for (const [index, runId] of runIds.entries()) {
+      onProgress?.(index + 1, runIds.length);
+      zip.addFile(
+        zippedRunFileName(index, runIds.length, runId),
+        await fetchRunFileContent(runId),
+      );
+    }
+  } catch (error) {
+    zip.cancel();
+    throw error;
+  }
+
+  downloadBlob(await zip.finish(), `${workflowId}.zip`);
 };
