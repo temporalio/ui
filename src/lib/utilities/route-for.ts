@@ -2,6 +2,9 @@ import { get } from 'svelte/store';
 
 import { BROWSER } from 'esm-env';
 
+import { resolve as resolveRoute } from '$app/paths';
+import type { RouteId, RouteParams } from '$app/types';
+
 import {
   eventFilterSort,
   workflowViewPreference,
@@ -14,10 +17,12 @@ import { toURL } from '$lib/utilities/to-url';
 
 import { getRoutePrefix } from './core-provider';
 
-const withPrefix = (route: string, params: Record<string, string>): string => {
+const withPrefix = <T extends RouteId>(
+  route: T,
+  params: RouteParams<T>,
+): string => {
   const prefix = getRoutePrefix();
-  if (!prefix) return resolve(route, params);
-  return resolve(`${prefix}${route}`, params);
+  return resolve(prefix ? `${prefix}${route}` : route, params);
 };
 
 interface RouteParameters {
@@ -91,21 +96,21 @@ export interface StartNexusOperationQueryParams {
 }
 
 export const routeForNamespaces = (): string => {
-  return withPrefix('/namespaces', {});
+  return withPrefix('/(app)/namespaces', {});
 };
 
 export const routeForNexus = (): string => {
-  return withPrefix('/nexus', {});
+  return withPrefix('/(app)/nexus', {});
 };
 
 export const routeForCatalog = ({ namespace }: NamespaceParameter): string => {
-  return withPrefix('/namespaces/[namespace]/catalog', {
+  return withPrefix('/(app)/namespaces/[namespace]/catalog', {
     namespace,
   });
 };
 
 export const routeForAgents = ({ namespace }: NamespaceParameter): string => {
-  return withPrefix('/namespaces/[namespace]/agents', {
+  return withPrefix('/(app)/namespaces/[namespace]/agents', {
     namespace,
   });
 };
@@ -114,32 +119,32 @@ export const routeForCatalogExample = ({
   namespace,
   exampleId,
 }: NamespaceParameter & { exampleId: string }): string => {
-  return withPrefix('/namespaces/[namespace]/catalog/[exampleId]', {
+  return withPrefix('/(app)/namespaces/[namespace]/catalog/[exampleId]', {
     namespace,
     exampleId: encodeURIForSvelte(exampleId),
   });
 };
 
 export const routeForNexusEndpoint = (id: string): string => {
-  return withPrefix('/nexus/[id]', { id });
+  return withPrefix('/(app)/nexus/[id]', { id });
 };
 
 export const routeForNexusEndpointEdit = (id: string): string => {
-  return withPrefix('/nexus/[id]/edit', { id });
+  return withPrefix('/(app)/nexus/[id]/edit', { id });
 };
 
 export const routeForNexusEndpointCreate = (): string => {
-  return withPrefix('/nexus/create', {});
+  return withPrefix('/(app)/nexus/create', {});
 };
 
 export const routeForNamespace = ({
   namespace,
 }: NamespaceParameter): string => {
-  return withPrefix('/namespaces/[namespace]', { namespace });
+  return withPrefix('/(app)/namespaces/[namespace]', { namespace });
 };
 
 export const routeForNamespaceSelector = (): string => {
-  return withPrefix('/select-namespace', {});
+  return withPrefix('/(app)/select-namespace', {});
 };
 
 export const routeForWorkflows = (parameters: NamespaceParameter): string => {
@@ -485,7 +490,7 @@ export const routeForWorkerDeployments = ({
 }: {
   namespace: string;
 }): string => {
-  return withPrefix('/namespaces/[namespace]/workers/deployments', {
+  return withPrefix('/(app)/namespaces/[namespace]/workers/deployments', {
     namespace,
   });
 };
@@ -498,10 +503,13 @@ export const routeForWorkerInstance = ({
   workerInstanceKey: string;
 }): string => {
   const workerInstanceKeyEncoded = encodeURIForSvelte(workerInstanceKey);
-  return withPrefix('/namespaces/[namespace]/workers/[workerInstanceKey]', {
-    namespace,
-    workerInstanceKey: workerInstanceKeyEncoded,
-  });
+  return withPrefix(
+    '/(app)/namespaces/[namespace]/workers/[workerInstanceKey]',
+    {
+      namespace,
+      workerInstanceKey: workerInstanceKeyEncoded,
+    },
+  );
 };
 
 export const routeForWorkerDeployment = ({
@@ -513,7 +521,7 @@ export const routeForWorkerDeployment = ({
 }): string => {
   const deploymentName = encodeURIForSvelte(deployment);
   return withPrefix(
-    '/namespaces/[namespace]/workers/deployments/[deployment]',
+    '/(app)/namespaces/[namespace]/workers/deployments/[deployment]',
     {
       namespace,
       deployment: deploymentName,
@@ -545,7 +553,7 @@ export const routeForWorkerDeploymentVersionCreate = ({
 }): string => {
   const deploymentName = encodeURIForSvelte(deployment);
   return withPrefix(
-    '/namespaces/[namespace]/workers/deployments/[deployment]/versions/create',
+    '/(app)/namespaces/[namespace]/workers/deployments/[deployment]/versions/create',
     {
       namespace,
       deployment: deploymentName,
@@ -565,7 +573,7 @@ export const routeForWorkerDeploymentVersionEdit = ({
   const deploymentName = encodeURIForSvelte(deployment);
   const buildIdEncoded = encodeURIForSvelte(buildId);
   return withPrefix(
-    '/namespaces/[namespace]/workers/deployments/[deployment]/versions/[buildId]/edit',
+    '/(app)/namespaces/[namespace]/workers/deployments/[deployment]/versions/[buildId]/edit',
     {
       namespace,
       deployment: deploymentName,
@@ -579,9 +587,12 @@ export const routeForWorkerDeploymentCreate = ({
 }: {
   namespace: string;
 }): string => {
-  return withPrefix('/namespaces/[namespace]/workers/deployments/create', {
-    namespace,
-  });
+  return withPrefix(
+    '/(app)/namespaces/[namespace]/workers/deployments/create',
+    {
+      namespace,
+    },
+  );
 };
 
 export const routeForRelationships = (
@@ -669,7 +680,10 @@ export const routeForAuthentication = (
 
 export const routeForLoginPage = (error = '', isBrowser = BROWSER): string => {
   if (isBrowser) {
-    const login = new URL(resolve('/login', {}), window.location.origin);
+    const login = new URL(
+      resolveRoute('/(login)/login'),
+      window.location.origin,
+    );
     login.searchParams.set('returnUrl', window.location.href);
     if (error) {
       login.searchParams.set('error', error);
@@ -677,7 +691,7 @@ export const routeForLoginPage = (error = '', isBrowser = BROWSER): string => {
     return login.toString();
   }
 
-  return resolve('/login', {});
+  return resolveRoute('/(login)/login');
 };
 
 export const routeForAuthenticationRedirect = (
@@ -701,14 +715,15 @@ export const routeForEventHistoryImport = (
 ): string => {
   if (namespace && view) {
     return withPrefix(
-      '/import/events/[namespace]/workflow/run/history/[view]',
+      `/(app)/import/events/[namespace]/[workflow]/[run]/history/${view}`,
       {
         namespace,
-        view,
+        workflow: 'workflow',
+        run: 'run',
       },
     );
   }
-  return withPrefix('/import/events', {});
+  return withPrefix('/(app)/import/events', {});
 };
 
 export const routeForBatchOperations = ({
@@ -716,7 +731,7 @@ export const routeForBatchOperations = ({
 }: {
   namespace: string;
 }): string => {
-  return withPrefix('/namespaces/[namespace]/batch-operations', {
+  return withPrefix('/(app)/namespaces/[namespace]/batch-operations', {
     namespace,
   });
 };
@@ -730,7 +745,7 @@ export const routeForBatchOperation = ({
 }): string => {
   const jId = encodeURIForSvelte(jobId);
 
-  return withPrefix('/namespaces/[namespace]/batch-operations/[jobId]', {
+  return withPrefix('/(app)/namespaces/[namespace]/batch-operations/[jobId]', {
     namespace,
     jobId: jId,
   });
