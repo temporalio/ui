@@ -107,9 +107,9 @@ test.describe('Workflow execution chain timeline axis', () => {
     expect(segmentTops).toEqual(segmentTops.toSorted((a, b) => a - b));
     expect(new Set(segmentTops).size).toBe(3);
     await expect(page.getByTestId('run-heading')).toHaveText([
-      'Run ID: run-01',
-      'Run ID: run-02',
       'Run ID: run-03',
+      'Run ID: run-02',
+      'Run ID: run-01',
     ]);
   });
 
