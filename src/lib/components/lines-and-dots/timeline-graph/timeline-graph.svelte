@@ -182,6 +182,15 @@
     activeRowId ? rows.findIndex((row) => row.id === activeRowId) : -1,
   );
 
+  const runEndTimeOf = (row: TimelineRow | undefined) =>
+    (row && source.runOf(row)?.workflow.endTime) || undefined;
+
+  const selectedEventGroupRunEndTime = $derived(
+    source.selectedEventGroupRows
+      ? runEndTimeOf(rows[source.selectedEventGroupRows.headerIndex])
+      : undefined,
+  );
+
   const activeRun = $derived(
     activeIdx >= 0 ? source.runOf(rows[activeIdx]) : undefined,
   );
@@ -601,6 +610,7 @@
                   id={slot.lazy.id}
                   group={materializeGroup(slot.lazy.group)}
                   eventCount={slot.lazy.group.eventCount}
+                  runEndTime={runEndTimeOf(slot.lazy)}
                   {canvasWidth}
                   project={projectX}
                   {readOnly}
@@ -617,7 +627,7 @@
           {@const eventGroupDuration = formatDistanceAbbreviated({
             start: selectedEventGroup.initialEvent.eventTime,
             end: selectedEventGroup.isPending
-              ? endTime
+              ? (selectedEventGroupRunEndTime ?? endTime)
               : selectedEventGroup.lastEvent.eventTime,
             includeMilliseconds: true,
           })}
@@ -706,7 +716,7 @@
             workflow={activeRun.workflow}
             {activityActions}
             onClose={closeGroup}
-            {endTime}
+            endTime={activeRun.workflow.endTime || endTime}
             onHeight={(height) => {
               panelHeight = height;
             }}

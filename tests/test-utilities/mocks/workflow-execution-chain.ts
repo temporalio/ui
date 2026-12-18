@@ -4,6 +4,7 @@ import {
   makeActivityCompleted,
   makeActivityScheduled,
   makeActivityStarted,
+  makeTimerStarted,
   makeWorkflowStarted,
   makeWorkflowTaskCompleted,
   makeWorkflowTaskScheduled,
@@ -43,6 +44,7 @@ export type MockRun = {
   describeRelease?: Promise<void>;
   continueAsNewInitiator?: ContinueAsNewInitiator;
   historyErrorStatus?: number;
+  unfiredTimerStartTime?: string;
 };
 
 const never = new Promise<void>(() => {});
@@ -89,11 +91,11 @@ const workflowTaskCompleted = (): HistoryEvent => {
   } as HistoryEvent;
 };
 
-const closeEvent = (run: MockRun): HistoryEvent =>
+const closeEvent = (run: MockRun, eventId: string): HistoryEvent =>
   atTime(
     (run.successorRunId
       ? {
-          eventId: '8',
+          eventId,
           eventType: 'WorkflowExecutionContinuedAsNew',
           version: '0',
           taskId: '80',
@@ -105,7 +107,7 @@ const closeEvent = (run: MockRun): HistoryEvent =>
           },
         }
       : {
-          eventId: '8',
+          eventId,
           eventType: 'WorkflowExecutionCompleted',
           version: '0',
           taskId: '80',
@@ -138,10 +140,15 @@ const openEvents = (run: MockRun): HistoryEvent[] => [
   ),
 ];
 
-const closedEvents = (run: MockRun): HistoryEvent[] => [
-  ...openEvents(run),
-  closeEvent(run),
-];
+const closedEvents = (run: MockRun): HistoryEvent[] => {
+  const events = openEvents(run);
+  if (run.unfiredTimerStartTime) {
+    events.push(
+      atTime(makeTimerStarted(events.length + 1), run.unfiredTimerStartTime),
+    );
+  }
+  return [...events, closeEvent(run, String(events.length + 1))];
+};
 
 const describeResponse = (run: MockRun): WorkflowExecutionAPIResponse => {
   const closed = !run.open;
@@ -158,7 +165,9 @@ const describeResponse = (run: MockRun): WorkflowExecutionAPIResponse => {
           ? 'ContinuedAsNew'
           : 'Completed'
         : 'Running',
-      historyLength: closed ? '8' : '7',
+      historyLength: String(
+        (closed ? closedEvents(run) : openEvents(run)).length,
+      ),
       firstRunId: run.firstRunId,
     },
     pendingActivities: [],
@@ -237,7 +246,7 @@ export const mockChain = async (page: Page, chain: ChainMock) => {
     }
     await run.release;
     run.open = false;
-    return route.fulfill({ json: historyPage([closeEvent(run)]) });
+    return route.fulfill({ json: historyPage(closedEvents(run).slice(-1)) });
   });
 
   await page.route(EVENT_HISTORY_API_REVERSE, (route) => {

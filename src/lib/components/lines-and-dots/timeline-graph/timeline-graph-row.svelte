@@ -60,6 +60,8 @@
     // Reactive event count so the row recomputes on streamed appends (eventList
     // is mutated in place) and on pooled re-point.
     eventCount?: number;
+    // A closed Run's end, where its pending rows stop.
+    runEndTime?: ValidTime;
   };
 
   let {
@@ -71,6 +73,7 @@
     expanded = false,
     onSelect,
     eventCount = 0,
+    runEndTime,
   }: Props = $props();
 
   const MAX_SUMMARY_LENGTH = 120;
@@ -206,13 +209,16 @@
   // Highlight corner radius, concentric with the dots' rounded corners.
   const highlightRadius = RADIUS * 0.8;
   const spanLeft = $derived(points[0] - HALO);
+  const pendingEndX = $derived(
+    runEndTime ? Math.round(project(runEndTime)) : canvasWidth - GUTTER,
+  );
   const eventGroupEnd = $derived(
-    group.isPending ? canvasWidth - GUTTER : points[points.length - 1],
+    group.isPending ? pendingEndX : points[points.length - 1],
   );
   const spanWidth = $derived(
     eventGroup
       ? eventGroupEnd - points[0] + HALO * 2
-      : (group.isPending && canvasWidth - points[0] - HALO) ||
+      : (group.isPending && pendingEndX - points[0] + HALO * 2) ||
           (points.length >= 2
             ? points[points.length - 1] - points[0] + RADIUS * 3
             : RADIUS * 3),
@@ -355,15 +361,10 @@
           })}
         {/if}
         {#if !nextPoint && group.isPending && !pauseTime}
-          {@render connector(
-            localX,
-            canvasWidth - GUTTER - spanLeft,
-            pendingLineColor,
-            {
-              dashed: true,
-              animate: true,
-            },
-          )}
+          {@render connector(localX, pendingEndX - spanLeft, pendingLineColor, {
+            dashed: true,
+            animate: true,
+          })}
           {@render dot(
             localX,
             dotColors(group.lastEvent.classification),
