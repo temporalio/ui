@@ -143,33 +143,6 @@ describe('exportRuns', () => {
     expect(downloadBlob).not.toHaveBeenCalled();
   });
 
-  it('fetches each Run without the global error notification', async () => {
-    mockHistories();
-
-    await exportRange({});
-
-    for (const [parameters] of vi.mocked(fetchRawEvents).mock.calls) {
-      expect(parameters.notifyOnError).toBe(false);
-    }
-  });
-
-  it('stops without downloading once aborted', async () => {
-    mockHistories();
-    const abortController = new AbortController();
-
-    const result = exportRange({
-      signal: abortController.signal,
-      onProgress: (runNumber) => {
-        if (runNumber === 2) {
-          abortController.abort();
-        }
-      },
-    });
-
-    await expect(result).rejects.toThrow();
-    expect(downloadBlob).not.toHaveBeenCalled();
-  });
-
   it('downloads a single Run as events.json without loading fflate', async () => {
     mockHistories();
 

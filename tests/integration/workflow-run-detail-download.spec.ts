@@ -41,6 +41,10 @@ test.describe('Workflow run detail download', () => {
   test('downloads events.json for the Run and closes', async ({ page }) => {
     await openDownloadModal(page);
     await expect(page.getByTestId('view-raw-event-history')).toBeVisible();
+    await expect(page.getByTestId('view-raw-event-history')).toHaveAttribute(
+      'href',
+      `${historyUrl}.json`,
+    );
 
     const download = page.waitForEvent('download');
     await confirmDownload(page);

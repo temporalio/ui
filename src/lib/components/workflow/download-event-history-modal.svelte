@@ -28,12 +28,8 @@
   let downloading = $state(false);
   let progress = $state<{ runNumber: number; runCount: number }>();
   let error = $state('');
-  let downloadAbortController: AbortController | undefined;
 
   const download = async () => {
-    downloadAbortController?.abort();
-    const abortController = new AbortController();
-    downloadAbortController = abortController;
     downloading = true;
     progress = undefined;
     error = '';
@@ -47,15 +43,9 @@
         onProgress: (runNumber, runCount) => {
           progress = { runNumber, runCount };
         },
-        signal: abortController.signal,
       });
-      if (!abortController.signal.aborted) {
-        open = false;
-      }
+      open = false;
     } catch (downloadError) {
-      if (abortController.signal.aborted) {
-        return;
-      }
       const failedRunId =
         downloadError instanceof RunExportError
           ? downloadError.runId
@@ -64,17 +54,9 @@
         shortId: shortRunId(failedRunId),
       });
     } finally {
-      if (downloadAbortController === abortController) {
-        downloadAbortController = undefined;
-        downloading = false;
-        progress = undefined;
-      }
+      downloading = false;
+      progress = undefined;
     }
-  };
-
-  const onCancel = () => {
-    downloadAbortController?.abort();
-    open = false;
   };
 </script>
 
@@ -88,7 +70,6 @@
   confirmText={translate('common.download')}
   cancelText={translate('common.cancel')}
   onConfirmModal={() => void download()}
-  onCancelModal={onCancel}
 >
   {#snippet titleSnippet()}
     <h3>
@@ -132,7 +113,7 @@
         />
       </RadioGroup>
       {#if !isRange}
-        <WorkflowRawHistoryLink />
+        <WorkflowRawHistoryLink {namespace} {workflowId} runId={runIds[0]} />
       {/if}
     </div>
     <p role="status" class="text-sm text-secondary">

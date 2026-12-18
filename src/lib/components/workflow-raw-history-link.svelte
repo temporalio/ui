@@ -3,20 +3,23 @@
   import { translate } from '$lib/i18n/translate';
   import { IconExternalLinkOptical } from '$lib/io/icon';
   import { isCloud } from '$lib/stores/advanced-visibility';
-  import { parameters } from '$lib/stores/events';
   import { routeForEventHistory } from '$lib/utilities/route-for';
 
-  const { namespace, workflowId, runId } = $parameters;
+  interface Props {
+    namespace: string;
+    workflowId: string;
+    runId: string;
+  }
 
-  const href = $derived(
+  let { namespace, workflowId, runId }: Props = $props();
+
+  const jsonHref = $derived(
     routeForEventHistory({
       namespace,
       workflow: workflowId,
       run: runId,
-    }),
+    }) + '.json',
   );
-
-  const jsonHref = $derived(href + '.json');
 </script>
 
 {#if !$isCloud}

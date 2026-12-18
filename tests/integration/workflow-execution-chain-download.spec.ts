@@ -10,6 +10,7 @@ import {
   linearChain,
   mockChain,
   type MockRun,
+  workflowId,
 } from '~/test-utilities/mocks/workflow-execution-chain';
 
 const card = (page: Page, runId: string) =>
@@ -62,6 +63,10 @@ test.describe('Workflow execution chain download', () => {
 
     await openDownloadModal(page);
     await expect(page.getByTestId('view-raw-event-history')).toBeVisible();
+    await expect(page.getByTestId('view-raw-event-history')).toHaveAttribute(
+      'href',
+      `/namespaces/default/workflows/${workflowId}/run-03/history.json`,
+    );
     const download = page.waitForEvent('download');
     await confirmDownload(page);
 

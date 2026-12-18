@@ -27,7 +27,7 @@ describe('fetchEventsForExport', () => {
       'unavailable',
     );
     expect(fetchRawEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ notifyOnError: false, sort: 'ascending' }),
+      expect.objectContaining({ sort: 'ascending' }),
     );
   });
 });

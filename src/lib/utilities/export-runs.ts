@@ -29,7 +29,6 @@ export class RunExportError extends Error {
 const downloadZip = async (
   workflowId: string,
   files: Record<string, string>,
-  signal?: AbortSignal,
 ) => {
   const { strToU8, zipSync } = await import('fflate');
   const zipFiles = Object.fromEntries(
@@ -38,8 +37,6 @@ const downloadZip = async (
       strToU8(content),
     ]),
   );
-
-  signal?.throwIfAborted();
 
   downloadBlob(
     new Blob([zipSync(zipFiles) as Uint8Array<ArrayBuffer>], {
@@ -55,19 +52,16 @@ export const exportRuns = async ({
   runIds,
   decodeSetting,
   onProgress,
-  signal,
 }: {
   namespace: string;
   workflowId: string;
   runIds: string[];
   decodeSetting: DownloadEventHistorySetting;
   onProgress?: (runNumber: number, runCount: number) => void;
-  signal?: AbortSignal;
 }): Promise<void> => {
   const files: Record<string, string> = {};
 
   for (const [index, runId] of runIds.entries()) {
-    signal?.throwIfAborted();
     onProgress?.(index + 1, runIds.length);
     try {
       const events = await fetchEventsForExport({
@@ -83,8 +77,6 @@ export const exportRuns = async ({
     }
   }
 
-  signal?.throwIfAborted();
-
   if (runIds.length === 1) {
     downloadBlob(
       new Blob(Object.values(files), { type: 'text/plain' }),
@@ -93,5 +85,5 @@ export const exportRuns = async ({
     return;
   }
 
-  await downloadZip(workflowId, files, signal);
+  await downloadZip(workflowId, files);
 };

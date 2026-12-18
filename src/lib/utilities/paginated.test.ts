@@ -74,6 +74,18 @@ describe('paginated', () => {
     });
   });
 
+  it('should call onError when a later page fails', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(getPage)
+      .mockRejectedValueOnce(new Error('page 2 failed'));
+    const onError = vi.fn();
+
+    await paginated((token) => fetchMock(token), { onError });
+
+    expect(onError).toHaveBeenCalledWith(new Error('page 2 failed'));
+  });
+
   it('should not call onError if provided and an error is not thrown', () => {
     const fetchMock = vi.fn().mockImplementation(getPage);
     const onError = vi.fn();

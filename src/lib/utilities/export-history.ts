@@ -48,7 +48,6 @@ export const fetchEventsForExport = async ({
     workflowId,
     runId,
     sort: 'ascending',
-    notifyOnError: false,
   });
 
   if (decodeSetting === 'encoded') {
