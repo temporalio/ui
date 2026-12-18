@@ -2,12 +2,16 @@ import { expect, test } from '@playwright/test';
 
 import { SEARCH_ATTRIBUTE_TYPE } from '$src/lib/types/workflows';
 import {
+  EVENT_HISTORY_API,
   mockGlobalApis,
   mockNamespaceApi,
   mockSearchAttributesApi,
   mockSettingsApi,
   mockTaskQueuesApi,
+  mockWorkflowApi,
+  WORKFLOW_API,
 } from '~/test-utilities/mock-apis';
+import { mockWorkflow } from '~/test-utilities/mocks/workflow';
 
 test.describe('Start a Workflow', () => {
   const startWorkflowUrl = '/namespaces/default/workflows/start-workflow';
@@ -162,6 +166,109 @@ test.describe('Start a Workflow', () => {
       await expect(
         page.getByTestId('search-attribute-select-button'),
       ).toBeHidden();
+    });
+  });
+
+  test.describe('Prefilled Start Workflow', () => {
+    const WORKFLOWS_LIST_API =
+      /\/api\/v1\/namespaces\/[^/]+\/workflows(\?.*)?$/;
+    const {
+      execution: { workflowId, runId },
+      taskQueue,
+      type: { name: workflowType },
+    } = mockWorkflow.workflowExecutionInfo;
+    const prefilledUrl = `${startWorkflowUrl}?workflowId=${workflowId}&runId=${runId}&taskQueue=${taskQueue}&workflowType=${workflowType}`;
+    const inputPayload = { hello: 'world' };
+    const encodedInput = Buffer.from(JSON.stringify(inputPayload)).toString(
+      'base64',
+    );
+    const prefilledHistory = {
+      history: {
+        events: [
+          {
+            eventId: '1',
+            eventTime: '2026-01-01T00:00:00Z',
+            eventType: 'WorkflowExecutionStarted',
+            workflowExecutionStartedEventAttributes: {
+              input: {
+                payloads: [
+                  {
+                    metadata: {
+                      encoding: Buffer.from('json/plain').toString('base64'),
+                    },
+                    data: encodedInput,
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      rawHistory: [],
+      nextPageToken: null,
+      archived: false,
+    };
+
+    test('disables Start Workflow until prefilled JSON input loads and submits it', async ({
+      page,
+    }) => {
+      await mockSettingsApi(page, { StartWorkflowDisabled: false });
+      await mockSearchAttributesApi(page);
+      await mockTaskQueuesApi(page);
+      await page.route(WORKFLOWS_LIST_API, (route) =>
+        route.fulfill({
+          json: { executions: [mockWorkflow.workflowExecutionInfo] },
+        }),
+      );
+      await mockWorkflowApi(page);
+
+      let notifyHistoryRequested!: () => void;
+      const historyRequested = new Promise<void>((resolve) => {
+        notifyHistoryRequested = resolve;
+      });
+      let releaseHistory!: () => void;
+      const allowHistoryResponse = new Promise<void>((resolve) => {
+        releaseHistory = resolve;
+      });
+
+      await page.route(EVENT_HISTORY_API, async (route) => {
+        notifyHistoryRequested();
+        await allowHistoryResponse;
+        await route.fulfill({ json: prefilledHistory });
+      });
+
+      await page.goto(prefilledUrl);
+      await historyRequested;
+
+      await expect(page.locator('#workflowId')).toHaveValue(workflowId);
+      await expect(page.locator('#taskQueue')).toHaveValue(taskQueue);
+      await expect(page.locator('#workflowType')).toHaveValue(workflowType);
+      await expect(page.getByTestId('start-workflow-button')).toBeVisible();
+      await expect(page.getByTestId('start-workflow-button')).toBeDisabled();
+
+      releaseHistory();
+
+      await expect(page.getByTestId('start-workflow-button')).toBeEnabled();
+      await expect(page.getByRole('textbox', { name: 'Data' })).toContainText(
+        '"hello": "world"',
+      );
+
+      await page.route(WORKFLOW_API, (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ json: { runId: 'new-run-id' } })
+          : route.fallback(),
+      );
+
+      const request = page.waitForRequest(
+        (req) => req.method() === 'POST' && WORKFLOW_API.test(req.url()),
+      );
+      await page.getByTestId('start-workflow-button').click();
+
+      expect((await request).postDataJSON()).toMatchObject({
+        input: {
+          payloads: [{ data: encodedInput }],
+        },
+      });
     });
   });
 });

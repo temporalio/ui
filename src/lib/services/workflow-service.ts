@@ -885,8 +885,12 @@ export const fetchInitialValuesForStartWorkflow = async ({
       workflowId: listWorkflow.id,
       runId: listWorkflow.runId,
     };
-    const { workflow } = await fetchWorkflow(params);
-    const firstEvent = await fetchInitialEvent(params);
+    const [{ workflow }, firstEvent] = await Promise.all([
+      fetchWorkflow(params),
+      fetchInitialEvent(params),
+    ]);
+
+    if (!firstEvent) return emptyValues;
 
     const startEvent = firstEvent as WorkflowExecutionStartedEvent;
     const firstPayload = startEvent.attributes.input?.payloads?.[0];
