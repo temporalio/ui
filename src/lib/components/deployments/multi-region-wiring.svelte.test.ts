@@ -1,16 +1,5 @@
-// The compute provider registry now reaches a layout component, and through
-// it prefersReducedMotion, which jsdom has no matchMedia for.
 import { msNumberToTs } from '@temporalio/common';
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-  vi,
-} from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
 import {
   closeDeploymentClientTestRunner,
@@ -70,42 +59,8 @@ describe('multi-region wiring', () => {
     client = await getDeploymentClientTestRunner();
   }, VITE_SERVER_BOOT_TIMEOUT_MS);
 
-  beforeEach(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        disconnect() {}
-        observe() {}
-        unobserve() {}
-      },
-    );
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        disconnect() {}
-        observe() {}
-        unobserve() {}
-      },
-    );
-    Object.defineProperties(HTMLDialogElement.prototype, {
-      close: {
-        configurable: true,
-        value(this: HTMLDialogElement) {
-          this.open = false;
-        },
-      },
-      showModal: {
-        configurable: true,
-        value(this: HTMLDialogElement) {
-          this.open = true;
-        },
-      },
-    });
-  });
-
   afterEach(async () => {
     await client.cleanup();
-    vi.unstubAllGlobals();
   });
 
   afterAll(closeDeploymentClientTestRunner);

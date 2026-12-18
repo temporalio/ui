@@ -16,14 +16,6 @@ vi.mock('$app/navigation', async (importOriginal) => ({
   goto: vi.fn(),
 }));
 
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??=
-  ResizeObserverStub as unknown as typeof ResizeObserver;
-
 let component: ReturnType<typeof mount> | undefined;
 
 const callback = (index: number): Callback =>
@@ -55,17 +47,7 @@ const renderCallbacks = (completionCallbacks?: Callback[], search = '') => {
   return target;
 };
 
-beforeEach(() => {
-  vi.stubGlobal('IntersectionObserver', ResizeObserverStub);
-  Object.defineProperty(Element.prototype, 'animate', {
-    configurable: true,
-    value: () => ({ cancel() {} }) as Animation,
-  });
-});
-
 afterEach(() => {
-  delete (Element.prototype as { animate?: unknown }).animate;
-  vi.unstubAllGlobals();
   if (component) unmount(component);
   component = undefined;
   nexusOperationExecution.set(undefined);

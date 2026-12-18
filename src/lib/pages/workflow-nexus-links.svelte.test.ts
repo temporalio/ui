@@ -25,14 +25,6 @@ vi.mock('$lib/services/system-nexus-caller-link', () => ({
   systemNexusCallerOperation: systemCallerOperation,
 }));
 
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??=
-  ResizeObserverStub as unknown as typeof ResizeObserver;
-
 const callerWorkflowLink = {
   workflowEvent: {
     namespace: 'caller-ns',

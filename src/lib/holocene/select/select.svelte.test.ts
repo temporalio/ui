@@ -24,12 +24,6 @@ class FakeIntersectionObserver {
   }
 }
 
-class NoopObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
 const settle = async () => {
   for (let i = 0; i < 5; i++) {
     await tick();
@@ -72,11 +66,6 @@ describe('Select usePortal', () => {
   beforeEach(() => {
     observers = [];
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
-    vi.stubGlobal('ResizeObserver', NoopObserver);
-    Object.defineProperty(Element.prototype, 'animate', {
-      configurable: true,
-      value: () => ({ cancel() {} }) as Animation,
-    });
     target = document.createElement('div');
     document.body.appendChild(target);
   });

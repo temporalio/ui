@@ -21,14 +21,6 @@ vi.mock('$app/navigation', async (importOriginal) => {
   };
 });
 
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??=
-  ResizeObserverStub as unknown as typeof ResizeObserver;
-
 const workflowEventLink = {
   workflowEvent: {
     namespace: 'default',

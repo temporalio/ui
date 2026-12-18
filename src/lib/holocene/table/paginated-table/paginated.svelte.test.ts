@@ -6,15 +6,6 @@ import { page } from '$app/state';
 import PaginatedRebuildHarness from './paginated-rebuild-harness.svelte';
 import Paginated from './paginated.svelte';
 
-// jsdom has no ResizeObserver; index.svelte binds element size.
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??=
-  ResizeObserverStub as unknown as typeof ResizeObserver;
-
 const makeItems = (count = 500) => Array.from({ length: count }, (_, i) => i);
 
 type ParameterProps = { pageParameter?: string; perPageParameter?: string };

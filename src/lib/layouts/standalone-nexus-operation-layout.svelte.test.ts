@@ -11,29 +11,6 @@ import { MOCK_NEXUS_OPERATION } from '../../../tests/test-utilities/mocks/nexus-
 
 import StandaloneNexusOperationLayout from './standalone-nexus-operation-layout.svelte';
 
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??=
-  ResizeObserverStub as unknown as typeof ResizeObserver;
-
-Object.defineProperties(HTMLDialogElement.prototype, {
-  close: {
-    configurable: true,
-    value(this: HTMLDialogElement) {
-      this.open = false;
-    },
-  },
-  showModal: {
-    configurable: true,
-    value(this: HTMLDialogElement) {
-      this.open = true;
-    },
-  },
-});
-
 vi.mock(
   '$lib/utilities/standalone-nexus-operation-poller.svelte',
   async (importOriginal) => {

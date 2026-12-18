@@ -38,15 +38,6 @@ describe('API paginated table sorting', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    Element.prototype.scrollIntoView = vi.fn();
     target = document.createElement('div');
     document.body.appendChild(target);
     component = mount(Harness, {
@@ -60,7 +51,6 @@ describe('API paginated table sorting', () => {
   afterEach(async () => {
     await unmount(component);
     target.remove();
-    vi.unstubAllGlobals();
   });
 
   it('toggles numeric sort, exposes aria-sort, and keeps consumers in the visible order', () => {
