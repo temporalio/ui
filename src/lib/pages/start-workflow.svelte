@@ -1,7 +1,7 @@
 <script lang="ts">
   import { writable, type Writable } from 'svelte/store';
 
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import { page } from '$app/state';
 
@@ -57,9 +57,15 @@
 
   const identity = getIdentity();
 
-  let workflowId = $state('');
-  let taskQueue = $state('');
-  let workflowType = $state('');
+  const initialSearchParams = untrack(() => page.url.searchParams);
+  const initialWorkflowId = initialSearchParams.get('workflowId') || '';
+  const initialTaskQueue = initialSearchParams.get('taskQueue') || '';
+  const initialWorkflowType = initialSearchParams.get('workflowType') || '';
+  const initialRunId = initialSearchParams.get('runId') || '';
+
+  let workflowId = $state(initialWorkflowId);
+  let taskQueue = $state(initialTaskQueue);
+  let workflowType = $state(initialWorkflowType);
   let input = $state('');
   let summary = $state('');
   let details = $state('');
@@ -67,9 +73,9 @@
   let messageType = $state('');
   let workflowStartDelay = $state('');
 
-  let initialRunId = $state('');
-  let initialWorkflowId = $state('');
-  let initialWorkflowType = $state('');
+  let loadingInitialValues = $state(
+    Boolean(initialWorkflowId || initialWorkflowType || initialRunId),
+  );
 
   let error = $state('');
   let pollerCount = $state<undefined | number>(undefined);
@@ -102,20 +108,21 @@
   const taskQueueParam = $derived(page.url.searchParams.get('taskQueue'));
 
   onMount(() => {
-    workflowId = page.url.searchParams.get('workflowId') || '';
-    taskQueue = page.url.searchParams.get('taskQueue') || '';
-    workflowType = page.url.searchParams.get('workflowType') || '';
-    initialRunId = page.url.searchParams.get('runId') || '';
-    initialWorkflowId = page.url.searchParams.get('workflowId') || '';
-    initialWorkflowType = page.url.searchParams.get('workflowType') || '';
+    if (!initialWorkflowId && !initialWorkflowType && !initialRunId) return;
 
-    if (initialWorkflowId || initialWorkflowType || initialRunId) {
-      getInitialValues({
+    let cancelled = false;
+    void getInitialValues(
+      {
         runId: initialRunId,
         workflowId: initialWorkflowId,
         workflowType: initialWorkflowType,
-      });
-    }
+      },
+      () => cancelled,
+    );
+
+    return () => {
+      cancelled = true;
+    };
   });
 
   const onWorkflowStart = async () => {
@@ -172,49 +179,55 @@
     }
   };
 
-  const getInitialValues = async ({
-    runId,
-    workflowId,
-    workflowType,
-  }: {
-    runId: string;
-    workflowId: string;
-    workflowType: string;
-  }) => {
-    const initialValues = await fetchInitialValuesForStartWorkflow({
-      namespace,
+  const getInitialValues = async (
+    {
       runId,
       workflowId,
       workflowType,
-    });
-    input = initialValues.input;
-    encoding.set(initialValues.encoding);
-    messageType = initialValues.messageType;
-    summary = initialValues.summary;
-    details = initialValues.details;
-
-    if (initialValues?.searchAttributes) {
-      const customSAKeys = Object.keys($customSearchAttributes);
-      Object.entries(initialValues.searchAttributes).forEach(([key, value]) => {
-        if (customSAKeys.includes(key)) {
-          searchAttributes = [
-            ...searchAttributes,
-            {
-              label: key,
-              value,
-              type: $customSearchAttributes[key],
-            },
-          ];
-        }
+    }: {
+      runId: string;
+      workflowId: string;
+      workflowType: string;
+    },
+    isCancelled: () => boolean,
+  ) => {
+    try {
+      const initialValues = await fetchInitialValuesForStartWorkflow({
+        namespace,
+        runId,
+        workflowId,
+        workflowType,
       });
-    }
+      if (isCancelled()) return;
 
-    if (
-      Object.keys(initialValues?.searchAttributes ?? {}).length ||
-      initialValues?.summary ||
-      initialValues?.details
-    ) {
-      viewAdvancedOptions = true;
+      input = initialValues.input;
+      encoding.set(initialValues.encoding);
+      messageType = initialValues.messageType;
+      summary = initialValues.summary;
+      details = initialValues.details;
+
+      if (initialValues?.searchAttributes) {
+        const customSAKeys = Object.keys($customSearchAttributes);
+        searchAttributes = Object.entries(initialValues.searchAttributes)
+          .filter(([key]) => customSAKeys.includes(key))
+          .map(([key, value]) => ({
+            label: key,
+            value,
+            type: $customSearchAttributes[key],
+          }));
+      }
+
+      if (
+        Object.keys(initialValues?.searchAttributes ?? {}).length ||
+        initialValues?.summary ||
+        initialValues?.details
+      ) {
+        viewAdvancedOptions = true;
+      }
+    } finally {
+      if (!isCancelled()) {
+        loadingInitialValues = false;
+      }
     }
   };
 
@@ -246,6 +259,7 @@
   const enableStart = $derived(
     hasRequiredStartFields &&
       inputValid &&
+      !loadingInitialValues &&
       !workflowCreateDisabled(namespace, page.data.settings),
   );
 
@@ -398,6 +412,7 @@
       >
       <Button
         disabled={!enableStart}
+        loading={loadingInitialValues}
         onclick={onWorkflowStart}
         data-testid="start-workflow-button"
         class="max-sm:w-full">{translate('workflows.start-workflow')}</Button
