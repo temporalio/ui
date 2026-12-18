@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { formatAxisLabel, getAxisTicks, getRoundStepMs } from './axis-ticks';
+import { COLLAPSED_WIDTH_PX } from '../scale/timeline-scale.svelte';
 
 const expanded = (
   startTimeMs: number,
@@ -17,7 +18,7 @@ const collapsed = (
   startTimeMs,
   endTimeMs,
   startPx,
-  endPx: startPx + 48,
+  endPx: startPx + COLLAPSED_WIDTH_PX,
   isCollapsed: true,
 });
 
@@ -52,7 +53,12 @@ describe('getAxisTicks', () => {
       [
         expanded(0, 1_000, 0, 300),
         collapsed(1_000, 10_950, 300),
-        expanded(10_950, 11_500, 348, 513),
+        expanded(
+          10_950,
+          11_500,
+          300 + COLLAPSED_WIDTH_PX,
+          465 + COLLAPSED_WIDTH_PX,
+        ),
       ],
       0,
       60,
@@ -61,7 +67,7 @@ describe('getAxisTicks', () => {
     expect(ticks.map((tick) => tick.offsetMs)).toEqual([
       200, 400, 600, 800, 11_000, 11_200, 11_400,
     ]);
-    expect(ticks.at(-3)?.px).toBeCloseTo(363);
+    expect(ticks.at(-3)?.px).toBeCloseTo(315 + COLLAPSED_WIDTH_PX);
   });
 
   it('measures offsets from an origin that is not at a segment start', () => {

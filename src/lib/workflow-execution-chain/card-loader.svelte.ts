@@ -10,7 +10,13 @@ import { isNotFound } from '$lib/utilities/handle-error';
 import { toError } from '$lib/utilities/to-error';
 
 import { LoadQueue } from './load-queue';
-import type { CardLoad, ChainError, RunCardSummary, RunLookup } from './types';
+import type {
+  CardLoad,
+  ChainError,
+  ChainRun,
+  RunCardSummary,
+  RunLookup,
+} from './types';
 
 import type { ChainContext } from './chain-context.svelte';
 import type { RunCard, RunRecord } from './run-record.svelte';
@@ -32,17 +38,6 @@ const summarizeHistory = (
     closeEvent: controller.closeEvent,
     sdkInfo: controller.history.sdkInfo,
   };
-};
-
-/**
- * `CardLoader.timelineRunOf` only hands out a Run's `TimelineRun` once the
- * Run is stored, and a stored Run is never cleared.
- */
-const workflowOf = (record: RunRecord): WorkflowExecution => {
-  if (!record.run) {
-    throw new Error(`Run ${record.runId} was read before it was stored.`);
-  }
-  return record.run.workflow;
 };
 
 /**
@@ -106,17 +101,20 @@ export class CardLoader {
     if (!record?.run) {
       return undefined;
     }
-    record.card.timelineRun ??= this._createTimelineRun(record);
+    record.card.timelineRun ??= this._createTimelineRun(record, record.run);
     return record.card.timelineRun;
   }
 
-  private _createTimelineRun(record: RunRecord): TimelineRun {
+  private _createTimelineRun(
+    record: RunRecord,
+    storedRun: ChainRun,
+  ): TimelineRun {
     const { namespace, workflowId } = this._context.identity;
     const { card } = record;
     return createControllerTimelineRun({
       identity: { namespace, workflowId, runId: record.runId },
       getController: () => card.controller,
-      getWorkflow: () => workflowOf(record),
+      getWorkflow: () => (record.run ?? storedRun).workflow,
       getLoadError: () =>
         card.loadState?.status === 'error' ? card.loadState.error : undefined,
     });

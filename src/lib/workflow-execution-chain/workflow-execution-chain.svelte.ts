@@ -131,7 +131,7 @@ export class WorkflowExecutionChain {
     return this._cards.closeEventOf(runId);
   }
 
-  /** The Run's history for the timeline, once its card has a controller. */
+  /** The Run's history for the timeline, once the Run is stored. */
   timelineRunOf(runId: string): TimelineRun | undefined {
     return this._cards.timelineRunOf(runId);
   }

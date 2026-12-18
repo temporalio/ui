@@ -112,5 +112,5 @@
   >{translate('workflows.runs-group-description')}</span
 >
 <span id={rangeDescriptionId} class="sr-only"
-  >{runRangeDescription(range, isLive)}</span
+  >{runRangeDescription(range, { isLive })}</span
 >

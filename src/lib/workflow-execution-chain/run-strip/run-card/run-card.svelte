@@ -138,7 +138,7 @@
       counts,
       loadState,
       transition,
-      selected,
+      isSelected: selected,
     }),
   );
 

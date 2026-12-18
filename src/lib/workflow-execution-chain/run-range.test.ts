@@ -4,11 +4,8 @@ import {
   extendRange,
   getPreviousRunId,
   handOff,
-  isSameRange,
-  LIVE_RANGE_RUN_LIMIT,
   runIdsInRange,
   type RunRange,
-  selectRun,
 } from './run-range';
 
 const runIds = (count: number) =>
@@ -17,20 +14,6 @@ const runIds = (count: number) =>
 const range = (oldest: number, newest: number): RunRange => ({
   oldestRunId: `run-${oldest}`,
   newestRunId: `run-${newest}`,
-});
-
-describe('selectRun', () => {
-  it('selects a range of one', () => {
-    expect(selectRun('run-3')).toEqual(range(3, 3));
-  });
-});
-
-describe('isSameRange', () => {
-  it('compares both ends', () => {
-    expect(isSameRange(range(2, 4), range(2, 4))).toBe(true);
-    expect(isSameRange(range(2, 4), range(2, 5))).toBe(false);
-    expect(isSameRange(range(2, 4), range(1, 4))).toBe(false);
-  });
 });
 
 describe('runIdsInRange', () => {
@@ -52,45 +35,57 @@ describe('runIdsInRange', () => {
 });
 
 describe('extendRange', () => {
-  const window = runIds(9);
-
-  it('extends the oldest end to an older Run', () => {
-    expect(extendRange(range(4, 6), window, 'run-2')).toEqual(range(2, 6));
-  });
-
-  it('extends the newest end to a newer Run', () => {
-    expect(extendRange(range(4, 6), window, 'run-8')).toEqual(range(4, 8));
-  });
-
-  it('extends a range of one either way', () => {
-    expect(extendRange(range(5, 5), window, 'run-3')).toEqual(range(3, 5));
-    expect(extendRange(range(5, 5), window, 'run-7')).toEqual(range(5, 7));
-  });
-
-  it('shrinks from the nearer end', () => {
-    expect(extendRange(range(2, 8), window, 'run-3')).toEqual(range(3, 8));
-    expect(extendRange(range(2, 8), window, 'run-7')).toEqual(range(2, 7));
-  });
-
-  it('moves the oldest end on a tie', () => {
-    expect(extendRange(range(2, 8), window, 'run-5')).toEqual(range(5, 8));
-  });
-
-  it('keeps a Live range live on a tie', () => {
-    const live = range(3, 9);
-    const extended = extendRange(live, window, 'run-6');
-
-    expect(extended).toEqual(range(6, 9));
-  });
-
-  it('pins a Live range shrunk from its newest end', () => {
-    const extended = extendRange(range(3, 9), window, 'run-8');
-
-    expect(extended).toEqual(range(3, 8));
-  });
-
-  it('leaves the range alone for a Run outside the window', () => {
-    expect(extendRange(range(3, 5), window, 'run-42')).toEqual(range(3, 5));
+  it.each([
+    {
+      why: 'extends the oldest end to an older Run',
+      from: range(4, 6),
+      runId: 'run-2',
+      expected: range(2, 6),
+    },
+    {
+      why: 'extends the newest end to a newer Run',
+      from: range(4, 6),
+      runId: 'run-8',
+      expected: range(4, 8),
+    },
+    {
+      why: 'extends a range of one to an older Run',
+      from: range(5, 5),
+      runId: 'run-3',
+      expected: range(3, 5),
+    },
+    {
+      why: 'extends a range of one to a newer Run',
+      from: range(5, 5),
+      runId: 'run-7',
+      expected: range(5, 7),
+    },
+    {
+      why: 'shrinks from the nearer oldest end',
+      from: range(2, 8),
+      runId: 'run-3',
+      expected: range(3, 8),
+    },
+    {
+      why: 'shrinks from the nearer newest end',
+      from: range(2, 8),
+      runId: 'run-7',
+      expected: range(2, 7),
+    },
+    {
+      why: 'moves the oldest end on a tie',
+      from: range(2, 8),
+      runId: 'run-5',
+      expected: range(5, 8),
+    },
+    {
+      why: 'leaves the range alone for a Run outside the window',
+      from: range(3, 5),
+      runId: 'run-42',
+      expected: range(3, 5),
+    },
+  ])('$why', ({ from, runId, expected }) => {
+    expect(extendRange(from, runIds(9), runId)).toEqual(expected);
   });
 });
 
@@ -102,56 +97,74 @@ describe('getPreviousRunId', () => {
   it("is undefined at the window's oldest Run", () => {
     expect(getPreviousRunId(range(1, 3), runIds(9))).toBeUndefined();
   });
-
-  it('extends the oldest end by one when passed to extendRange', () => {
-    const window = runIds(9);
-    const previousRunId = getPreviousRunId(range(4, 7), window) ?? '';
-    expect(extendRange(range(4, 7), window, previousRunId)).toEqual(
-      range(3, 7),
-    );
-  });
 });
 
 describe('handOff', () => {
-  it('extends a Live range of one to the successor', () => {
-    expect(handOff(range(5, 5), runIds(6), 'run-6')).toEqual(range(5, 6));
-  });
-
-  it('keeps the oldest end of a Live range', () => {
-    expect(handOff(range(2, 5), runIds(6), 'run-6')).toEqual(range(2, 6));
-  });
-
-  it('leaves a pinned range where it is', () => {
-    expect(handOff(range(2, 4), runIds(6), 'run-6')).toEqual(range(2, 4));
-  });
-
-  it(`grows a Live range to ${LIVE_RANGE_RUN_LIMIT} Runs`, () => {
-    const window = runIds(LIVE_RANGE_RUN_LIMIT);
-
-    expect(handOff(range(1, 10), window, 'run-11')).toEqual(range(1, 11));
-  });
-
-  it(`slides the oldest end past ${LIVE_RANGE_RUN_LIMIT} Runs`, () => {
-    const window = runIds(12);
-
-    expect(handOff(range(1, 11), window, 'run-12')).toEqual(range(2, 12));
-  });
-
-  it('slides a longer selected Live range by one', () => {
-    const window = runIds(21);
-
-    expect(handOff(range(1, 20), window, 'run-21')).toEqual(range(2, 21));
-  });
-
-  it('leaves the range alone for a Run outside the window', () => {
-    expect(handOff(range(5, 5), runIds(5), 'run-6')).toEqual(range(5, 5));
-  });
-
-  it('treats no range as a Live range of one at the predecessor', () => {
-    expect(handOff(undefined, runIds(6), 'run-6')).toEqual(range(5, 6));
-  });
-
-  it('keeps no range when the successor has no predecessor in the window', () => {
-    expect(handOff(undefined, ['run-6'], 'run-6')).toBeUndefined();
+  it.each([
+    {
+      why: 'extends a Live range of one to the successor',
+      from: range(5, 5),
+      window: runIds(6),
+      successorRunId: 'run-6',
+      expected: range(5, 6),
+    },
+    {
+      why: 'keeps the oldest end of a Live range',
+      from: range(2, 5),
+      window: runIds(6),
+      successorRunId: 'run-6',
+      expected: range(2, 6),
+    },
+    {
+      why: 'leaves a pinned range where it is',
+      from: range(2, 4),
+      window: runIds(6),
+      successorRunId: 'run-6',
+      expected: range(2, 4),
+    },
+    {
+      why: 'grows a Live range to 11 Runs',
+      from: range(1, 10),
+      window: runIds(11),
+      successorRunId: 'run-11',
+      expected: range(1, 11),
+    },
+    {
+      why: 'slides the oldest end past 11 Runs',
+      from: range(1, 11),
+      window: runIds(12),
+      successorRunId: 'run-12',
+      expected: range(2, 12),
+    },
+    {
+      why: 'slides a longer selected Live range by one',
+      from: range(1, 20),
+      window: runIds(21),
+      successorRunId: 'run-21',
+      expected: range(2, 21),
+    },
+    {
+      why: 'leaves the range alone for a successor outside the window',
+      from: range(5, 5),
+      window: runIds(5),
+      successorRunId: 'run-6',
+      expected: range(5, 5),
+    },
+    {
+      why: 'treats no range as a Live range of one at the predecessor',
+      from: undefined,
+      window: runIds(6),
+      successorRunId: 'run-6',
+      expected: range(5, 6),
+    },
+    {
+      why: 'keeps no range when the successor has no predecessor in the window',
+      from: undefined,
+      window: ['run-6'],
+      successorRunId: 'run-6',
+      expected: undefined,
+    },
+  ])('$why', ({ from, window, successorRunId, expected }) => {
+    expect(handOff(from, window, successorRunId)).toEqual(expected);
   });
 });

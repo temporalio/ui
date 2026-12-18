@@ -14,8 +14,8 @@
     runHeaders: readonly Pick<RunHeader, 'y' | 'startPx' | 'endPx'>[];
     // Visible pixel band; the zigzag renders only across this range instead of
     // the full canvas height so Chromium never rasterizes a giant pattern fill.
-    bandTop?: number;
-    bandHeight?: number;
+    bandTop: number;
+    bandHeight: number;
     readOnly?: boolean;
     onSegmentToggle: (segmentKey: string) => void;
   };
@@ -23,7 +23,7 @@
     scale,
     timelineHeight,
     runHeaders,
-    bandTop = 0,
+    bandTop,
     bandHeight,
     readOnly = false,
     onSegmentToggle,
@@ -33,17 +33,10 @@
   const ZIGZAG_STEP = 8;
 
   // Zigzag surface = the visible band, clamped to [0, timelineHeight] so it
-  // never spills below the x-axis. Falls back to full height before first band.
-  const zigzagTop = $derived(
-    bandHeight != null ? Math.min(Math.max(bandTop, 0), timelineHeight) : 0,
-  );
+  // never spills below the x-axis.
+  const zigzagTop = $derived(Math.min(Math.max(bandTop, 0), timelineHeight));
   const zigzagHeight = $derived(
-    Math.max(
-      0,
-      (bandHeight != null
-        ? Math.min(bandTop + bandHeight, timelineHeight)
-        : timelineHeight) - zigzagTop,
-    ),
+    Math.max(0, Math.min(bandTop + bandHeight, timelineHeight) - zigzagTop),
   );
   // Keep the tiled pattern phase-aligned to canvas coords as the band scrolls,
   // so the teeth don't crawl. Pattern repeats every ZIGZAG_STEP * 2 px.
@@ -63,11 +56,6 @@
         (runHeader) => runHeader.startPx < centerX && centerX < runHeader.endPx,
       )
       .map((runHeader) => runHeader.y);
-
-  const handleToggle = (segmentKey: string) => {
-    if (readOnly) return;
-    onSegmentToggle(segmentKey);
-  };
 </script>
 
 {#snippet marker(centerX: number, centerY: number)}
@@ -155,7 +143,7 @@
       style:left="{seg.isCollapsed ? labelX - HIT_HALF_WIDTH : seg.startPx}px"
       style:width="{seg.isCollapsed ? HIT_WIDTH : seg.endPx - seg.startPx}px"
       style:height="{timelineHeight}px"
-      onclick={() => handleToggle(seg.key)}
+      onclick={() => onSegmentToggle(seg.key)}
     ></button>
   {/if}
 {/each}

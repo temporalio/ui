@@ -7,7 +7,7 @@ import {
 
 const MIN_FILE_NUMBER_WIDTH = 2;
 
-export const zippedRunFileName = (
+const zippedRunFileName = (
   index: number,
   runCount: number,
   runId: string,

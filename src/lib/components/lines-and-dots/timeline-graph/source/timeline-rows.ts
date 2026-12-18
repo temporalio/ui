@@ -45,7 +45,8 @@ type ExpandedEventGroup = {
 
 /** In event order. Sort is applied only when Runs' rows are combined. */
 export type RunRows = Partition<TimelineRow> & {
-  unfilteredCount: number;
+  /** Rows before filtering, to size the loading gap. Unset for event groups. */
+  unfilteredCount?: number;
   expandedEventGroup?: ExpandedEventGroup;
 };
 
@@ -59,7 +60,7 @@ type PartitionableGroup = {
  * `descMinId` may only be missing its later events, so it stays in place
  * rather than jumping once they arrive.
  */
-export const partitionTimelineGroups = <T extends PartitionableGroup>(
+const partitionTimelineGroups = <T extends PartitionableGroup>(
   groups: T[],
   loaded: boolean,
   descMinId: number,
@@ -117,7 +118,7 @@ export function getEventGroupKeysInRange(
     return NO_EVENT_GROUP_KEYS;
   }
   const hasAnyKey = runs.some((run) =>
-    run.eventGroupOptions.some(({ group }) => keys.includes(group.key)),
+    run.history.eventGroupOptions.some(({ group }) => keys.includes(group.key)),
   );
   return hasAnyKey ? keys : NO_EVENT_GROUP_KEYS;
 }
@@ -205,7 +206,7 @@ const GROUPS_PER_EVENT = 0.5;
 const ROW_COUNT_WITHOUT_ESTIMATE = 50;
 
 function estimateUnloadedRowCount(
-  { pending, rest, unfilteredCount }: RunRows,
+  { pending, rest, unfilteredCount = 0 }: RunRows,
   totalExpectedEvents: number,
 ): number {
   const visibleCount = pending.length + rest.length;
@@ -262,8 +263,10 @@ const rowCountOf = ({ pending, rest, expandedEventGroup }: RunRows) =>
   (expandedEventGroup?.group.lifecycleGroups.length ?? 0);
 
 /**
- * A Run with no rows and no gap gets no section, unless every Run is empty. A
- * Run's gap sits between the rows its ascending and descending cursors loaded.
+ * A Run whose rows are all filtered out gets no section, unless no Run has
+ * rows. A Run with no groups yet, such as one waiting out its first workflow
+ * task backoff, keeps its section. A Run's gap sits between the rows its
+ * ascending and descending cursors loaded.
  */
 export function getRunSections(
   runs: TimelineRun[],
@@ -276,11 +279,14 @@ export function getRunSections(
   const isEmpty = (runIndex: number) =>
     rowCountOf(runRows[runIndex]) === 0 && !gapSizes[runIndex];
   const showEmptyRuns = runs.every((_, runIndex) => isEmpty(runIndex));
+  const isFilteredOut = (runIndex: number) =>
+    isEmpty(runIndex) &&
+    runs[runIndex].history.lazyGroupsWithoutWorkflowTasks.length > 0;
 
   const sections: RunSection[] = [];
   let firstRowIndex = 0;
   for (const runIndex of sectionOrder(runs.length, reverseSort)) {
-    if (isEmpty(runIndex) && !showEmptyRuns) {
+    if (isFilteredOut(runIndex) && !showEmptyRuns) {
       continue;
     }
     const run = runs[runIndex];
@@ -345,7 +351,7 @@ export function createRunRowBuilder(run: TimelineRun) {
     ) => {
       const eventGroupMatcher =
         eventGroupKeys.length > 0
-          ? run.eventGroupMatcher(eventGroupKeys)
+          ? run.history.eventGroupMatcher(eventGroupKeys)
           : undefined;
       if (eventGroupKeys.length > 0 && !eventGroupMatcher) {
         return [];
@@ -364,7 +370,11 @@ export function createRunRowBuilder(run: TimelineRun) {
   const groupSpansOf = memoizeLast(buildGroupSpans);
 
   const categoryFiltered = ({ eventTypes, eventGroupKeys }: RowFilters) =>
-    categoryFilteredGroups(run.lazyGroups, eventTypes, eventGroupKeys);
+    categoryFilteredGroups(
+      run.history.lazyGroupsWithoutWorkflowTasks,
+      eventTypes,
+      eventGroupKeys,
+    );
 
   // Not narrowed by the failed-or-pending filter, so the scale ignores it.
   function groupSpans(filters: RowFilters): GroupSpan[] {
@@ -421,15 +431,10 @@ export function createRunRowBuilder(run: TimelineRun) {
         selectedKey === undefined
           ? undefined
           : eventGroups.find((group) => group.key === selectedKey);
-      if (!selectedGroup) {
-        return { pending, rest, unfilteredCount: pending.length + rest.length };
-      }
       return {
         pending,
         rest,
-        unfilteredCount:
-          pending.length + rest.length + selectedGroup.lifecycleGroups.length,
-        expandedEventGroup: {
+        expandedEventGroup: selectedGroup && {
           group: selectedGroup,
           lifecycleRows: partitionRows(
             selectedGroup.lifecycleGroups,
@@ -448,7 +453,7 @@ export function createRunRowBuilder(run: TimelineRun) {
   ): RunRows {
     return buildEventGroupRows(
       filteredEventGroups(
-        run.timelineEventGroups,
+        run.history.timelineEventGroups,
         eventTypes,
         failedOrPendingOnly,
         eventGroupKeys,

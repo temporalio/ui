@@ -41,10 +41,8 @@
   import EventGroupHeader from './rows/event-group-header.svelte';
   import TimelineGraphRow from './rows/timeline-graph-row.svelte';
   import RunHeaderRow from './run-headers/run-header-row.svelte';
-  import RunHeading from './run-headers/run-heading.svelte';
   import { TimelineScale } from './scale/timeline-scale.svelte';
   import { Timeline } from './scale/timeline.svelte';
-  import { Viewport } from './scale/viewport.svelte';
   import type { TimelineSource } from './source/timeline-source.svelte';
   import TimelineIconDefs from './timeline-icon-defs.svelte';
 
@@ -53,7 +51,6 @@
     collapseIdleTime?: boolean;
     activityActions?: Snippet<[PendingActivity]>;
     readOnly?: boolean;
-    panelHeight?: number;
     activeRowId?: RowId;
     eventGroupSelection?: SelectedEventGroup;
     onTimelineInit?: (timeline: Timeline) => void;
@@ -64,7 +61,6 @@
     collapseIdleTime = false,
     activityActions,
     readOnly = false,
-    panelHeight = $bindable(0),
     activeRowId = $bindable(),
     eventGroupSelection = $bindable(),
     onTimelineInit,
@@ -75,9 +71,13 @@
   const rows = $derived(source.rows);
   const selectedEventGroup = $derived(source.selectedEventGroup);
   const loading = $derived(source.loading);
-  const latestEventTimeMs = $derived(source.newestRun.latestEventTimeMs);
+  const latestEventTimeMs = $derived(
+    source.newestRun.history.latestEventTimeMs,
+  );
   const newestWorkflow = $derived(source.newestRun.workflow);
   const showsRunRange = $derived(source.runs.length > 1);
+
+  let panelHeight = $state(0);
 
   const closeGroup = () => {
     panelHeight = 0;
@@ -142,15 +142,13 @@
     getShouldCollapseByDefault: () => collapseIdleTime,
   });
 
-  const viewport = new Viewport({ startTimeMs: 0, endTimeMs: 0 });
-  const scale = new TimelineScale({ timeline, viewport });
-
-  $effect(() => {
-    onTimelineInit?.(timeline);
+  const scale = new TimelineScale({
+    timeline,
+    getWidthPx: () => timelineWidth,
   });
 
   $effect(() => {
-    viewport.setSize(timelineWidth, 0);
+    onTimelineInit?.(timeline);
   });
 
   const projectX = (time: ValidTime | undefined | null): number => {
@@ -179,12 +177,6 @@
 
   const runEndTimeOf = (row: TimelineRow | undefined) =>
     (row && source.runOf(row)?.workflow.endTime) || undefined;
-
-  const selectedEventGroupRunEndTime = $derived(
-    source.selectedEventGroupRows
-      ? runEndTimeOf(rows[source.selectedEventGroupRows.headerIndex])
-      : undefined,
-  );
 
   const activeRun = $derived(
     activeIdx >= 0 ? source.runOf(rows[activeIdx]) : undefined,
@@ -241,13 +233,6 @@
   // Rows mount only near the visible band, so the canvas can be tens of
   // thousands of pixels tall.
   let visibleBand = $state.raw<VisibleBand | null>(null);
-
-  // Visible pixel band, used to window full-height overlays (the collapsed-idle
-  // zigzag) so they don't rasterize the entire tens-of-thousands-px canvas.
-  const layerBandTop = $derived(visibleBand ? visibleBand[0] : 0);
-  const layerBandHeight = $derived(
-    visibleBand ? visibleBand[1] - visibleBand[0] : timelineHeight,
-  );
 
   const rowWindowBand = $derived({
     bandTop: visibleBand ? visibleBand[0] : 0,
@@ -395,11 +380,11 @@
           x2={canvasWidth - GUTTER + RADIUS / 4}
           gutter={GUTTER}
           {timelineHeight}
-          {startTime}
+          originMs={timeline.startTimeMs}
           {scale}
         />
         {#each runHeaders as runHeader (runHeader.runId)}
-          <RunHeaderRow {runHeader} showRunLabel={showsRunRange} />
+          <RunHeaderRow {runHeader} />
         {/each}
         {#if !loading}
           <!-- Anchor's left provides the gutter offset for the layer's 0-based coords. -->
@@ -408,25 +393,13 @@
               {scale}
               {timelineHeight}
               {runHeaders}
-              bandTop={layerBandTop}
-              bandHeight={layerBandHeight}
+              bandTop={rowWindowBand.bandTop}
+              bandHeight={rowWindowBand.bandHeight}
               {readOnly}
               onSegmentToggle={toggleSegment}
             />
           </div>
         {/if}
-
-        {#each layout.runHeaderPlacements as header, headerIndex (header.runId)}
-          {#if header.headingTop !== null}
-            <RunHeading
-              runId={header.runId}
-              left={GUTTER + RADIUS / 4}
-              width={timelineWidth - RADIUS / 2}
-              top={header.headingTop}
-              showTopBorder={headerIndex > 0}
-            />
-          {/if}
-        {/each}
 
         {#if layout.eventGroupBounds?.outlineHeight}
           <div
@@ -479,7 +452,9 @@
             left={eventGroupLeft}
             top={layout.eventGroupBounds.headerTop}
             width={eventGroupWidth}
-            pendingEndTime={selectedEventGroupRunEndTime ?? endTime}
+            pendingEndTime={(source.selectedEventGroupRows &&
+              runEndTimeOf(rows[source.selectedEventGroupRows.headerIndex])) ??
+              endTime}
             onHeightChange={(height) => {
               eventGroupHeaderHeight = height;
             }}

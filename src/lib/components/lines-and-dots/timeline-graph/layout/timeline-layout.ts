@@ -1,7 +1,10 @@
 import {
   EVENT_GROUP_FOOTER_SPACING,
   EVENT_GROUP_HEADER_SPACING,
+  EVENT_GROUP_OUTLINE_PADDING,
   EVENT_GROUP_ROW_OVERFLOW,
+  MIN_TIMELINE_HEIGHT,
+  PANEL_OFFSET,
   RADIUS,
   ROW_HEIGHT,
   RUN_HEADING_HEIGHT,
@@ -14,9 +17,6 @@ import type {
   SelectedEventGroupRows,
 } from '../source/timeline-rows';
 
-const MIN_TIMELINE_HEIGHT = 120;
-const PANEL_OFFSET = 1.33 * RADIUS;
-const EVENT_GROUP_OUTLINE_PADDING = 4;
 const CANVAS_TOP_PADDING = ROW_HEIGHT / 2;
 const UNKNOWN_BAND_ROW_LIMIT = 100;
 
@@ -27,7 +27,7 @@ type OpenPanel = {
 
 type OpenEventGroup = SelectedEventGroupRows & { headerHeight: number };
 
-export type TimelineLayoutInput = {
+type TimelineLayoutInput = {
   rowCount: number;
   runSections: readonly RunSection[];
   showRunHeadings?: boolean;

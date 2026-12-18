@@ -123,27 +123,18 @@ export const fetchRawEvents = async ({
   workflowId,
   runId,
   sort,
-  onStart,
-  onUpdate,
-  onComplete,
 }: FetchEventsParameters): Promise<HistoryEvent[]> => {
   const endpoint = getEndpointForSortOrder(sort);
   const route = routeForApi(endpoint, { namespace, workflowId });
   const response = await paginated<PaginatedHistoryResponse>(
-    async (token?: NextPageToken) => {
-      return (
-        (await requestFromAPI<PaginatedHistoryResponse>(route, {
-          token: token as string,
-          request: fetch,
-          params: { 'execution.runId': runId },
-          notifyOnError: false,
-        })) ?? { history: { events: [] } }
-      );
-    },
+    (token?: NextPageToken) =>
+      requestFromAPI<PaginatedHistoryResponse>(route, {
+        token: token as string,
+        request: fetch,
+        params: { 'execution.runId': runId },
+        notifyOnError: false,
+      }),
     {
-      onStart,
-      onUpdate,
-      onComplete,
       onError: (error) => {
         handleUnauthorizedOrForbiddenError(error as APIErrorResponse);
         throw error;

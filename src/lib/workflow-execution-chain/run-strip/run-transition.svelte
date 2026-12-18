@@ -1,12 +1,27 @@
+<script lang="ts" module>
+  import type { I18nKey } from '$lib/i18n';
+  import { type IconComponent, IconLink } from '$lib/io/icon';
+
+  import type { Transition } from './transitions';
+
+  const TRANSITION_ICONS: Readonly<Record<Transition, IconComponent>> = {
+    continuedAsNew: IconLink,
+    retry: IconLink,
+    cron: IconLink,
+    reset: IconLink,
+  };
+
+  const TRANSITION_LABELS: Readonly<Record<Transition, I18nKey>> = {
+    continuedAsNew: 'workflows.transition-continued-as-new',
+    retry: 'workflows.transition-retry',
+    cron: 'workflows.transition-cron',
+    reset: 'workflows.transition-reset',
+  };
+</script>
+
 <script lang="ts">
   import Tooltip from '$lib/holocene/tooltip.svelte';
   import { translate } from '$lib/i18n/translate';
-
-  import {
-    type Transition,
-    TRANSITION_ICONS,
-    TRANSITION_LABELS,
-  } from './transitions';
 
   interface Props {
     transition: Transition;

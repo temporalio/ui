@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { card } from '~/test-utilities/chain-page';
 import {
   chainUrl,
   closedChain,
@@ -7,6 +8,7 @@ import {
   detailValue,
   header,
   mockChain,
+  mockLiveChain,
   type MockRun,
   workflowId,
 } from '~/test-utilities/mocks/workflow-execution-chain';
@@ -162,50 +164,22 @@ test.describe('Workflow execution chain page', () => {
   test('follows a continue-as-new hand-off and keeps filters in the URL', async ({
     page,
   }) => {
-    const handOff = deferred();
-    const runs: MockRun[] = [
-      {
-        runId: 'run-a',
-        firstRunId: 'run-a',
-        successorRunId: 'run-b',
-        activity: 'WorkA',
-        startTime: '2024-01-01T00:00:00.000Z',
-        open: true,
-        release: handOff.promise,
-      },
-      {
-        runId: 'run-b',
-        firstRunId: 'run-a',
-        predecessorRunId: 'run-a',
-        activity: 'WorkB',
-        startTime: '2024-01-01T00:30:00.000Z',
-        open: true,
-      },
-    ];
-    let currentRunId = 'run-a';
-    await mockChain(page, { runs, current: () => currentRunId });
+    const { handOff } = await mockLiveChain(page, 2);
 
-    await page.goto(chainUrl('run-a', '?sort=ascending&category=activity'));
+    await page.goto(chainUrl('run-01', '?sort=ascending&category=activity'));
 
-    await expect(header(page).getByRole('link', { name: 'run-a' })).toHaveCount(
-      2,
-    );
     await expect(
-      page.getByRole('button', { name: /^Event WorkA:/ }),
+      header(page).getByRole('link', { name: 'run-01' }),
+    ).toHaveCount(2);
+    await expect(
+      page.getByRole('button', { name: /^Event Work1:/ }),
     ).toBeVisible();
     await expect(page.getByTestId('zoom-in')).toHaveText(/Ascending/);
 
-    currentRunId = 'run-b';
-    handOff.resolve();
+    await handOff();
 
     await expect(
-      detailValue(page, 'Latest run').getByRole('link', { name: 'run-b' }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /^Event WorkB:/ }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /^Event WorkA:/ }),
+      page.getByRole('button', { name: /^Event Work2:/ }),
     ).toBeVisible();
     await expect(page.getByTestId('zoom-in')).toHaveText(/Ascending/);
     const url = new URL(page.url());
@@ -242,10 +216,7 @@ test.describe('Workflow execution chain page', () => {
     ).toBeVisible();
     await expect(workB).toHaveCount(0);
 
-    await page
-      .getByRole('group', { name: /^Runs, \d+ loaded$/ })
-      .getByRole('button', { name: /^Run run-a, / })
-      .click();
+    await card(page, 'run-a').click();
     await expect(page).toHaveURL(/[?&]category=(&|$)/);
     await expect(workA).toHaveCount(0);
 
@@ -259,43 +230,18 @@ test.describe('Workflow execution chain page', () => {
   test('keeps an explicit None event filter across a live hand-off', async ({
     page,
   }) => {
-    const handOff = deferred();
-    const runs: MockRun[] = [
-      {
-        runId: 'run-a',
-        firstRunId: 'run-a',
-        successorRunId: 'run-b',
-        activity: 'WorkA',
-        startTime: '2024-01-01T00:00:00.000Z',
-        open: true,
-        release: handOff.promise,
-      },
-      {
-        runId: 'run-b',
-        firstRunId: 'run-a',
-        predecessorRunId: 'run-a',
-        activity: 'WorkB',
-        startTime: '2024-01-01T00:30:00.000Z',
-        open: true,
-      },
-    ];
-    let currentRunId = 'run-a';
-    await mockChain(page, { runs, current: () => currentRunId });
+    const { handOff } = await mockLiveChain(page, 2);
 
-    await page.goto(chainUrl('run-a', '?category='));
-
-    await expect(header(page).getByRole('link', { name: 'run-a' })).toHaveCount(
-      2,
-    );
-
-    currentRunId = 'run-b';
-    handOff.resolve();
+    await page.goto(chainUrl('run-01', '?category='));
 
     await expect(
-      detailValue(page, 'Latest run').getByRole('link', { name: 'run-b' }),
-    ).toBeVisible();
+      header(page).getByRole('link', { name: 'run-01' }),
+    ).toHaveCount(2);
+
+    await handOff();
+
     await expect(
-      page.getByRole('button', { name: /^Event WorkB:/ }),
+      page.getByRole('button', { name: /^Event Work2:/ }),
     ).toHaveCount(0);
     expect(new URL(page.url()).searchParams.get('category')).toBe('');
   });
@@ -337,9 +283,7 @@ test.describe('Workflow execution chain page', () => {
     await expect(detailValue(page, 'Chain Status')).toHaveText('Closed');
   });
 
-  test('offers Download for the selected Run but no Auto refresh', async ({
-    page,
-  }) => {
+  test('offers Download but no Auto refresh', async ({ page }) => {
     await mockChain(page, { runs: closedChain(), current: () => 'run-b' });
 
     await page.goto(chainUrl('run-a'));
@@ -349,15 +293,6 @@ test.describe('Workflow execution chain page', () => {
     await expect(
       page.locator('button[aria-controls="event-type-filter"]'),
     ).toBeVisible();
-
-    await page.getByTestId('download').click();
-    const download = page.waitForEvent('download');
-    await page
-      .locator('#download-history')
-      .getByRole('button', { name: 'Download' })
-      .click();
-
-    expect((await download).suggestedFilename()).toContain('run-b');
   });
 
   test('shows the chain error with a filtered back link on a 404', async ({

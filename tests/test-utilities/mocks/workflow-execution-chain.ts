@@ -1,10 +1,9 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import {
   makeActivityCompleted,
   makeActivityScheduled,
   makeActivityStarted,
-  makeTimerStarted,
   makeWorkflowStarted,
   makeWorkflowTaskCompleted,
   makeWorkflowTaskScheduled,
@@ -44,7 +43,6 @@ export type MockRun = {
   describeRelease?: Promise<void>;
   continueAsNewInitiator?: ContinueAsNewInitiator;
   historyErrorStatus?: number;
-  unfiredTimerStartTime?: string;
 };
 
 const never = new Promise<void>(() => {});
@@ -142,11 +140,6 @@ const openEvents = (run: MockRun): HistoryEvent[] => [
 
 const closedEvents = (run: MockRun): HistoryEvent[] => {
   const events = openEvents(run);
-  if (run.unfiredTimerStartTime) {
-    events.push(
-      atTime(makeTimerStarted(events.length + 1), run.unfiredTimerStartTime),
-    );
-  }
   return [...events, closeEvent(run, String(events.length + 1))];
 };
 
@@ -300,24 +293,55 @@ export const closedChain = (): MockRun[] => [
   },
 ];
 
+export const runIdAt = (index: number) =>
+  `run-${String(index + 1).padStart(2, '0')}`;
+
 export const linearChain = (
   count: number,
   { open = false }: { open?: boolean } = {},
 ): MockRun[] =>
   Array.from({ length: count }, (_, index) => {
-    const runId = `run-${String(index + 1).padStart(2, '0')}`;
     const isLatest = index === count - 1;
     return {
-      runId,
-      firstRunId: 'run-01',
-      predecessorRunId:
-        index > 0 ? `run-${String(index).padStart(2, '0')}` : undefined,
-      successorRunId: isLatest
-        ? undefined
-        : `run-${String(index + 2).padStart(2, '0')}`,
+      runId: runIdAt(index),
+      firstRunId: runIdAt(0),
+      predecessorRunId: index > 0 ? runIdAt(index - 1) : undefined,
+      successorRunId: isLatest ? undefined : runIdAt(index + 1),
       activity: `Work${index + 1}`,
       startTime: new Date(Date.UTC(2024, 0, 1, index)).toISOString(),
       closeTime: new Date(Date.UTC(2024, 0, 1, index + 1)).toISOString(),
       open: isLatest && open,
     };
   });
+
+/**
+ * A chain that starts with only its first Run open and hands off to the next
+ * Run each time `handOff` is called.
+ */
+export const mockLiveChain = async (page: Page, count: number) => {
+  const releases = Array.from({ length: count - 1 }, () => deferred());
+  const runs: MockRun[] = Array.from({ length: count }, (_, index) => ({
+    runId: runIdAt(index),
+    firstRunId: runIdAt(0),
+    predecessorRunId: index > 0 ? runIdAt(index - 1) : undefined,
+    successorRunId: index < count - 1 ? runIdAt(index + 1) : undefined,
+    activity: `Work${index + 1}`,
+    startTime: new Date(Date.UTC(2024, 0, 1, index)).toISOString(),
+    open: true,
+    release: releases[index]?.promise,
+  }));
+  let latestIndex = 0;
+  await mockChain(page, { runs, current: () => runIdAt(latestIndex) });
+
+  const handOff = async () => {
+    latestIndex += 1;
+    releases[latestIndex - 1].resolve();
+    await expect(
+      detailValue(page, 'Latest run').getByRole('link', {
+        name: runIdAt(latestIndex),
+      }),
+    ).toBeVisible();
+  };
+
+  return { handOff };
+};

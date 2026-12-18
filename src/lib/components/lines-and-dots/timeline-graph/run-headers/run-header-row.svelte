@@ -6,17 +6,20 @@
 
   import type { RunHeader } from './run-headers';
   import { dotColors, strokeColor } from '../../colors';
-  import { GUTTER, ROW_HEIGHT } from '../constants';
+  import { GUTTER, RADIUS, ROW_HEIGHT, RUN_HEADING_HEIGHT } from '../constants';
   import { dotBox, lineBox } from '../primitives';
 
   interface Props {
     runHeader: RunHeader;
-    showRunLabel: boolean;
   }
 
-  let { runHeader, showRunLabel }: Props = $props();
+  let { runHeader }: Props = $props();
 
   const centerY = ROW_HEIGHT / 2;
+  const headingInsetX = GUTTER + RADIUS / 4;
+
+  const headingTop = $derived(runHeader.headingTop);
+  const showRunLabel = $derived(headingTop !== null);
 
   const workflow = $derived(runHeader.workflow);
   const start = $derived(GUTTER + runHeader.startPx);
@@ -83,3 +86,21 @@
     </div>
   {/each}
 </div>
+
+{#if headingTop !== null}
+  <!-- z-[1] paints the heading over the collapsed-idle zigzag, which comes later
+       in the canvas. -->
+  <div
+    data-testid="run-heading"
+    class="pointer-events-none absolute z-[1] flex items-center border-secondary bg-surface-tertiary px-2 text-xs leading-none"
+    class:border-t={headingTop > 0}
+    style:left="{headingInsetX}px"
+    style:right="{headingInsetX}px"
+    style:top="{headingTop}px"
+    style:height="{RUN_HEADING_HEIGHT}px"
+  >
+    <span class="min-w-0 truncate">
+      {translate('workflows.run-row-label', { runId: runHeader.runId })}
+    </span>
+  </div>
+{/if}

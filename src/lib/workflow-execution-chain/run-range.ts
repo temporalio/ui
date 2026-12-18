@@ -2,7 +2,7 @@
 export type RunRange = { oldestRunId: string; newestRunId: string };
 
 /** A Live range keeps at most 10 closed Runs plus the Latest Run. */
-export const LIVE_RANGE_RUN_LIMIT = 11;
+const LIVE_RANGE_RUN_LIMIT = 11;
 
 export const selectRun = (runId: string): RunRange => ({
   oldestRunId: runId,

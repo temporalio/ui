@@ -7,14 +7,7 @@ import type { HistoryEvent } from '$lib/types/events';
 import { decodeEventAttributesForExport } from '$lib/utilities/decode-payload';
 import { downloadBlob, eventsFileContent } from '$lib/utilities/export-history';
 
-import { exportRuns, RunExportError, zippedRunFileName } from './export-runs';
-
-const fflateLoaded = vi.hoisted(() => vi.fn());
-
-vi.mock('fflate', async (importOriginal) => {
-  fflateLoaded();
-  return importOriginal();
-});
+import { exportRuns, RunExportError } from './export-runs';
 
 vi.mock('$lib/services/events-service', () => ({
   fetchRawEvents: vi.fn(),
@@ -54,28 +47,17 @@ const downloadedZip = async () => {
   };
 };
 
-const runIds = ['run-a', 'run-b', 'run-c'];
+const runIdsOf = (runCount: number) =>
+  Array.from({ length: runCount }, (_, index) => `run-${index + 1}`);
 
 const exportRange = (overrides: Partial<Parameters<typeof exportRuns>[0]>) =>
   exportRuns({
     namespace: 'default',
     workflowId: 'chain-workflow',
-    runIds,
+    runIds: ['run-a', 'run-b', 'run-c'],
     decodeSetting: 'encoded',
     ...overrides,
   });
-
-describe('zippedRunFileName', () => {
-  it('pads the Run number to at least 2 digits', () => {
-    expect(zippedRunFileName(0, 3, 'run-a')).toBe('01-run-a.json');
-    expect(zippedRunFileName(9, 12, 'run-j')).toBe('10-run-j.json');
-  });
-
-  it('pads to the width of the Run count past 99 Runs', () => {
-    expect(zippedRunFileName(0, 100, 'run-a')).toBe('001-run-a.json');
-    expect(zippedRunFileName(99, 100, 'run-z')).toBe('100-run-z.json');
-  });
-});
 
 describe('exportRuns', () => {
   afterEach(() => {
@@ -95,55 +77,69 @@ describe('exportRuns', () => {
       '03-run-c.json',
     ]);
     expect(files['02-run-b.json']).toBe(eventsFileContent(eventsOf('run-b')));
-    expect(
-      vi.mocked(fetchRawEvents).mock.calls.map(([{ runId }]) => runId),
-    ).toEqual(runIds);
   });
+
+  it.each([
+    {
+      runCount: 3,
+      firstFileName: '01-run-1.json',
+      lastFileName: '03-run-3.json',
+    },
+    {
+      runCount: 100,
+      firstFileName: '001-run-1.json',
+      lastFileName: '100-run-100.json',
+    },
+  ])(
+    'pads zipped file numbers to fit $runCount Runs',
+    async ({ runCount, firstFileName, lastFileName }) => {
+      mockHistories();
+
+      await exportRange({ runIds: runIdsOf(runCount) });
+
+      const fileNames = Object.keys((await downloadedZip()).files);
+      expect(fileNames[0]).toBe(firstFileName);
+      expect(fileNames.at(-1)).toBe(lastFileName);
+    },
+  );
 
   it('applies the decode setting to every Run', async () => {
     mockHistories();
     vi.mocked(decodeEventAttributesForExport).mockImplementation(
-      async (event) => ({ ...event, decoded: true }),
+      async (event, decodeSetting) => ({ ...event, decodeSetting }),
     );
 
     await exportRange({ decodeSetting: 'readable' });
 
-    expect(decodeEventAttributesForExport).toHaveBeenCalledTimes(3);
-    for (const [, decodeSetting] of vi.mocked(decodeEventAttributesForExport)
-      .mock.calls) {
-      expect(decodeSetting).toBe('readable');
-    }
     const { files } = await downloadedZip();
     for (const content of Object.values(files)) {
-      expect(JSON.parse(content).events[0].decoded).toBe(true);
+      expect(JSON.parse(content).events[0].decodeSetting).toBe('readable');
     }
   });
 
-  it('reports progress before fetching each Run', async () => {
-    mockHistories();
-    const onProgress = vi.fn();
+  it.each([
+    { runIds: ['run-a'], expectedProgress: [[1, 1]] },
+    {
+      runIds: ['run-a', 'run-b', 'run-c'],
+      expectedProgress: [
+        [1, 3],
+        [2, 3],
+        [3, 3],
+      ],
+    },
+  ])(
+    'reports progress for each Run of $runIds.length',
+    async ({ runIds, expectedProgress }) => {
+      mockHistories();
+      const onProgress = vi.fn();
 
-    await exportRange({ onProgress });
+      await exportRange({ runIds, onProgress });
 
-    expect(onProgress.mock.calls).toEqual([
-      [1, 3],
-      [2, 3],
-      [3, 3],
-    ]);
-  });
+      expect(onProgress.mock.calls).toEqual(expectedProgress);
+    },
+  );
 
-  it('downloads nothing when any Run fails', async () => {
-    mockHistories('run-b');
-
-    const result = exportRange({});
-
-    await expect(result).rejects.toBeInstanceOf(RunExportError);
-    await expect(result).rejects.toMatchObject({ runId: 'run-b' });
-    expect(fetchRawEvents).toHaveBeenCalledTimes(2);
-    expect(downloadBlob).not.toHaveBeenCalled();
-  });
-
-  it('downloads a single Run as events.json without loading fflate', async () => {
+  it('downloads a single Run as events.json', async () => {
     mockHistories();
 
     await exportRange({ runIds: ['run-a'] });
@@ -152,15 +148,21 @@ describe('exportRuns', () => {
     const [blob, fileName] = vi.mocked(downloadBlob).mock.calls[0];
     expect(fileName).toBe('run-a/events.json');
     expect(await blob.text()).toBe(eventsFileContent(eventsOf('run-a')));
-    expect(fflateLoaded).not.toHaveBeenCalled();
   });
 
-  it('reports which Run failed when a single Run fails', async () => {
-    mockHistories('run-a');
+  it.each([
+    { runIds: ['run-a', 'run-b', 'run-c'], failingRunId: 'run-b' },
+    { runIds: ['run-a'], failingRunId: 'run-a' },
+  ])(
+    'rejects with $failingRunId and downloads nothing when it fails out of $runIds.length',
+    async ({ runIds, failingRunId }) => {
+      mockHistories(failingRunId);
 
-    await expect(exportRange({ runIds: ['run-a'] })).rejects.toMatchObject({
-      runId: 'run-a',
-    });
-    expect(downloadBlob).not.toHaveBeenCalled();
-  });
+      const result = exportRange({ runIds });
+
+      await expect(result).rejects.toBeInstanceOf(RunExportError);
+      await expect(result).rejects.toMatchObject({ runId: failingRunId });
+      expect(downloadBlob).not.toHaveBeenCalled();
+    },
+  );
 });

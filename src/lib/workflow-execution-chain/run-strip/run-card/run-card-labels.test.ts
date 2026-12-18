@@ -65,14 +65,23 @@ describe('runCardName', () => {
 });
 
 describe('runCardDescription', () => {
+  const describeCard = (
+    overrides: Partial<Parameters<typeof runCardDescription>[0]> = {},
+  ) =>
+    runCardDescription({
+      runId: 'run-02',
+      counts: counts(),
+      loadState: 'complete',
+      transition: null,
+      isSelected: false,
+      ...overrides,
+    });
+
   it('lists the full ID, non-zero counts and the incoming transition', () => {
     expect(
-      runCardDescription({
-        runId: 'run-02',
+      describeCard({
         counts: counts({ activities: 1, timers: 2, failed: 1, retried: 3 }),
-        loadState: 'complete',
         transition: 'retry',
-        selected: false,
       }),
     ).toBe(
       'run-02, 1 activity, 2 timers, 1 failed, 3 retried, Continued from previous run by retry',
@@ -81,40 +90,28 @@ describe('runCardDescription', () => {
 
   it('marks partial counts and says the Run is still loading', () => {
     expect(
-      runCardDescription({
-        runId: 'run-02',
+      describeCard({
         counts: counts({ activities: 2, failed: 1 }),
         loadState: 'partial',
-        transition: null,
-        selected: false,
       }),
     ).toBe('run-02, 2+ activities, 1+ failed, still loading, Start of chain');
   });
 
   it('describes the loading and error states', () => {
-    const describe = (loadState: 'loading' | 'error') =>
-      runCardDescription({
-        runId: 'run-01',
-        counts: counts(),
-        loadState,
-        transition: null,
-        selected: false,
-      });
-
-    expect(describe('loading')).toBe('run-01, loading events, Start of chain');
-    expect(describe('error')).toBe(
-      "run-01, couldn't load events, Start of chain",
+    expect(describeCard({ loadState: 'loading' })).toBe(
+      'run-02, loading events, Start of chain',
+    );
+    expect(describeCard({ loadState: 'error' })).toBe(
+      "run-02, couldn't load events, Start of chain",
     );
   });
 
   it('says a Run in the range is selected, after its ID', () => {
     expect(
-      runCardDescription({
-        runId: 'run-02',
+      describeCard({
         counts: counts({ activities: 1 }),
-        loadState: 'complete',
         transition: 'continuedAsNew',
-        selected: true,
+        isSelected: true,
       }),
     ).toBe(
       'run-02, Selected, 1 activity, Continued from previous run by continue-as-new',

@@ -17,3 +17,6 @@ export const EVENT_GROUP_ROW_OVERFLOW = Math.max(
 );
 export const EVENT_GROUP_INSET = 8;
 export const EVENT_GROUP_BORDER_WIDTH = 2;
+export const EVENT_GROUP_OUTLINE_PADDING = 4;
+export const MIN_TIMELINE_HEIGHT = 120;
+export const PANEL_OFFSET = 1.33 * RADIUS;

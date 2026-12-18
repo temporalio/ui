@@ -1,11 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
 
-  import { groupEvents } from '$lib/models/event-groups';
-  import { fetchAllEvents } from '$lib/services/events-service';
+  import { fetchRawEvents } from '$lib/services/events-service';
   import { fetchWorkflow } from '$lib/services/workflow-service';
   import type { WorkflowExecution } from '$lib/types/workflows';
-  import { getValidTimeMs } from '$lib/utilities/format-time';
 
   import { createLoadedTimelineRun } from '../source/timeline-run';
   import { TimelineSource } from '../source/timeline-source.svelte';
@@ -41,20 +39,12 @@
     if (!workflowId || !runId) return;
 
     const executionNamespace = namespace;
-    const [{ workflow }, history] = await Promise.all([
+    const [{ workflow }, events] = await Promise.all([
       fetchWorkflow({ namespace, workflowId, runId }),
-      fetchAllEvents({ namespace, workflowId, runId }),
+      fetchRawEvents({ namespace, workflowId, runId, sort: 'ascending' }),
     ]);
     if (!workflow) return;
 
-    const pendingActivities = workflow?.pendingActivities ?? [];
-    const firstEventTimeMs = getValidTimeMs(history.at(0)?.eventTime);
-    const lastEventTimeMs = getValidTimeMs(history.at(-1)?.eventTime);
-    const latestEventTimeMs =
-      firstEventTimeMs === undefined
-        ? lastEventTimeMs
-        : Math.max(firstEventTimeMs, lastEventTimeMs ?? firstEventTimeMs);
-    const groups = groupEvents(history, 'ascending', pendingActivities);
     const run = createLoadedTimelineRun({
       workflow,
       identity: {
@@ -62,9 +52,7 @@
         workflowId: workflow.id,
         runId: workflow.runId,
       },
-      groups,
-      events: history,
-      latestEventTimeMs,
+      events,
     });
     return {
       namespace: executionNamespace,
@@ -80,11 +68,13 @@
   $effect(() => {
     void fetchKey;
     let cancelled = false;
-    untrack(() => getWorkflowAndEventHistory()).then((next) => {
-      if (cancelled) return;
-      snapshot = next;
-      onLoad();
-    });
+    untrack(() => getWorkflowAndEventHistory())
+      .catch(() => undefined)
+      .then((next) => {
+        if (cancelled) return;
+        snapshot = next;
+        onLoad();
+      });
     return () => {
       cancelled = true;
     };

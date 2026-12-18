@@ -14,21 +14,20 @@ export interface RunHeader {
   startPx: number;
   endPx: number;
   y: number;
+  headingTop: number | null;
 }
 
 /**
  * The oldest Run starts at the timeline's start and the newest ends at its
  * end. Others span start to close, leaving the time between Runs empty.
+ * Headers come in on-screen order.
  */
 export function getRunHeaders(
   runs: readonly AxisRun[],
-  placements: readonly Pick<RunHeaderPlacement, 'runId' | 'y'>[],
+  placements: readonly RunHeaderPlacement[],
   scale: Projection,
   widthPx: number,
 ): RunHeader[] {
-  const yByRunId = new Map(
-    placements.map((placement) => [placement.runId, placement.y]),
-  );
   const startPxs = runs.map((run, index) => {
     if (index === 0) {
       return 0;
@@ -37,7 +36,10 @@ export function getRunHeaders(
     return startMs === undefined ? undefined : scale.project(startMs);
   });
 
-  const runHeaders: RunHeader[] = [];
+  const spanByRunId = new Map<
+    string,
+    { workflow: WorkflowExecution; startPx: number; endPx: number }
+  >();
   let previousEndPx = 0;
   for (const [index, run] of runs.entries()) {
     const startPx = startPxs[index] ?? previousEndPx;
@@ -49,16 +51,21 @@ export function getRunHeaders(
       isNewest || endMs === undefined ? nextStartPx : scale.project(endMs),
     );
     previousEndPx = endPx;
-    const y = yByRunId.get(run.runId);
-    if (y !== undefined) {
-      runHeaders.push({
-        runId: run.runId,
-        workflow: run.workflow,
-        startPx,
-        endPx,
-        y,
-      });
-    }
+    spanByRunId.set(run.runId, { workflow: run.workflow, startPx, endPx });
   }
-  return runHeaders;
+
+  return placements.flatMap((placement) => {
+    const span = spanByRunId.get(placement.runId);
+    if (!span) {
+      return [];
+    }
+    return [
+      {
+        runId: placement.runId,
+        ...span,
+        y: placement.y,
+        headingTop: placement.headingTop,
+      },
+    ];
+  });
 }

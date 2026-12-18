@@ -81,7 +81,7 @@ describe('paginated', () => {
       .mockRejectedValueOnce(new Error('page 2 failed'));
     const onError = vi.fn();
 
-    await paginated((token) => fetchMock(token), { onError });
+    await paginated(fetchMock, { onError });
 
     expect(onError).toHaveBeenCalledWith(new Error('page 2 failed'));
   });

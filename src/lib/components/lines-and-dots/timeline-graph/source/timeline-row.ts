@@ -6,7 +6,7 @@ declare const rowIdBrand: unique symbol;
 /** Event IDs restart in every Run, so rows are keyed by Run and group ID. */
 export type RowId = string & { readonly [rowIdBrand]: true };
 
-export const rowId = (runId: string, groupId: string): RowId =>
+const rowId = (runId: string, groupId: string): RowId =>
   `${runId}:${groupId}` as RowId;
 
 export type GroupRow = {

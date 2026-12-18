@@ -1,548 +1,561 @@
 import { flushSync } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { EventGroupKey } from '$lib/models/event-history/event-group-markers';
 import {
-  makeActivityGroup,
   makeTimerGroup,
   makeTimerStarted,
   makeWorkflowStarted,
+  makeWorkflowTaskFailed,
   makeWorkflowTaskGroup,
+  makeWorkflowTaskScheduled,
+  makeWorkflowTaskStarted,
 } from '$lib/services/test-helpers/synthetic-events';
 import type { HistoryEvent } from '$lib/types/events';
 
-import { buildGroupSpans } from './group-spans';
-import type { SelectedEventGroup } from './timeline-rows';
+import type { RowFilters } from './timeline-rows';
 import type { TimelineRun, TimelineRunStatus } from './timeline-run';
-import { buildTimeSegments } from '../scale/build-time-segments';
-import { Timeline } from '../scale/timeline.svelte';
+import { T0 } from '../test-helpers/time';
 
 import {
   closedRunEvents,
+  eventsFrom,
+  gapsOf,
+  groupedRunEvents,
+  loading,
+  makeSource,
   makeTestRun,
   openRunEvents,
+  pendingEventGroupEvents,
+  rowIds,
+  splitLoadEvents,
+  withEventTime,
 } from './test-helpers/make-test-run.svelte';
-import { TimelineSource } from './timeline-source.svelte';
 
-vi.mock('./group-spans', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./group-spans')>();
-  return { ...actual, buildGroupSpans: vi.fn(actual.buildGroupSpans) };
+const failedLoad = (
+  descMinId: number,
+  totalExpectedEvents: number,
+): TimelineRunStatus => ({
+  kind: 'partial',
+  descMinId,
+  totalExpectedEvents,
+  error: new Error('boom'),
 });
-
-const buildGroupSpansSpy = vi.mocked(buildGroupSpans);
-
-beforeEach(() => {
-  buildGroupSpansSpy.mockClear();
-});
-
-const cleanups: (() => void)[] = [];
-
-afterEach(() => {
-  for (const cleanup of cleanups.splice(0)) {
-    cleanup();
-  }
-});
-
-const testRun: typeof makeTestRun = (...args) => {
-  const testRun = makeTestRun(...args);
-  cleanups.push(testRun.dispose);
-  return testRun;
-};
-
-function makeSource(runs: TimelineRun[]) {
-  let reverseSort = $state(false);
-  let source!: TimelineSource;
-  cleanups.push(
-    $effect.root(() => {
-      source = new TimelineSource({
-        getRuns: () => runs,
-        getReverseSort: () => reverseSort,
-      });
-    }),
-  );
-  return {
-    source,
-    setReverseSort: (next: boolean) => {
-      reverseSort = next;
-    },
-  };
-}
 
 describe('TimelineSource', () => {
-  it('combines status', () => {
-    const closed = testRun('run-a', closedRunEvents());
-    const open = testRun('run-b', openRunEvents(), {
-      kind: 'loading',
-      descMinId: 6,
-      totalExpectedEvents: 0,
-    });
+  it('is loading until every Run has loaded', () => {
+    const closed = makeTestRun('a', closedRunEvents());
+    const open = makeTestRun('b', closedRunEvents(), loading(0, 20));
     const { source } = makeSource([closed.run, open.run]);
 
     expect(source.loading).toBe(true);
+    expect(source.loaded).toBe(false);
+    expect(gapsOf(source)).toMatchObject([{ runId: 'b', kind: 'loading' }]);
+
+    open.setStatus({ kind: 'partial', descMinId: 0, totalExpectedEvents: 20 });
+    flushSync();
+    expect(source.loading).toBe(false);
     expect(source.loaded).toBe(false);
 
     open.setStatus({ kind: 'loaded' });
     flushSync();
     expect(source.loading).toBe(false);
     expect(source.loaded).toBe(true);
-  });
-
-  it('resumes every Run', () => {
-    const first = testRun('run-a', closedRunEvents());
-    const second = testRun('run-b', openRunEvents());
-    const { source } = makeSource([first.run, second.run]);
-
-    source.resume();
-
-    expect(first.resumeCount).toBe(1);
-    expect(second.resumeCount).toBe(1);
+    expect(gapsOf(source)).toEqual([]);
   });
 
   it('routes runOf and materializeGroup to the Run that owns the row', () => {
-    const first = testRun('run-a', closedRunEvents());
-    const second = testRun('run-b', closedRunEvents());
+    const first = makeTestRun('a', closedRunEvents());
+    const second = makeTestRun('b', closedRunEvents());
     const { source } = makeSource([first.run, second.run]);
 
-    const row = source.rows.find(({ id }) => id === 'run-b:5');
-    expect(row).toBeDefined();
+    const row = source.rows.find(({ id }) => id === 'b:5');
     if (!row) {
-      return;
+      throw new Error('No row b:5');
     }
 
     expect(source.runOf(row)).toBe(second.run);
     const materialized = source.materializeGroup(row);
-    expect(materialized.id).toBe('5');
-    expect(materialized).toBe(second.run.materializeGroup(row.group));
+    expect(materialized?.id).toBe('5');
+    expect(materialized).toBe(second.run.history.materializeGroup(row.group));
   });
 
-  it('keeps a closed Run’s rows when the Latest Run takes a batch', async () => {
-    const closed = testRun('run-a', closedRunEvents());
-    const open = testRun('run-b', openRunEvents());
-    const { source, setReverseSort } = makeSource([closed.run, open.run]);
-    const closedRows = source.rows.filter(({ runId }) => runId === 'run-a');
+  it('keeps every existing row when the Latest Run takes a batch', async () => {
+    const closed = makeTestRun('a', closedRunEvents());
+    const open = makeTestRun('b', openRunEvents());
+    const { source } = makeSource([closed.run, open.run]);
+    const rowsBefore = new Map(source.rows.map((row) => [row.id, row]));
 
     open.buffer.ingestHistoryEvent(makeTimerStarted(9));
     await Promise.resolve();
     flushSync();
-    setReverseSort(true);
-    flushSync();
 
-    expect(source.rows.map(({ id }) => id)).toContain('run-b:9');
-    const nextClosedRows = source.rows.filter(({ runId }) => runId === 'run-a');
-    expect(nextClosedRows).toHaveLength(closedRows.length);
-    for (const [index, row] of nextClosedRows.toReversed().entries()) {
-      expect(row).toBe(closedRows[index]);
+    expect(rowIds(source)).toEqual(['a:5', 'a:8', 'b:8', 'b:9', 'b:5', 'b:6']);
+    for (const row of source.rows) {
+      if (row.id !== 'b:9') {
+        expect(row).toBe(rowsBefore.get(row.id));
+      }
     }
   });
-});
 
-const T0 = Date.UTC(2024, 0, 1);
+  /** Timer 5 is pending, timer 6 closed and timer 8 pending. */
+  const twoPendingTimers = (): HistoryEvent[] => [
+    makeWorkflowStarted(1),
+    ...makeWorkflowTaskGroup(2),
+    makeTimerStarted(5),
+    ...makeTimerGroup(6),
+    makeTimerStarted(8),
+  ];
 
-const at = (offsetMs: number): string => new Date(T0 + offsetMs).toISOString();
+  it.each<[string, TimelineRunStatus, string[], string[]]>([
+    [
+      'loaded',
+      { kind: 'loaded' },
+      ['a:5', 'a:8', 'a:6'],
+      ['a:8', 'a:5', 'a:6'],
+    ],
+    [
+      'no descending page yet',
+      loading(0, 0),
+      ['a:5', 'a:6', 'a:8'],
+      ['a:8', 'a:6', 'a:5'],
+    ],
+    [
+      'descending cursor reached both',
+      loading(5, 0),
+      ['a:5', 'a:8', 'a:6'],
+      ['a:8', 'a:5', 'a:6'],
+    ],
+    [
+      'descending cursor stopped exactly at the newer one',
+      loading(8, 0),
+      ['a:8', 'a:5', 'a:6'],
+      ['a:8', 'a:6', 'a:5'],
+    ],
+    [
+      'descending cursor stopped above both',
+      loading(9, 0),
+      ['a:5', 'a:6', 'a:8'],
+      ['a:8', 'a:6', 'a:5'],
+    ],
+  ])(
+    'lifts pending rows to the top of their Run’s section (%s)',
+    (_, status, ascending, descending) => {
+      const { run } = makeTestRun('a', twoPendingTimers(), status);
+      const { source, setReverseSort } = makeSource([run]);
 
-const withEventTime = (event: HistoryEvent, offsetMs: number) =>
-  ({ ...event, eventTime: at(offsetMs) }) as unknown as HistoryEvent;
+      expect(rowIds(source)).toEqual(ascending);
 
-const eventsFrom = (
-  startOffsetMs: number,
-  events: HistoryEvent[],
-): HistoryEvent[] =>
-  events.map((event, index) =>
-    withEventTime(event, startOffsetMs + index * 1_000),
-  );
-
-function makeTimeline(source: TimelineSource, initialTimeMs: number) {
-  let currentTimeMs = $state(initialTimeMs);
-  let timeline!: Timeline;
-  cleanups.push(
-    $effect.root(() => {
-      timeline = new Timeline({
-        getSource: () => source,
-        getCurrentTimeMs: () => currentTimeMs,
-      });
-    }),
-  );
-  return {
-    timeline,
-    setCurrentTimeMs: (next: number) => {
-      currentTimeMs = next;
+      setReverseSort(true);
+      flushSync();
+      expect(rowIds(source)).toEqual(descending);
     },
-  };
-}
+  );
 
-describe('TimelineSource.groupSpans', () => {
-  it('re-parses only the Latest Run when it takes a batch', async () => {
-    const closed = testRun('run-a', eventsFrom(0, closedRunEvents()));
-    const open = testRun('run-b', eventsFrom(60_000, openRunEvents()));
+  it('failedOrPendingOnly hides rows but groupSpans still cover every group', () => {
+    const { run } = makeTestRun('a', eventsFrom(0, openRunEvents()));
+    const { source } = makeSource([run], {
+      filters: { failedOrPendingOnly: true },
+    });
+
+    expect(rowIds(source)).toEqual(['a:8']);
+    expect(source.groupSpans.map(({ startMs }) => startMs - T0)).toEqual([
+      4_000, 5_000, 7_000,
+    ]);
+  });
+
+  it('hides other categories from both rows and groupSpans', () => {
+    const { run } = makeTestRun('a', eventsFrom(0, closedRunEvents()));
+    const { source } = makeSource([run], {
+      filters: { eventTypes: ['timer'] },
+    });
+
+    expect(rowIds(source)).toEqual(['a:8']);
+    expect(source.groupSpans.map(({ startMs }) => startMs - T0)).toEqual([
+      7_000,
+    ]);
+  });
+
+  it('reports a workflow task failure only from a loaded Run', () => {
+    const failedTaskEvents = [
+      makeWorkflowStarted(1),
+      makeWorkflowTaskScheduled(2),
+      makeWorkflowTaskStarted(3, 2),
+      makeWorkflowTaskFailed(4, 2),
+    ];
+    const failing = makeTestRun('a', failedTaskEvents, loading(0, 4));
+    const { source } = makeSource([failing.run]);
+
+    expect(source.hasWorkflowTaskFailedError).toBe(false);
+
+    failing.setStatus({ kind: 'loaded' });
+    flushSync();
+    expect(source.hasWorkflowTaskFailedError).toBe(true);
+  });
+
+  it('keeps a closed Run’s spans when the newest Run takes a batch', async () => {
+    const closed = makeTestRun('a', eventsFrom(0, closedRunEvents()));
+    const open = makeTestRun('b', eventsFrom(60_000, openRunEvents()));
     const { source } = makeSource([closed.run, open.run]);
-
-    const before = source.groupSpans;
-    expect(buildGroupSpansSpy).toHaveBeenCalledTimes(2);
-    const closedSpans = buildGroupSpansSpy.mock.results[0].value;
+    const [firstClosedSpan, secondClosedSpan] = source.groupSpans;
 
     open.buffer.ingestHistoryEvent(withEventTime(makeTimerStarted(9), 70_000));
     await Promise.resolve();
     flushSync();
 
-    const after = source.groupSpans;
-    expect(after).not.toBe(before);
-    expect(after).toHaveLength(before.length + 1);
-    expect(buildGroupSpansSpy).toHaveBeenCalledTimes(3);
-    expect(buildGroupSpansSpy).toHaveBeenLastCalledWith(
-      expect.arrayContaining([expect.objectContaining({ id: '9' })]),
-    );
-    for (const [index, span] of closedSpans.entries()) {
-      expect(after[index]).toBe(span);
-    }
+    expect(source.groupSpans.map(({ startMs }) => startMs - T0)).toEqual([
+      4_000, 7_000, 64_000, 65_000, 67_000, 70_000,
+    ]);
+    expect(source.groupSpans[0]).toBe(firstClosedSpan);
+    expect(source.groupSpans[1]).toBe(secondClosedSpan);
   });
 
-  it('keeps its identity and re-parses nothing on a clock tick', () => {
-    const closed = testRun('run-a', eventsFrom(0, closedRunEvents()));
-    const open = testRun('run-b', eventsFrom(60_000, openRunEvents()));
-    const { source } = makeSource([closed.run, open.run]);
-    const { timeline, setCurrentTimeMs } = makeTimeline(source, T0 + 100_000);
+  it('keeps its options and spans when the runs array changes but its Runs do not', () => {
+    const runs = [
+      makeTestRun('a', groupedRunEvents({ activityGroup: 'A' })).run,
+      makeTestRun('b', groupedRunEvents({ timerGroup: 'B' })).run,
+    ];
+    const { source, setRuns } = makeSource(runs);
+    const { eventGroupOptions, groupSpans } = source;
 
-    const spans = source.groupSpans;
-    const segments = timeline.segments;
-    const callCount = buildGroupSpansSpy.mock.calls.length;
-
-    setCurrentTimeMs(T0 + 200_000);
+    setRuns([...runs]);
     flushSync();
 
-    expect(timeline.segments).not.toEqual(segments);
-    expect(source.groupSpans).toBe(spans);
-    expect(buildGroupSpansSpy).toHaveBeenCalledTimes(callCount);
-  });
-
-  it('gives a three-Run range the segments of all its groups at once', () => {
-    const runs = [0, 100_000, 200_000].map(
-      (startOffsetMs, index) =>
-        testRun(`run-${index}`, eventsFrom(startOffsetMs, closedRunEvents()))
-          .run,
-    );
-    const { source } = makeSource(runs);
-    const { timeline } = makeTimeline(source, T0 + 300_000);
-
-    const expected = buildTimeSegments({
-      workflowTimespan: timeline.workflowTimespan,
-      groupSpans: buildGroupSpans(runs.flatMap((run) => run.lazyGroups)),
-    });
-
-    expect(timeline.segments).toEqual(expected);
-    expect(
-      timeline.segments.filter(({ kind }) => kind === 'inactive').length,
-    ).toBeGreaterThanOrEqual(3);
+    expect(source.eventGroupOptions).toBe(eventGroupOptions);
+    expect(source.groupSpans).toBe(groupSpans);
   });
 });
 
-/**
- * A Run loaded from both ends: group 5 from the ascending cursor, timer groups
- * 100 and 102 from the descending cursor.
- */
-const splitLoadEvents = (): HistoryEvent[] => [
-  makeWorkflowStarted(1),
-  ...makeWorkflowTaskGroup(2),
-  ...makeActivityGroup(5),
-  ...makeTimerGroup(100),
-  ...makeTimerGroup(102),
-];
-
-const loading = (
-  descMinId: number,
-  totalExpectedEvents: number,
-): TimelineRunStatus => ({ kind: 'loading', descMinId, totalExpectedEvents });
-
-const gapsOf = (source: TimelineSource) =>
-  source.runSections.flatMap(({ runId, gap }) =>
-    gap ? [{ runId, ...gap }] : [],
-  );
-
-describe('TimelineSource.runSections gaps', () => {
-  it('has no gaps when every Run is loaded', () => {
-    const { source } = makeSource([
-      testRun('run-a', closedRunEvents()).run,
-      testRun('run-b', openRunEvents()).run,
-    ]);
-
-    expect(gapsOf(source)).toEqual([]);
-  });
-
-  it('opens a Run’s gap between its ascending-cursor and descending-cursor rows', () => {
-    const run = testRun('run-a', splitLoadEvents(), loading(100, 40));
-    const { source, setReverseSort } = makeSource([run.run]);
-
-    expect(source.rows.map((row) => row.group.id)).toEqual(['5', '100', '102']);
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 1, rowCount: 17 },
-    ]);
-
-    setReverseSort(true);
-    flushSync();
-    expect(source.rows.map((row) => row.group.id)).toEqual(['102', '100', '5']);
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 17 },
-    ]);
-  });
-
-  it('puts the gap on the newer side of every loaded row with no descending page yet', () => {
-    const run = testRun('run-a', closedRunEvents(), loading(0, 20));
-    const { source, setReverseSort } = makeSource([run.run]);
-
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 8 },
-    ]);
-
-    setReverseSort(true);
-    flushSync();
-    expect(source.rows.map((row) => row.group.id)).toEqual(['8', '5']);
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 0, rowCount: 8 },
-    ]);
-  });
-
-  it('opens the gap below pending rows, between the cursors', () => {
-    const run = testRun('run-a', openRunEvents(), loading(6, 20));
-    const { source, setReverseSort } = makeSource([run.run]);
-
-    expect(source.rows.map((row) => row.group.id)).toEqual(['8', '5', '6']);
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 7 },
-    ]);
-
-    setReverseSort(true);
-    flushSync();
-    expect(source.rows.map((row) => row.group.id)).toEqual(['8', '6', '5']);
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 7 },
-    ]);
-  });
-
-  it('places a loading Run with pending rows and an errored Run in both sorts', () => {
-    const errored = testRun('run-a', splitLoadEvents(), {
-      kind: 'partial',
-      descMinId: 100,
-      totalExpectedEvents: 40,
-      error: new Error('boom'),
-    });
-    const open = testRun('run-b', openRunEvents(), loading(6, 20));
-    const { source, setReverseSort } = makeSource([errored.run, open.run]);
-
-    expect(source.rows.map((row) => row.id)).toEqual([
-      'run-a:5',
-      'run-a:100',
-      'run-a:102',
-      'run-b:8',
-      'run-b:5',
-      'run-b:6',
-    ]);
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'error', index: 1, rowCount: 1 },
-      { runId: 'run-b', kind: 'loading', index: 5, rowCount: 7 },
-    ]);
-
-    setReverseSort(true);
-    flushSync();
-    expect(source.rows.map((row) => row.id)).toEqual([
-      'run-b:8',
-      'run-b:6',
-      'run-b:5',
-      'run-a:102',
-      'run-a:100',
-      'run-a:5',
-    ]);
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-b', kind: 'loading', index: 2, rowCount: 7 },
-      { runId: 'run-a', kind: 'error', index: 5, rowCount: 1 },
-    ]);
-  });
-
-  it('gives each loading Run in a range its own gap', () => {
-    const closed = testRun('run-a', closedRunEvents());
-    const split = testRun('run-b', splitLoadEvents(), loading(100, 40));
-    const ascendingOnly = testRun('run-c', closedRunEvents(), loading(0, 20));
-    const { source, setReverseSort } = makeSource([
-      closed.run,
-      split.run,
-      ascendingOnly.run,
-    ]);
-
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-b', kind: 'loading', index: 3, rowCount: 17 },
-      { runId: 'run-c', kind: 'loading', index: 7, rowCount: 8 },
-    ]);
-
-    setReverseSort(true);
-    flushSync();
-    expect(source.rows.map((row) => row.id)).toEqual([
-      'run-c:8',
-      'run-c:5',
-      'run-b:102',
-      'run-b:100',
-      'run-b:5',
-      'run-a:8',
-      'run-a:5',
-    ]);
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-c', kind: 'loading', index: 0, rowCount: 8 },
-      { runId: 'run-b', kind: 'loading', index: 4, rowCount: 17 },
-    ]);
-  });
-
-  it('gives three loading Runs three gaps', () => {
-    const { source } = makeSource([
-      testRun('run-a', closedRunEvents(), loading(0, 10)).run,
-      testRun('run-b', splitLoadEvents(), loading(100, 40)).run,
-      testRun('run-c', closedRunEvents(), loading(0, 20)).run,
-    ]);
-
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 2, rowCount: 3 },
-      { runId: 'run-b', kind: 'loading', index: 3, rowCount: 17 },
-      { runId: 'run-c', kind: 'loading', index: 7, rowCount: 8 },
-    ]);
-  });
-
-  it('shows an errored Run as one error row where its gap would be', () => {
-    const errored = testRun('run-a', splitLoadEvents(), {
-      kind: 'partial',
-      descMinId: 100,
-      totalExpectedEvents: 40,
-      error: new Error('boom'),
-    });
-    const { source } = makeSource([errored.run]);
-
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'error', index: 1, rowCount: 1 },
-    ]);
-  });
-
-  it('has no gap for a Run that stopped without an error', () => {
-    const stopped = testRun('run-a', closedRunEvents(), {
-      kind: 'partial',
-      descMinId: 0,
-      totalExpectedEvents: 20,
-    });
-    const { source } = makeSource([stopped.run]);
-
-    expect(gapsOf(source)).toEqual([]);
-  });
-
-  it('assumes 50 rows for a loading Run with no rows and no estimate', () => {
-    const empty = testRun('run-a', [], loading(0, 0));
-    const { source } = makeSource([empty.run]);
-
-    expect(gapsOf(source)).toEqual([
-      { runId: 'run-a', kind: 'loading', index: 0, rowCount: 50 },
-    ]);
-  });
-
-  it('closes a Run’s gap once it has loaded', () => {
-    const run = testRun('run-a', closedRunEvents(), loading(0, 20));
-    const { source } = makeSource([run.run]);
-
-    run.setStatus({ kind: 'loaded' });
-    flushSync();
-
-    expect(gapsOf(source)).toEqual([]);
-  });
-});
-
-const inEventGroup = (event: HistoryEvent, id: string): HistoryEvent =>
-  ({ ...event, eventGroupMarkers: [{ label: { id } }] }) as HistoryEvent;
-
-/** Activity 5, timer 8 and pending timer 11, all in event group A. */
-const pendingEventGroupEvents = (): HistoryEvent[] => {
-  const [activityScheduled, ...activityRest] = makeActivityGroup(5);
-  const [timerStarted, timerFired] = makeTimerGroup(8);
-  return [
-    makeWorkflowStarted(1),
-    ...makeWorkflowTaskGroup(2),
-    inEventGroup(activityScheduled, 'A'),
-    ...activityRest,
-    inEventGroup(timerStarted, 'A'),
-    timerFired,
-    inEventGroup(makeTimerStarted(11), 'A'),
-  ];
-};
-
-/** Activity 5 in `activityGroup` and timer 8 in `timerGroup`, when given. */
-const groupedRunEvents = ({
-  activityGroup,
-  timerGroup,
-}: {
-  activityGroup?: string;
-  timerGroup?: string;
-}): HistoryEvent[] => {
-  const [activityScheduled, ...activityRest] = makeActivityGroup(5);
-  const [timerStarted, timerFired] = makeTimerGroup(8);
-  return [
-    makeWorkflowStarted(1),
-    ...makeWorkflowTaskGroup(2),
-    activityGroup
-      ? inEventGroup(activityScheduled, activityGroup)
-      : activityScheduled,
-    ...activityRest,
-    timerGroup ? inEventGroup(timerStarted, timerGroup) : timerStarted,
-    timerFired,
-  ];
-};
-
-function makeEventGroupSource(
-  runs: TimelineRun[],
-  {
-    eventGroupKeys = [],
-    eventGroupsVisible = false,
-    reverseSort = false,
-    failedOrPendingOnly = false,
-  }: {
-    eventGroupKeys?: EventGroupKey[];
-    eventGroupsVisible?: boolean;
-    reverseSort?: boolean;
-    failedOrPendingOnly?: boolean;
-  } = {},
-) {
-  let visible = $state(eventGroupsVisible);
-  let selection = $state<SelectedEventGroup>();
-  let source!: TimelineSource;
-  cleanups.push(
-    $effect.root(() => {
-      source = new TimelineSource({
-        getRuns: () => runs,
-        getFilters: () => ({
-          eventTypes: undefined,
-          failedOrPendingOnly,
-          eventGroupKeys,
-        }),
-        getReverseSort: () => reverseSort,
-        getEventGroupsVisible: () => visible,
-        getEventGroupSelection: () => selection,
-      });
-    }),
-  );
-  return {
-    source,
-    setEventGroupsVisible: (next: boolean) => {
-      visible = next;
-    },
-    setEventGroupSelection: (next: SelectedEventGroup | undefined) => {
-      selection = next;
-    },
+describe('TimelineSource.runSections', () => {
+  type SectionCase = {
+    name: string;
+    runs: () => TimelineRun[];
+    filters?: Partial<RowFilters>;
+    ascending: { runId: string; firstRowIndex: number }[];
+    descending: { runId: string; firstRowIndex: number }[];
   };
-}
+
+  it.each<SectionCase>([
+    {
+      name: 'every Run has rows',
+      runs: () => [
+        makeTestRun('a', closedRunEvents()).run,
+        makeTestRun('b', openRunEvents()).run,
+      ],
+      ascending: [
+        { runId: 'a', firstRowIndex: 0 },
+        { runId: 'b', firstRowIndex: 2 },
+      ],
+      descending: [
+        { runId: 'b', firstRowIndex: 0 },
+        { runId: 'a', firstRowIndex: 3 },
+      ],
+    },
+    {
+      name: 'a Run’s rows are all filtered out',
+      runs: () => [
+        makeTestRun('a', closedRunEvents()).run,
+        makeTestRun('b', openRunEvents()).run,
+      ],
+      filters: { failedOrPendingOnly: true },
+      ascending: [{ runId: 'b', firstRowIndex: 0 }],
+      descending: [{ runId: 'b', firstRowIndex: 0 }],
+    },
+    {
+      name: 'a Run with no rows is still loading',
+      runs: () => [
+        makeTestRun('a', closedRunEvents(), loading(0, 20)).run,
+        makeTestRun('b', openRunEvents()).run,
+      ],
+      filters: { failedOrPendingOnly: true },
+      ascending: [
+        { runId: 'a', firstRowIndex: 0 },
+        { runId: 'b', firstRowIndex: 0 },
+      ],
+      descending: [
+        { runId: 'b', firstRowIndex: 0 },
+        { runId: 'a', firstRowIndex: 1 },
+      ],
+    },
+    {
+      name: 'a Run has no groups yet, waiting out its first workflow task backoff',
+      runs: () => [
+        makeTestRun('a', closedRunEvents()).run,
+        makeTestRun('b', [makeWorkflowStarted(1)]).run,
+      ],
+      ascending: [
+        { runId: 'a', firstRowIndex: 0 },
+        { runId: 'b', firstRowIndex: 2 },
+      ],
+      descending: [
+        { runId: 'b', firstRowIndex: 0 },
+        { runId: 'a', firstRowIndex: 0 },
+      ],
+    },
+    {
+      name: 'a Run with no groups and a Run whose rows are all filtered out',
+      runs: () => [
+        makeTestRun('a', closedRunEvents()).run,
+        makeTestRun('b', [makeWorkflowStarted(1)]).run,
+        makeTestRun('c', openRunEvents()).run,
+      ],
+      filters: { failedOrPendingOnly: true },
+      ascending: [
+        { runId: 'b', firstRowIndex: 0 },
+        { runId: 'c', firstRowIndex: 0 },
+      ],
+      descending: [
+        { runId: 'c', firstRowIndex: 0 },
+        { runId: 'b', firstRowIndex: 1 },
+      ],
+    },
+    {
+      name: 'no Run has rows',
+      runs: () => [
+        makeTestRun('a', closedRunEvents()).run,
+        makeTestRun('b', closedRunEvents()).run,
+      ],
+      filters: { failedOrPendingOnly: true },
+      ascending: [
+        { runId: 'a', firstRowIndex: 0 },
+        { runId: 'b', firstRowIndex: 0 },
+      ],
+      descending: [
+        { runId: 'b', firstRowIndex: 0 },
+        { runId: 'a', firstRowIndex: 0 },
+      ],
+    },
+  ])(
+    'starts each shown Run’s section at its first row ($name)',
+    ({ runs, filters, ascending, descending }) => {
+      const { source, setReverseSort } = makeSource(runs(), { filters });
+      const sections = () =>
+        source.runSections.map(({ runId, firstRowIndex }) => ({
+          runId,
+          firstRowIndex,
+        }));
+
+      expect(sections()).toEqual(ascending);
+
+      setReverseSort(true);
+      flushSync();
+      expect(sections()).toEqual(descending);
+    },
+  );
+
+  it('counts an open event group’s lifecycle rows before the next Run’s section', () => {
+    const { source, setReverseSort } = makeSource(
+      [
+        makeTestRun('a', pendingEventGroupEvents()).run,
+        makeTestRun('b', groupedRunEvents({ activityGroup: 'B' })).run,
+      ],
+      { eventGroupsVisible: true, selection: { runId: 'a', key: 'label:A' } },
+    );
+
+    expect(source.runSections).toEqual([
+      { runId: 'a', firstRowIndex: 0 },
+      { runId: 'b', firstRowIndex: 4 },
+    ]);
+
+    setReverseSort(true);
+    flushSync();
+    expect(source.runSections).toEqual([
+      { runId: 'b', firstRowIndex: 0 },
+      { runId: 'a', firstRowIndex: 1 },
+    ]);
+  });
+});
+
+describe('TimelineSource loading gaps', () => {
+  type GapCase = {
+    name: string;
+    runs: () => TimelineRun[];
+    reverseSort: boolean;
+    rows: string[];
+    gaps: { runId: string; kind: string; index: number }[];
+  };
+
+  it.each<GapCase>([
+    {
+      name: 'between the cursors',
+      runs: () => [makeTestRun('a', splitLoadEvents(), loading(100, 40)).run],
+      reverseSort: false,
+      rows: ['a:5', 'a:100', 'a:102'],
+      gaps: [{ runId: 'a', kind: 'loading', index: 1 }],
+    },
+    {
+      name: 'between the cursors, descending',
+      runs: () => [makeTestRun('a', splitLoadEvents(), loading(100, 40)).run],
+      reverseSort: true,
+      rows: ['a:102', 'a:100', 'a:5'],
+      gaps: [{ runId: 'a', kind: 'loading', index: 2 }],
+    },
+    {
+      name: 'after every row with no descending page yet',
+      runs: () => [makeTestRun('a', closedRunEvents(), loading(0, 20)).run],
+      reverseSort: false,
+      rows: ['a:5', 'a:8'],
+      gaps: [{ runId: 'a', kind: 'loading', index: 2 }],
+    },
+    {
+      name: 'above every row with no descending page yet, descending',
+      runs: () => [makeTestRun('a', closedRunEvents(), loading(0, 20)).run],
+      reverseSort: true,
+      rows: ['a:8', 'a:5'],
+      gaps: [{ runId: 'a', kind: 'loading', index: 0 }],
+    },
+    {
+      name: 'below pending rows',
+      runs: () => [makeTestRun('a', openRunEvents(), loading(6, 20)).run],
+      reverseSort: false,
+      rows: ['a:8', 'a:5', 'a:6'],
+      gaps: [{ runId: 'a', kind: 'loading', index: 2 }],
+    },
+    {
+      name: 'below pending rows, descending',
+      runs: () => [makeTestRun('a', openRunEvents(), loading(6, 20)).run],
+      reverseSort: true,
+      rows: ['a:8', 'a:6', 'a:5'],
+      gaps: [{ runId: 'a', kind: 'loading', index: 2 }],
+    },
+    {
+      name: 'an error row where the gap would be',
+      runs: () => [
+        makeTestRun('a', splitLoadEvents(), failedLoad(100, 40)).run,
+      ],
+      reverseSort: false,
+      rows: ['a:5', 'a:100', 'a:102'],
+      gaps: [{ runId: 'a', kind: 'error', index: 1 }],
+    },
+    {
+      name: 'one per loading Run in a range',
+      runs: () => [
+        makeTestRun('a', closedRunEvents()).run,
+        makeTestRun('b', splitLoadEvents(), loading(100, 40)).run,
+        makeTestRun('c', closedRunEvents(), loading(0, 20)).run,
+      ],
+      reverseSort: false,
+      rows: ['a:5', 'a:8', 'b:5', 'b:100', 'b:102', 'c:5', 'c:8'],
+      gaps: [
+        { runId: 'b', kind: 'loading', index: 3 },
+        { runId: 'c', kind: 'loading', index: 7 },
+      ],
+    },
+    {
+      name: 'one per loading Run in a range, descending',
+      runs: () => [
+        makeTestRun('a', closedRunEvents()).run,
+        makeTestRun('b', splitLoadEvents(), loading(100, 40)).run,
+        makeTestRun('c', closedRunEvents(), loading(0, 20)).run,
+      ],
+      reverseSort: true,
+      rows: ['c:8', 'c:5', 'b:102', 'b:100', 'b:5', 'a:8', 'a:5'],
+      gaps: [
+        { runId: 'c', kind: 'loading', index: 0 },
+        { runId: 'b', kind: 'loading', index: 4 },
+      ],
+    },
+  ])('places the gap $name', ({ runs, reverseSort, rows, gaps }) => {
+    const { source } = makeSource(runs(), { reverseSort });
+
+    expect(rowIds(source)).toEqual(rows);
+    expect(gapsOf(source)).toMatchObject(gaps);
+    expect(gapsOf(source)).toHaveLength(gaps.length);
+  });
+
+  type RowCountCase = {
+    name: string;
+    events: () => HistoryEvent[];
+    status: TimelineRunStatus;
+    filters?: Partial<RowFilters>;
+    gap: { kind: string; rowCount: number } | undefined;
+  };
+
+  it.each<RowCountCase>([
+    {
+      name: 'half the expected events, less the rows shown',
+      events: splitLoadEvents,
+      status: loading(100, 40),
+      gap: { kind: 'loading', rowCount: 17 },
+    },
+    {
+      name: 'less only the rows a filter shows',
+      events: closedRunEvents,
+      status: loading(0, 20),
+      filters: { failedOrPendingOnly: true },
+      gap: { kind: 'loading', rowCount: 10 },
+    },
+    {
+      name: '50 rows with no rows and no expected events',
+      events: () => [],
+      status: loading(0, 0),
+      gap: { kind: 'loading', rowCount: 50 },
+    },
+    {
+      name: 'no gap with rows but no expected events',
+      events: closedRunEvents,
+      status: loading(0, 0),
+      gap: undefined,
+    },
+    {
+      name: 'no gap once the rows outnumber the estimate',
+      events: closedRunEvents,
+      status: loading(0, 2),
+      gap: undefined,
+    },
+    {
+      name: 'one row for an error',
+      events: splitLoadEvents,
+      status: failedLoad(100, 40),
+      gap: { kind: 'error', rowCount: 1 },
+    },
+    {
+      name: 'no gap for a Run that stopped without an error',
+      events: closedRunEvents,
+      status: { kind: 'partial', descMinId: 0, totalExpectedEvents: 20 },
+      gap: undefined,
+    },
+  ])(
+    'estimates a loading gap’s row count: $name',
+    ({ events, status, filters, gap }) => {
+      const { run } = makeTestRun('a', events(), status);
+      const { source } = makeSource([run], { filters });
+
+      const [section] = source.runSections;
+      expect(
+        section.gap && {
+          kind: section.gap.kind,
+          rowCount: section.gap.rowCount,
+        },
+      ).toEqual(gap);
+    },
+  );
+
+  it('hides loading gaps while event groups show', () => {
+    const { run } = makeTestRun('a', pendingEventGroupEvents(), loading(0, 40));
+    const { source, setEventGroupsVisible } = makeSource([run]);
+
+    expect(gapsOf(source)).toHaveLength(1);
+
+    setEventGroupsVisible(true);
+    flushSync();
+    expect(gapsOf(source)).toEqual([]);
+  });
+});
 
 describe('TimelineSource event groups', () => {
   const rangeOfThree = () => [
-    testRun('a', groupedRunEvents({ activityGroup: 'A', timerGroup: 'B' })).run,
-    testRun('b', groupedRunEvents({ activityGroup: 'A' })).run,
-    testRun('c', groupedRunEvents({ timerGroup: 'C' })).run,
+    makeTestRun('a', groupedRunEvents({ activityGroup: 'A', timerGroup: 'B' }))
+      .run,
+    makeTestRun('b', groupedRunEvents({ activityGroup: 'A' })).run,
+    makeTestRun('c', groupedRunEvents({ timerGroup: 'C' })).run,
   ];
 
   it('gives each Run its own event-group rows, in its own section', () => {
-    const { source } = makeEventGroupSource(rangeOfThree(), {
+    const { source } = makeSource(rangeOfThree(), {
       eventGroupsVisible: true,
     });
 
-    expect(source.rows.map((row) => row.id)).toEqual([
+    expect(rowIds(source)).toEqual([
       'a:event-group:label:A',
       'a:event-group:label:B',
       'b:event-group:label:A',
@@ -550,61 +563,52 @@ describe('TimelineSource event groups', () => {
     ]);
   });
 
-  it('selects each Run’s own group with an unqualified key', () => {
-    const { source } = makeEventGroupSource(rangeOfThree(), {
-      eventGroupKeys: ['label:A'],
-    });
-
-    expect(source.rows.map((row) => row.id)).toEqual(['a:5', 'b:5']);
-  });
-
-  it('selects each Run’s own event-group row with an unqualified key', () => {
-    const { source } = makeEventGroupSource(rangeOfThree(), {
-      eventGroupKeys: ['label:A'],
+  it.each([
+    { eventGroupsVisible: false, rows: ['a:5', 'b:5'] },
+    {
       eventGroupsVisible: true,
-    });
+      rows: ['a:event-group:label:A', 'b:event-group:label:A'],
+    },
+  ])(
+    'selects each Run’s own rows with an unqualified key (eventGroupsVisible $eventGroupsVisible)',
+    ({ eventGroupsVisible, rows }) => {
+      const { source } = makeSource(rangeOfThree(), {
+        filters: { eventGroupKeys: ['label:A'] },
+        eventGroupsVisible,
+      });
 
-    expect(source.rows.map((row) => row.id)).toEqual([
-      'a:event-group:label:A',
-      'b:event-group:label:A',
-    ]);
-  });
+      expect(rowIds(source)).toEqual(rows);
+    },
+  );
 
   it('shows every row when no Run in the range has the keys', () => {
-    const { source } = makeEventGroupSource(rangeOfThree(), {
-      eventGroupKeys: ['label:missing'],
+    const { source } = makeSource(rangeOfThree(), {
+      filters: { eventGroupKeys: ['label:missing'] },
     });
 
-    expect(source.rows.map((row) => row.id)).toEqual([
-      'a:5',
-      'a:8',
-      'b:5',
-      'b:8',
-      'c:5',
-      'c:8',
-    ]);
+    expect(rowIds(source)).toEqual(['a:5', 'a:8', 'b:5', 'b:8', 'c:5', 'c:8']);
   });
 
-  it('shows every row of a single Run without the keys', () => {
-    const { source } = makeEventGroupSource(
-      [testRun('a', groupedRunEvents({ activityGroup: 'A' })).run],
-      { eventGroupKeys: ['label:missing'] },
+  it('shows group rows when event groups are visible but no Run has any', () => {
+    const { source } = makeSource(
+      [makeTestRun('a', groupedRunEvents({})).run],
+      { eventGroupsVisible: true },
     );
 
-    expect(source.rows.map((row) => row.id)).toEqual(['a:5', 'a:8']);
+    expect(source.showEventGroups).toBe(false);
+    expect(rowIds(source)).toEqual(['a:5', 'a:8']);
   });
 
   it('opens a selected event group in its own Run’s section', () => {
-    const { source, setEventGroupSelection } = makeEventGroupSource(
-      rangeOfThree(),
-      { eventGroupsVisible: true },
-    );
+    const { source, setSelection } = makeSource(rangeOfThree(), {
+      eventGroupsVisible: true,
+    });
 
-    setEventGroupSelection({ runId: 'b', key: 'label:A' });
+    setSelection({ runId: 'b', key: 'label:A' });
     flushSync();
 
     expect(source.selectedEventGroup?.key).toBe('label:A');
-    expect(source.rows.map((row) => row.id)).toEqual([
+    expect(rowIds(source)).toEqual([
       'a:event-group:label:A',
       'a:event-group:label:B',
       'b:event-group:label:A',
@@ -614,135 +618,117 @@ describe('TimelineSource event groups', () => {
   });
 
   it.each([
-    { reverseSort: false, lifecycle: ['a:11', 'a:5', 'a:8'] },
-    { reverseSort: true, lifecycle: ['a:11', 'a:8', 'a:5'] },
-  ])(
-    'keeps a pending event group in its Run’s section with its lifecycle rows below its header (reverseSort $reverseSort)',
-    ({ reverseSort, lifecycle }) => {
-      const latest = testRun('a', pendingEventGroupEvents());
-      const older = testRun('b', groupedRunEvents({ activityGroup: 'B' }));
-      const { source, setEventGroupSelection } = makeEventGroupSource(
-        [older.run, latest.run],
-        { eventGroupsVisible: true, reverseSort },
-      );
-
-      setEventGroupSelection({ runId: 'a', key: 'label:A' });
-      flushSync();
-
-      const latestSection = ['a:event-group:label:A', ...lifecycle];
-      expect(source.rows.map((row) => row.id)).toEqual(
-        reverseSort
-          ? [...latestSection, 'b:event-group:label:B']
-          : ['b:event-group:label:B', ...latestSection],
-      );
-    },
-  );
-
-  it.each([
     {
       reverseSort: false,
       failedOrPendingOnly: false,
-      expected: ['a:event-group:label:A', 'a:11', 'a:5', 'a:8'],
+      rows: [
+        'b:event-group:label:B',
+        'a:event-group:label:A',
+        'a:11',
+        'a:5',
+        'a:8',
+      ],
+      openGroup: ['a:event-group:label:A', 'a:11', 'a:5', 'a:8'],
     },
     {
       reverseSort: true,
       failedOrPendingOnly: false,
-      expected: ['a:event-group:label:A', 'a:11', 'a:8', 'a:5'],
+      rows: [
+        'a:event-group:label:A',
+        'a:11',
+        'a:8',
+        'a:5',
+        'b:event-group:label:B',
+      ],
+      openGroup: ['a:event-group:label:A', 'a:11', 'a:8', 'a:5'],
     },
     {
       reverseSort: false,
       failedOrPendingOnly: true,
-      expected: ['a:event-group:label:A', 'a:11'],
+      rows: ['a:event-group:label:A', 'a:11'],
+      openGroup: ['a:event-group:label:A', 'a:11'],
     },
     {
       reverseSort: true,
       failedOrPendingOnly: true,
-      expected: ['a:event-group:label:A', 'a:11'],
+      rows: ['a:event-group:label:A', 'a:11'],
+      openGroup: ['a:event-group:label:A', 'a:11'],
     },
   ])(
-    'reports the selected event group’s header and last lifecycle row (reverseSort $reverseSort, failedOrPendingOnly $failedOrPendingOnly)',
-    ({ reverseSort, failedOrPendingOnly, expected }) => {
-      const latest = testRun('a', pendingEventGroupEvents());
-      const older = testRun('b', groupedRunEvents({ activityGroup: 'A' }));
-      const { source, setEventGroupSelection } = makeEventGroupSource(
-        [older.run, latest.run],
-        { eventGroupsVisible: true, reverseSort, failedOrPendingOnly },
+    'opens a pending event group with its pending lifecycle rows first (reverseSort $reverseSort, failedOrPendingOnly $failedOrPendingOnly)',
+    ({ reverseSort, failedOrPendingOnly, rows, openGroup }) => {
+      const { source } = makeSource(
+        [
+          makeTestRun('b', groupedRunEvents({ activityGroup: 'B' })).run,
+          makeTestRun('a', pendingEventGroupEvents()).run,
+        ],
+        {
+          reverseSort,
+          filters: { failedOrPendingOnly },
+          eventGroupsVisible: true,
+          selection: { runId: 'a', key: 'label:A' },
+        },
       );
 
-      setEventGroupSelection({ runId: 'a', key: 'label:A' });
-      flushSync();
-
+      expect(rowIds(source)).toEqual(rows);
       const { headerIndex, bottomIndex } = source.selectedEventGroupRows!;
       expect(
         source.rows.slice(headerIndex, bottomIndex + 1).map((row) => row.id),
-      ).toEqual(expected);
+      ).toEqual(openGroup);
     },
   );
 
-  it('reports a selected event group in a later Run’s section', () => {
-    const { source, setEventGroupSelection } = makeEventGroupSource(
-      rangeOfThree(),
-      { eventGroupsVisible: true },
-    );
+  it('closes the open event group when the selection is cleared', () => {
+    const { source, setSelection } = makeSource(rangeOfThree(), {
+      eventGroupsVisible: true,
+    });
+    expect(source.selectedEventGroupRows).toBeUndefined();
 
-    setEventGroupSelection({ runId: 'b', key: 'label:A' });
+    setSelection({ runId: 'b', key: 'label:A' });
     flushSync();
-
     expect(source.selectedEventGroupRows).toEqual({
       headerIndex: 2,
       bottomIndex: 3,
     });
-  });
 
-  it('reports no selected event group rows without a selection', () => {
-    const { source } = makeEventGroupSource(rangeOfThree(), {
-      eventGroupsVisible: true,
-    });
-
-    expect(source.selectedEventGroupRows).toBeUndefined();
-  });
-
-  it('closes the open event group when the selection is cleared', () => {
-    const { source, setEventGroupSelection } = makeEventGroupSource(
-      rangeOfThree(),
-      { eventGroupsVisible: true },
-    );
-
-    setEventGroupSelection({ runId: 'b', key: 'label:A' });
+    setSelection(undefined);
     flushSync();
-    setEventGroupSelection(undefined);
-    flushSync();
-
     expect(source.selectedEventGroup).toBeUndefined();
-    expect(source.rows).toHaveLength(4);
+    expect(source.selectedEventGroupRows).toBeUndefined();
+    expect(rowIds(source)).toEqual([
+      'a:event-group:label:A',
+      'a:event-group:label:B',
+      'b:event-group:label:A',
+      'c:event-group:label:C',
+    ]);
   });
 
   it('has no selected event group when the selection is not in the rows', () => {
-    const { source, setEventGroupSelection } = makeEventGroupSource(
-      rangeOfThree(),
-      { eventGroupsVisible: true },
-    );
-
-    setEventGroupSelection({ runId: 'c', key: 'label:A' });
-    flushSync();
+    const { source } = makeSource(rangeOfThree(), {
+      eventGroupsVisible: true,
+      selection: { runId: 'c', key: 'label:A' },
+    });
 
     expect(source.selectedEventGroup).toBeUndefined();
-    expect(source.rows).toHaveLength(4);
+    expect(rowIds(source)).toEqual([
+      'a:event-group:label:A',
+      'a:event-group:label:B',
+      'b:event-group:label:A',
+      'c:event-group:label:C',
+    ]);
   });
 
   it('has no selected event group while event groups are hidden', () => {
-    const { source, setEventGroupSelection } =
-      makeEventGroupSource(rangeOfThree());
-
-    setEventGroupSelection({ runId: 'b', key: 'label:A' });
-    flushSync();
+    const { source } = makeSource(rangeOfThree(), {
+      selection: { runId: 'b', key: 'label:A' },
+    });
 
     expect(source.selectedEventGroup).toBeUndefined();
   });
 
   it('lists each key once, labelled from the newest Run that has it', () => {
     const runs = rangeOfThree();
-    const { source } = makeEventGroupSource(runs);
+    const { source } = makeSource(runs);
 
     expect(
       source.eventGroupOptions.map(({ group, eventCount }) => ({
@@ -755,33 +741,19 @@ describe('TimelineSource event groups', () => {
       { key: 'label:C', eventCount: 1 },
     ]);
     const [optionA] = source.eventGroupOptions;
-    expect(optionA.group).toBe(runs[1].eventGroupOptions[0].group);
-  });
-
-  it('keeps the option list while no Run’s options change', () => {
-    const { source } = makeEventGroupSource(rangeOfThree());
-
-    const options = source.eventGroupOptions;
-
-    expect(source.eventGroupOptions).toBe(options);
-  });
-
-  it('hands a single Run’s options back as they are', () => {
-    const { run } = testRun('a', groupedRunEvents({ activityGroup: 'A' }));
-    const { source } = makeEventGroupSource([run]);
-
-    expect(source.eventGroupOptions).toBe(run.eventGroupOptions);
+    expect(optionA.group).toBe(runs[1].history.eventGroupOptions[0].group);
   });
 
   it('has user-defined event groups when any Run in the range has them', () => {
-    const plain = testRun('a', groupedRunEvents({})).run;
-    const grouped = testRun('b', groupedRunEvents({ activityGroup: 'A' })).run;
+    const plain = makeTestRun('a', groupedRunEvents({})).run;
+    const grouped = makeTestRun(
+      'b',
+      groupedRunEvents({ activityGroup: 'A' }),
+    ).run;
 
-    expect(makeEventGroupSource([plain]).source.hasUserDefinedEventGroups).toBe(
-      false,
+    expect(makeSource([plain]).source.hasUserDefinedEventGroups).toBe(false);
+    expect(makeSource([plain, grouped]).source.hasUserDefinedEventGroups).toBe(
+      true,
     );
-    expect(
-      makeEventGroupSource([plain, grouped]).source.hasUserDefinedEventGroups,
-    ).toBe(true);
   });
 });

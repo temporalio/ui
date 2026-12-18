@@ -31,6 +31,7 @@
     WorkflowTaskFailedEvent,
     WorkflowTaskTimedOutEvent,
   } from '$lib/types/events';
+  import type { WorkflowExecution } from '$lib/types/workflows';
   import {
     parseEventFilterParams,
     updateEventFilterParams,
@@ -41,16 +42,15 @@
   const namespace = $derived(page.params.namespace);
   const workflow = $derived($workflowRun.workflow);
 
-  const initialWorkflow = $workflowRun.workflow;
-  const timelineRuns: TimelineRun[] = initialWorkflow
-    ? [
-        createControllerTimelineRun({
-          identity: historyController.workflowExecutionIdentity,
-          getController: () => historyController,
-          getWorkflow: () => workflow ?? initialWorkflow,
-        }),
-      ]
-    : [];
+  // WorkflowRunLayout renders this page only once the workflow has loaded.
+  const initialWorkflow = $workflowRun.workflow as WorkflowExecution;
+  const timelineRuns: TimelineRun[] = [
+    createControllerTimelineRun({
+      identity: historyController.workflowExecutionIdentity,
+      getController: () => historyController,
+      getWorkflow: () => workflow ?? initialWorkflow,
+    }),
+  ];
 
   const urlParams = $derived(parseEventFilterParams(page.url));
   $effect(() => {

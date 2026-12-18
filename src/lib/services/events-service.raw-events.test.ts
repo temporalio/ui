@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { handleError } from '$lib/utilities/handle-error';
+import {
+  handleError,
+  handleUnauthorizedOrForbiddenError,
+} from '$lib/utilities/handle-error';
 
 import { fetchRawEvents } from './events-service';
 
 vi.mock('$lib/utilities/handle-error', async (importOriginal) => ({
   ...(await importOriginal<typeof import('$lib/utilities/handle-error')>()),
   handleError: vi.fn(),
+  handleUnauthorizedOrForbiddenError: vi.fn(),
 }));
 
 const parameters = {
@@ -28,7 +32,7 @@ describe('fetchRawEvents', () => {
     vi.clearAllMocks();
   });
 
-  it('rejects without the global error handler when a later page fails', async () => {
+  it('rejects with the API error instead of reporting it globally when a later page fails', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -44,4 +48,21 @@ describe('fetchRawEvents', () => {
     });
     expect(handleError).not.toHaveBeenCalled();
   });
+
+  it.each([401, 403])(
+    'hands a %i to the auth error handler and still rejects',
+    async (statusCode) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(respond(statusCode, { message: 'denied' })),
+      );
+
+      await expect(fetchRawEvents(parameters)).rejects.toMatchObject({
+        statusCode,
+      });
+      expect(handleUnauthorizedOrForbiddenError).toHaveBeenCalledWith(
+        expect.objectContaining({ statusCode }),
+      );
+    },
+  );
 });

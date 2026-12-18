@@ -7,7 +7,7 @@ import { Timespan } from './timespan';
 import type { TimeSegment, TimeSegmentKey } from './types';
 import type { TimelineSource } from '../source/timeline-source.svelte';
 
-const DEFAULT_DURATION_THRESHOLD_RATIO = 0.1;
+const DURATION_THRESHOLD_RATIO = 0.1;
 
 // The start time lets lookups binary-search the segments instead of building
 // every segment's key.
@@ -24,12 +24,11 @@ const hasKey = (
 function isCollapsibleAt(
   segment: TimeSegment,
   expandedDurationMs: number,
-  durationThresholdRatio: number,
 ): boolean {
   return (
     segment.kind === 'inactive' &&
     expandedDurationMs > 0 &&
-    segment.timespan.durationMs / expandedDurationMs >= durationThresholdRatio
+    segment.timespan.durationMs / expandedDurationMs >= DURATION_THRESHOLD_RATIO
   );
 }
 
@@ -63,7 +62,6 @@ type TimelineSourceView = Pick<
 interface TimelineInit {
   getSource: () => TimelineSourceView;
   getCurrentTimeMs: () => number;
-  getDurationThresholdRatio?: () => number;
   getShouldCollapseByDefault?: () => boolean;
 }
 
@@ -73,19 +71,15 @@ export class Timeline {
 
   private _getSource: () => TimelineSourceView;
   private _getCurrentTimeMs: () => number;
-  private _getDurationThresholdRatio: () => number;
   private _getShouldCollapseByDefault: () => boolean;
 
   constructor({
     getSource,
     getCurrentTimeMs,
-    getDurationThresholdRatio,
     getShouldCollapseByDefault,
   }: TimelineInit) {
     this._getSource = getSource;
     this._getCurrentTimeMs = getCurrentTimeMs;
-    this._getDurationThresholdRatio =
-      getDurationThresholdRatio ?? (() => DEFAULT_DURATION_THRESHOLD_RATIO);
     this._getShouldCollapseByDefault =
       getShouldCollapseByDefault ?? (() => false);
 
@@ -117,7 +111,8 @@ export class Timeline {
   });
 
   readonly startTimeMs = $derived.by(() => {
-    const firstEventTime = this._getSource().oldestRun.firstEventTime;
+    const firstEventTime =
+      this._getSource().oldestRun.history.events[0]?.eventTime;
 
     const startCandidates = [
       firstEventTime,
@@ -206,11 +201,7 @@ export class Timeline {
       return false;
     }
 
-    return isCollapsibleAt(
-      segment,
-      this.expandedDurationMs,
-      this._getDurationThresholdRatio(),
-    );
+    return isCollapsibleAt(segment, this.expandedDurationMs);
   }
 
   // Ignores collapsibility: a segment toggled while collapsible stays marked
@@ -233,12 +224,9 @@ export class Timeline {
     }
 
     const expandedDurationMs = this.expandedDurationMs;
-    const durationThresholdRatio = this._getDurationThresholdRatio();
     const indexes: number[] = [];
     for (let i = 0; i < segments.length; i++) {
-      if (
-        isCollapsibleAt(segments[i], expandedDurationMs, durationThresholdRatio)
-      ) {
+      if (isCollapsibleAt(segments[i], expandedDurationMs)) {
         indexes.push(i);
       }
     }
@@ -293,7 +281,6 @@ export class Timeline {
       return;
     }
 
-    const durationThresholdRatio = this._getDurationThresholdRatio();
     const collapsedSegments = [...this._collapsedSegments];
     let expandedDurationMs = this.expandedDurationMs;
 
@@ -303,9 +290,7 @@ export class Timeline {
     while (collapsedInPass) {
       collapsedInPass = false;
       for (const segment of segments) {
-        if (
-          !isCollapsibleAt(segment, expandedDurationMs, durationThresholdRatio)
-        ) {
+        if (!isCollapsibleAt(segment, expandedDurationMs)) {
           continue;
         }
         const { key, startTimeMs, durationMs } = segment.timespan;

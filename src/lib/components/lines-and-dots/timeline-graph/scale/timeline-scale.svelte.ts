@@ -1,7 +1,6 @@
 import type { TimeSegment } from './types';
 
 import type { Timeline } from './timeline.svelte';
-import type { Viewport } from './viewport.svelte';
 
 /**
  * A collapsible segment, or a run of adjacent segments that aren't collapsible.
@@ -17,22 +16,15 @@ export interface ScaledSegment {
   isCollapsible: boolean;
 }
 
-const DEFAULT_COLLAPSED_WIDTH_PX = 48;
+export const COLLAPSED_WIDTH_PX = 48;
 
 export class TimelineScale {
   private _timeline: Timeline;
-  private _viewport: Viewport;
-  private _getCollapsedPx: () => number;
+  private _getWidthPx: () => number;
 
-  constructor(init: {
-    timeline: Timeline;
-    viewport: Viewport;
-    getCollapsedPx?: () => number;
-  }) {
+  constructor(init: { timeline: Timeline; getWidthPx: () => number }) {
     this._timeline = init.timeline;
-    this._viewport = init.viewport;
-    this._getCollapsedPx =
-      init.getCollapsedPx ?? (() => DEFAULT_COLLAPSED_WIDTH_PX);
+    this._getWidthPx = init.getWidthPx;
   }
 
   readonly segments = $derived.by<ScaledSegment[]>(() =>
@@ -41,8 +33,8 @@ export class TimelineScale {
       collapsibleSegmentIndexes: this._timeline.collapsibleSegmentIndexes,
       isMarkedCollapsed: (segment) =>
         this._timeline.isTimeSegmentMarkedCollapsed(segment),
-      widthPx: this._viewport.widthPx,
-      collapsedPx: this._getCollapsedPx(),
+      widthPx: this._getWidthPx(),
+      collapsedPx: COLLAPSED_WIDTH_PX,
     }),
   );
 
@@ -65,52 +57,19 @@ export class TimelineScale {
 
     // Binary search (segments are contiguous + time-sorted); project runs per
     // event point on every mounting row.
-    const segment =
-      segments[firstIndexReaching(segments, (seg) => seg.endTimeMs, timeMs)];
+    const segment = segments[findSegmentIndexAt(segments, timeMs)];
     const durationMs = segment.endTimeMs - segment.startTimeMs || 1;
     const ratio = (timeMs - segment.startTimeMs) / durationMs;
     return segment.startPx + ratio * (segment.endPx - segment.startPx);
   }
-
-  unproject(px: number): number {
-    const segments = this.segments;
-    if (!segments.length) {
-      return 0;
-    }
-
-    const first = segments[0];
-    const last = segments[segments.length - 1];
-
-    if (px <= first.startPx) {
-      return first.startTimeMs;
-    }
-
-    if (px >= last.endPx) {
-      return last.endTimeMs;
-    }
-
-    const segment =
-      segments[firstIndexReaching(segments, (seg) => seg.endPx, px)];
-    const widthPx = segment.endPx - segment.startPx || 1;
-    const ratio = (px - segment.startPx) / widthPx;
-    return (
-      segment.startTimeMs + ratio * (segment.endTimeMs - segment.startTimeMs)
-    );
-  }
 }
 
-// First index whose accessor value is >= target. Assumes the accessor is
-// non-decreasing across segments (true for both endTimeMs and endPx).
-function firstIndexReaching(
-  segments: ScaledSegment[],
-  end: (segment: ScaledSegment) => number,
-  target: number,
-): number {
+function findSegmentIndexAt(segments: ScaledSegment[], timeMs: number): number {
   let low = 0;
   let high = segments.length - 1;
   while (low < high) {
     const mid = (low + high) >> 1;
-    if (end(segments[mid]) < target) {
+    if (segments[mid].endTimeMs < timeMs) {
       low = mid + 1;
     } else {
       high = mid;

@@ -1,14 +1,16 @@
 <script lang="ts">
+  import Link from '$lib/holocene/link.svelte';
   import Modal from '$lib/holocene/modal.svelte';
   import RadioGroup from '$lib/holocene/radio-input/radio-group.svelte';
   import RadioInput from '$lib/holocene/radio-input/radio-input.svelte';
   import { translate } from '$lib/i18n/translate';
+  import { IconExternalLinkOptical } from '$lib/io/icon';
+  import { isCloud } from '$lib/stores/advanced-visibility';
   import { downloadEventHistorySetting } from '$lib/stores/events';
   import { toaster } from '$lib/stores/toaster';
   import { exportRuns, RunExportError } from '$lib/utilities/export-runs';
+  import { routeForEventHistory } from '$lib/utilities/route-for';
   import { shortRunId } from '$lib/utilities/short-run-id';
-
-  import WorkflowRawHistoryLink from '../workflow-raw-history-link.svelte';
 
   interface Props {
     open?: boolean;
@@ -117,8 +119,20 @@
           description={translate('events.readable-description')}
         />
       </RadioGroup>
-      {#if !isRange}
-        <WorkflowRawHistoryLink {namespace} {workflowId} runId={runIds[0]} />
+      {#if !isRange && !$isCloud}
+        <Link
+          LeadingIcon={IconExternalLinkOptical}
+          class="self-start whitespace-nowrap"
+          href="{routeForEventHistory({
+            namespace,
+            workflow: workflowId,
+            run: runIds[0],
+          })}.json"
+          newTab
+          data-testid="view-raw-event-history"
+        >
+          {translate('events.view-raw-history')}
+        </Link>
       {/if}
     </div>
     <p role="status" class="text-sm text-secondary">

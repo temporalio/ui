@@ -74,7 +74,7 @@ export class TimelineSource {
   readonly loaded: boolean = $derived(this.runs.every(isRunLoaded));
   readonly hasWorkflowTaskFailedError: boolean = $derived(
     this.runs.some(
-      (run) => isRunLoaded(run) && Boolean(run.workflowTaskFailedEvent),
+      (run) => isRunLoaded(run) && Boolean(run.history.workflowTaskFailedEvent),
     ),
   );
   resume(): void {
@@ -87,9 +87,8 @@ export class TimelineSource {
     return this.runs.find((run) => run.runId === row.runId);
   }
 
-  materializeGroup(row: TimelineRow): EventGroup {
-    const run = this.runOf(row);
-    return run ? run.materializeGroup(row.group) : (row.group as EventGroup);
+  materializeGroup(row: TimelineRow): EventGroup | undefined {
+    return this.runOf(row)?.history.materializeGroup(row.group);
   }
 
   private _rowBuilderFor(run: TimelineRun): RunRowBuilder {
@@ -102,11 +101,11 @@ export class TimelineSource {
   }
 
   readonly hasTimelineEventGroups: boolean = $derived(
-    this.runs.some((run) => run.timelineEventGroups.length > 0),
+    this.runs.some((run) => run.history.timelineEventGroups.length > 0),
   );
 
   readonly hasUserDefinedEventGroups: boolean = $derived(
-    this.runs.some((run) => run.hasUserDefinedEventGroups),
+    this.runs.some((run) => run.history.hasUserDefinedEventGroups),
   );
 
   readonly showEventGroups: boolean = $derived.by(
@@ -119,7 +118,7 @@ export class TimelineSource {
 
   readonly eventGroupOptions: EventGroupOption[] = $derived.by(() =>
     this._combineEventGroupOptions(
-      ...this.runs.map((run) => run.eventGroupOptions),
+      ...this.runs.map((run) => run.history.eventGroupOptions),
     ),
   );
 

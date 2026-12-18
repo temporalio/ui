@@ -8,26 +8,33 @@ const range = (oldestRunId: string, newestRunId: string) => ({
 });
 
 describe('runRangeDescription', () => {
-  it('names a range of one by its short Run ID', () => {
-    expect(
-      runRangeDescription(range('run-0123456789', 'run-0123456789'), false),
-    ).toBe('Selected run run-0123');
-  });
-
-  it('names both ends of a larger range', () => {
-    expect(runRangeDescription(range('run-01', 'run-03'), false)).toBe(
-      'Selected runs run-01 to run-03',
-    );
-  });
-
-  it('adds live in Live mode', () => {
-    expect(runRangeDescription(range('run-03', 'run-03'), true)).toBe(
-      'Selected run run-03, live',
-    );
-    expect(runRangeDescription(range('run-01', 'run-03'), true)).toBe(
-      'Selected runs run-01 to run-03, live',
-    );
-  });
+  it.each([
+    {
+      range: range('run-0123456789', 'run-0123456789'),
+      isLive: false,
+      expected: 'Selected run run-0123',
+    },
+    {
+      range: range('run-01', 'run-03'),
+      isLive: false,
+      expected: 'Selected runs run-01 to run-03',
+    },
+    {
+      range: range('run-03', 'run-03'),
+      isLive: true,
+      expected: 'Selected run run-03, live',
+    },
+    {
+      range: range('run-01', 'run-03'),
+      isLive: true,
+      expected: 'Selected runs run-01 to run-03, live',
+    },
+  ])(
+    'describes $range.oldestRunId to $range.newestRunId (live: $isLive) as "$expected"',
+    ({ range, isLive, expected }) => {
+      expect(runRangeDescription(range, { isLive })).toBe(expected);
+    },
+  );
 });
 
 describe('runRangeAnnouncement', () => {

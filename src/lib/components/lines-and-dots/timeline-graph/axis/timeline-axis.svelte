@@ -1,7 +1,4 @@
 <script lang="ts">
-  import type { Timestamp } from '$lib/types';
-  import { validTimeToDate } from '$lib/utilities/format-time';
-
   import { RADIUS } from '../constants';
   import { formatAxisLabel, getAxisTicks } from './axis-ticks';
   import type { TimelineScale } from '../scale/timeline-scale.svelte';
@@ -11,7 +8,7 @@
     x2: number;
     gutter: number;
     timelineHeight: number;
-    startTime: string | Timestamp;
+    originMs: number;
     scale: TimelineScale;
   };
   let {
@@ -19,14 +16,13 @@
     x2 = 1000,
     gutter = 0,
     timelineHeight = 1000,
-    startTime,
+    originMs,
     scale,
   }: Props = $props();
 
   const MIN_TICK_SPACING_PX = 60;
 
   const distance = $derived(x2 - x1);
-  const originMs = $derived(validTimeToDate(startTime).getTime());
   const axisTicks = $derived(
     getAxisTicks(scale.segments, originMs, MIN_TICK_SPACING_PX),
   );

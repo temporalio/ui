@@ -7,8 +7,19 @@ import {
   freezeWidths,
   layoutSegments,
   MIN_CARD_WIDTH,
+  type RunSegment,
   steppedGrowingDuration,
 } from './card-layout';
+
+const segment = (overrides: Partial<RunSegment> = {}): RunSegment => ({
+  id: 'run-a',
+  x: 0,
+  width: 600,
+  startMs: 0,
+  endMs: 60_000,
+  isGrowing: false,
+  ...overrides,
+});
 
 const totalWidth = (widths: number[]) =>
   widths.reduce((sum, width) => sum + width, 0);
@@ -74,22 +85,14 @@ describe('layoutSegments', () => {
     );
 
     expect(segments).toEqual([
-      {
-        id: 'run-a',
-        x: 42,
-        width: 100,
-        startMs: 0,
-        endMs: 10,
-        isGrowing: false,
-      },
-      {
+      segment({ x: 42, width: 100, endMs: 10 }),
+      segment({
         id: 'run-b',
         x: 42 + 100 + CARD_GAP,
         width: 200,
         startMs: 10,
         endMs: 11,
-        isGrowing: false,
-      },
+      }),
     ]);
   });
 });

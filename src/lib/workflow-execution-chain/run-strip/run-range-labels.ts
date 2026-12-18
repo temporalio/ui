@@ -5,7 +5,7 @@ import type { RunRange } from '../run-range';
 
 export const runRangeDescription = (
   { oldestRunId, newestRunId }: RunRange,
-  isLive: boolean,
+  { isLive }: { isLive: boolean },
 ): string => {
   if (oldestRunId === newestRunId) {
     return translate(

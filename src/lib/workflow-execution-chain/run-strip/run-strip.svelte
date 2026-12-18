@@ -280,7 +280,6 @@
           />
           <JumpToLiveButton
             {endsAtLatestRun}
-            {isLive}
             chainClosed={chain.status === 'closed'}
             {newerRunArrived}
             contentScrolledUnder={scrollIndicators.scrolledFromEnd}

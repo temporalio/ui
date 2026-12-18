@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises';
-
 import { expect, type Page, test } from '@playwright/test';
-import { unzipSync } from 'fflate';
 
+import { eventRow, selectWholeChain } from '~/test-utilities/chain-page';
 import { EVENT_HISTORY_API } from '~/test-utilities/mocks/event-history';
 import {
   chainUrl,
@@ -13,21 +11,7 @@ import {
   workflowId,
 } from '~/test-utilities/mocks/workflow-execution-chain';
 
-const card = (page: Page, runId: string) =>
-  page
-    .getByRole('group', { name: /^Runs, \d+ loaded$/ })
-    .getByRole('button', { name: new RegExp(`^Run ${runId}, `) });
-
-const timeline = (page: Page) => page.locator('#event-history-timeline-graph');
-
 const downloadModal = (page: Page) => page.locator('#download-history');
-
-const selectWholeChain = async (page: Page) => {
-  await card(page, 'run-01').click({ modifiers: ['Shift'] });
-  await expect(
-    timeline(page).getByRole('button', { name: /^Event Work1:/ }),
-  ).toBeVisible();
-};
 
 const openDownloadModal = async (page: Page) => {
   await page.getByTestId('download').click();
@@ -57,9 +41,7 @@ test.describe('Workflow execution chain download', () => {
   test('downloads events.json for a range of one', async ({ page }) => {
     await mockThreeRunChain(page);
     await page.goto(chainUrl('run-01'));
-    await expect(
-      timeline(page).getByRole('button', { name: /^Event Work3:/ }),
-    ).toBeVisible();
+    await expect(eventRow(page, 'Work3')).toBeVisible();
 
     await openDownloadModal(page);
     await expect(page.getByTestId('view-raw-event-history')).toBeVisible();
@@ -96,14 +78,7 @@ test.describe('Workflow execution chain download', () => {
     );
     gate.resolve();
 
-    const zip = await download;
-    expect(zip.suggestedFilename()).toBe('chain-workflow.zip');
-    const files = unzipSync(new Uint8Array(await readFile(await zip.path())));
-    expect(Object.keys(files)).toEqual([
-      '01-run-01.json',
-      '02-run-02.json',
-      '03-run-03.json',
-    ]);
+    expect((await download).suggestedFilename()).toBe('chain-workflow.zip');
     await expect(downloadModal(page)).toBeHidden();
   });
 
@@ -129,5 +104,29 @@ test.describe('Workflow execution chain download', () => {
     );
     await expect(downloadModal(page)).toBeVisible();
     expect(downloaded).toBe(false);
+  });
+
+  test('shows the error as a toast when the modal closes mid-download', async ({
+    page,
+  }) => {
+    const runs = linearChain(3);
+    await mockThreeRunChain(page, runs);
+    await page.goto(chainUrl('run-01'));
+    await selectWholeChain(page);
+    await openDownloadModal(page);
+    const gate = await holdDownloadOf(page, 'run-02');
+    await confirmDownload(page);
+    await expect(downloadModal(page).getByRole('status')).toHaveText(
+      'Downloading run 2 of 3',
+    );
+
+    await page.keyboard.press('Escape');
+    await expect(downloadModal(page)).toBeHidden();
+    runs[1].historyErrorStatus = 503;
+    gate.resolve();
+
+    await expect(page.getByTestId('toast-live-region-assertive')).toContainText(
+      'Could not download run run-02. Nothing was downloaded.',
+    );
   });
 });

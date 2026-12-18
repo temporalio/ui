@@ -6,7 +6,6 @@
 
   interface Props {
     endsAtLatestRun: boolean;
-    isLive: boolean;
     chainClosed: boolean;
     newerRunArrived: boolean;
     contentScrolledUnder: boolean;
@@ -15,7 +14,6 @@
 
   let {
     endsAtLatestRun,
-    isLive,
     chainClosed,
     newerRunArrived,
     contentScrolledUnder,
@@ -31,9 +29,9 @@
     if (!endsAtLatestRun) {
       return label;
     }
-    return isLive
-      ? translate('workflows.viewing-live')
-      : translate('workflows.viewing-latest-run');
+    return chainClosed
+      ? translate('workflows.viewing-latest-run')
+      : translate('workflows.viewing-live');
   });
 
   const jumpToLive = () => {
