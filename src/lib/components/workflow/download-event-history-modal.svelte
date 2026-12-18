@@ -4,6 +4,7 @@
   import RadioInput from '$lib/holocene/radio-input/radio-input.svelte';
   import { translate } from '$lib/i18n/translate';
   import { downloadEventHistorySetting } from '$lib/stores/events';
+  import { toaster } from '$lib/stores/toaster';
   import { exportRuns, RunExportError } from '$lib/utilities/export-runs';
   import { shortRunId } from '$lib/utilities/short-run-id';
 
@@ -50,9 +51,14 @@
         downloadError instanceof RunExportError
           ? downloadError.runId
           : runIds[0];
-      error = translate('workflows.download-run-range-error', {
+      const message = translate('workflows.download-run-range-error', {
         shortId: shortRunId(failedRunId),
       });
+      if (!open) {
+        toaster.push({ variant: 'error', message });
+        return;
+      }
+      error = message;
     } finally {
       downloading = false;
       progress = undefined;
