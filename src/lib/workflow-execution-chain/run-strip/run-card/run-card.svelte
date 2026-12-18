@@ -43,7 +43,7 @@
     tabIndex: 0 | -1;
     buttonElement?: HTMLButtonElement | null;
     onSelect: (options: { extend: boolean }) => void;
-    onRetry: () => void;
+    onRetryHistory: () => void;
     onRetryStatus: () => void;
   }
 
@@ -63,7 +63,7 @@
     tabIndex,
     buttonElement = $bindable(),
     onSelect,
-    onRetry,
+    onRetryHistory,
     onRetryStatus,
   }: Props = $props();
 
@@ -209,8 +209,8 @@
     runId={run.runId}
     {runHref}
     {tabIndex}
-    canRetry={cardLoad.status === 'error' && cardLoad.retryable}
-    {onRetry}
+    canRetryHistory={cardLoad.status === 'error' && cardLoad.retryable}
+    {onRetryHistory}
     canRetryStatus={stale}
     {onRetryStatus}
   />

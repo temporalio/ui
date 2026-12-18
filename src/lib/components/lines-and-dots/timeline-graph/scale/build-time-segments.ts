@@ -1,6 +1,6 @@
 import { Timespan } from './timespan';
 import type { TimeSegment } from './types';
-import type { GroupSpan } from '../rows/group-spans';
+import type { GroupSpan } from '../source/group-spans';
 
 export interface RunTimes {
   startMs: number | undefined;

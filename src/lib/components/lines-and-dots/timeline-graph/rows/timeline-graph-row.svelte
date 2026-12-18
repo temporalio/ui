@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { cva } from 'class-variance-authority';
 
-  import { WORKFLOW_ACTION_HOVER_CLASSES } from '../colors';
+  import { WORKFLOW_ACTION_HOVER_CLASSES } from '../../colors';
 
   // Module scope so the variant config is built once, not per mounted row.
   const groupHover = cva(['h-full w-full border-2'], {
@@ -36,9 +36,8 @@
     isActivityTaskStartedEvent,
   } from '$lib/utilities/is-event-type';
 
-  import { dotBox, lineBox } from './primitives';
-  import { type DotColors, dotColors, strokeColor } from '../colors';
-  import { CategoryIcon, type TimelineIconName } from '../constants';
+  import { type DotColors, dotColors, strokeColor } from '../../colors';
+  import { CategoryIcon, type TimelineIconName } from '../../constants';
   import {
     EVENT_GROUP_CAP_HEIGHT,
     EVENT_GROUP_CAP_WIDTH,
@@ -46,7 +45,8 @@
     GUTTER,
     RADIUS,
     ROW_HEIGHT,
-  } from './constants';
+  } from '../constants';
+  import { dotBox, lineBox } from '../primitives';
   import { timelineTextPosition } from './timeline-text-position';
 
   type Props = {
@@ -56,7 +56,7 @@
     project: (time: ValidTime | undefined | null) => number;
     readOnly: boolean;
     expanded?: boolean;
-    onSelect?: (group: EventGroup) => void;
+    onSelect?: () => void;
     // Reactive event count so the row recomputes on streamed appends (eventList
     // is mutated in place) and on pooled re-point.
     eventCount?: number;
@@ -159,7 +159,7 @@
 
   const onClick = () => {
     if (readOnly) return;
-    onSelect?.(group);
+    onSelect?.();
   };
 
   // Only activity groups carry an ActivityTaskStarted event; guard so other

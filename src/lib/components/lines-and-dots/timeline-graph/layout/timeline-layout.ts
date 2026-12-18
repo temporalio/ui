@@ -12,7 +12,7 @@ import type {
   LoadingGapKind,
   RunSection,
   SelectedEventGroupRows,
-} from '../rows/timeline-rows';
+} from '../source/timeline-rows';
 
 const MIN_TIMELINE_HEIGHT = 120;
 const PANEL_OFFSET = 1.33 * RADIUS;
@@ -263,7 +263,7 @@ function getEventGroupBounds(
  */
 export class TimelineLayout {
   readonly totalHeight: number;
-  readonly runHeaders: RunHeaderPlacement[];
+  readonly runHeaderPlacements: RunHeaderPlacement[];
   readonly panelTop: number | null;
   readonly gapBlocks: GapBlock[];
   readonly eventGroupBounds: EventGroupBounds | undefined;
@@ -284,14 +284,14 @@ export class TimelineLayout {
       Record<'panel' | 'eventGroupHeader' | 'eventGroupFooter', PlacedItem>
     > = {};
     this.gapBlocks = [];
-    this.runHeaders = [];
+    this.runHeaderPlacements = [];
     for (const item of items) {
       contentBottom = item.top + item.height;
       switch (item.kind) {
         case 'rows':
           break;
         case 'runHeader':
-          this.runHeaders.push({
+          this.runHeaderPlacements.push({
             runId: item.runId,
             y: item.top + item.height - ROW_HEIGHT / 2,
             headingTop:

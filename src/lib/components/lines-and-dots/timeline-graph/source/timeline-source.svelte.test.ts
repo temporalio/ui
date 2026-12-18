@@ -69,7 +69,7 @@ function makeSource(runs: TimelineRun[]) {
 }
 
 describe('TimelineSource', () => {
-  it('combines status, latest event time and first event time', () => {
+  it('combines status', () => {
     const closed = testRun('run-a', closedRunEvents());
     const open = testRun('run-b', openRunEvents(), {
       kind: 'loading',
@@ -80,8 +80,6 @@ describe('TimelineSource', () => {
 
     expect(source.loading).toBe(true);
     expect(source.loaded).toBe(false);
-    expect(source.latestEventTimeMs).toBe(open.run.latestEventTimeMs);
-    expect(source.firstEventTime).toBe(closed.run.firstEventTime);
 
     open.setStatus({ kind: 'loaded' });
     flushSync();

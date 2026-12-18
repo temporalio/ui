@@ -36,15 +36,15 @@ export type RowFilters = {
 
 export type SelectedEventGroup = { runId: string; key: EventGroupKey };
 
-type RowSides = { pending: TimelineRow[]; rest: TimelineRow[] };
+type Partition<T> = { pending: T[]; rest: T[] };
 
 type ExpandedEventGroup = {
   group: TimelineEventGroup<LazyGroup>;
-  lifecycleRows: RowSides;
+  lifecycleRows: Partition<TimelineRow>;
 };
 
 /** In event order. Sort is applied only when Runs' rows are combined. */
-export type RunRows = RowSides & {
+export type RunRows = Partition<TimelineRow> & {
   unfilteredCount: number;
   expandedEventGroup?: ExpandedEventGroup;
 };
@@ -53,8 +53,6 @@ type PartitionableGroup = {
   isPending: boolean;
   initialEvent: { id: string };
 };
-
-type Partition<T> = { pending: T[]; rest: T[] };
 
 /**
  * Pending groups are lifted to the top. While loading, an open group below
@@ -155,7 +153,7 @@ export function combineEventGroupOptions(
 
 function appendInOrder(
   combined: TimelineRow[],
-  { pending, rest }: RowSides,
+  { pending, rest }: Partition<TimelineRow>,
   reverseSort: boolean,
   expanded: ExpandedEventGroup | undefined,
 ): void {

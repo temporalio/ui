@@ -64,14 +64,14 @@ export async function getGroupDetailsRowClientTestRunner(): Promise<ClientRunner
             find: '$lib/components/event/event-details-full.svelte',
             replacement: path.resolve(
               projectRoot,
-              'src/lib/components/lines-and-dots/timeline-graph/group-details-row-event-details-test-double.svelte',
+              'src/lib/components/lines-and-dots/timeline-graph/details/group-details-row-event-details-test-double.svelte',
             ),
           },
           {
             find: './graph-widget.svelte',
             replacement: path.resolve(
               projectRoot,
-              'src/lib/components/lines-and-dots/timeline-graph/group-details-row-graph-widget-test-double.svelte',
+              'src/lib/components/lines-and-dots/timeline-graph/details/group-details-row-graph-widget-test-double.svelte',
             ),
           },
           {
@@ -113,7 +113,7 @@ export async function getGroupDetailsRowClientTestRunner(): Promise<ClientRunner
       throw new Error('The Vite client test environment is not runnable');
     }
     runner = (await clientEnvironment.runner.import(
-      '/src/lib/components/lines-and-dots/timeline-graph/group-details-row-client-test-runner-entry.ts',
+      '/src/lib/components/lines-and-dots/timeline-graph/details/group-details-row-client-test-runner-entry.ts',
     )) as ClientRunner;
     runner.initialize();
     return runner;

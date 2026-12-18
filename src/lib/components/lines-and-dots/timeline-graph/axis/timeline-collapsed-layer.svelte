@@ -3,31 +3,30 @@
   import { IconCollapse } from '$lib/io/icon';
   import { formatDistanceAbbreviated } from '$lib/utilities/format-time';
 
-  import type { RunRow } from './axis/run-segments';
-  import { RADIUS } from './constants';
-
-  import type { TimelineScale } from './scale/timeline-scale.svelte';
+  import { RADIUS } from '../constants';
+  import type { RunHeader } from '../run-headers/run-headers';
+  import type { TimelineScale } from '../scale/timeline-scale.svelte';
 
   type Props = {
     scale: TimelineScale;
     timelineHeight: number;
-    // Each Run row gets a marker where its bar crosses a collapsed gap.
-    runRows: readonly Pick<RunRow, 'y' | 'startPx' | 'endPx'>[];
+    // Each Run header gets a marker where its bar crosses a collapsed gap.
+    runHeaders: readonly Pick<RunHeader, 'y' | 'startPx' | 'endPx'>[];
     // Visible pixel band; the zigzag renders only across this range instead of
     // the full canvas height so Chromium never rasterizes a giant pattern fill.
     bandTop?: number;
     bandHeight?: number;
     readOnly?: boolean;
-    onToggle: (segmentKey: string) => void;
+    onSegmentToggle: (segmentKey: string) => void;
   };
   let {
     scale,
     timelineHeight,
-    runRows,
+    runHeaders,
     bandTop = 0,
     bandHeight,
     readOnly = false,
-    onToggle,
+    onSegmentToggle,
   }: Props = $props();
 
   const ZIGZAG_HALF_WIDTH = 5;
@@ -58,14 +57,16 @@
     scale.segments.filter((s) => s.isCollapsible),
   );
 
-  const getRunRowMarkerYs = (centerX: number): number[] =>
-    runRows
-      .filter((row) => row.startPx < centerX && centerX < row.endPx)
-      .map((row) => row.y);
+  const getRunHeaderMarkerYs = (centerX: number): number[] =>
+    runHeaders
+      .filter(
+        (runHeader) => runHeader.startPx < centerX && centerX < runHeader.endPx,
+      )
+      .map((runHeader) => runHeader.y);
 
   const handleToggle = (segmentKey: string) => {
     if (readOnly) return;
-    onToggle(segmentKey);
+    onSegmentToggle(segmentKey);
   };
 </script>
 
@@ -131,7 +132,7 @@
         fill="url(#zigzag-{seg.key})"
       />
     </svg>
-    {#each getRunRowMarkerYs(labelX) as markerY (markerY)}
+    {#each getRunHeaderMarkerYs(labelX) as markerY (markerY)}
       {@render marker(labelX, markerY)}
     {/each}
     {@render marker(labelX, timelineHeight)}

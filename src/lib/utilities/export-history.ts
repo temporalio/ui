@@ -30,7 +30,7 @@ const decodePayloads = async (
 
 type DecodedHistoryEvent = Awaited<ReturnType<typeof decodePayloads>>;
 
-export type ExportRunParameters = {
+type ExportRunParameters = {
   namespace: string;
   workflowId: string;
   runId: string;

@@ -26,7 +26,7 @@
     x?: number;
     y: number;
     // Reports panel height so timeline-graph can shift the rows below it.
-    onHeight?: (h: number) => void;
+    onHeightChange?: (height: number) => void;
     onClose?: () => void;
     workflowExecutionIdentity: WorkflowExecutionIdentity;
     workflow: WorkflowExecution;
@@ -39,7 +39,7 @@
     endTime = Date.now(),
     x = 0,
     y,
-    onHeight,
+    onHeightChange,
     onClose,
     workflowExecutionIdentity,
     workflow,
@@ -56,7 +56,7 @@
       const height = contentEl!.offsetHeight;
       if (height !== contentHeight) {
         contentHeight = height;
-        onHeight?.(height);
+        onHeightChange?.(height);
       }
     });
     observer.observe(contentEl);

@@ -176,8 +176,8 @@
     );
   };
 
-  const freezeWidthsUnlessFollowingEnd = (followingEnd: boolean) => {
-    if (followingEnd) {
+  const freezeWidthsUnlessFollowingEnd = (isFollowingEnd: boolean) => {
+    if (isFollowingEnd) {
       frozenWidths = null;
       return;
     }

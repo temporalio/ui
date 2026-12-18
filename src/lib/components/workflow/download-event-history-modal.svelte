@@ -32,7 +32,6 @@
 
   const download = async () => {
     downloading = true;
-    progress = undefined;
     error = '';
 
     try {

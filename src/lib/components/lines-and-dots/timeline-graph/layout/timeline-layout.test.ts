@@ -9,7 +9,7 @@ import {
   RUN_HEADING_SPACING,
 } from '../constants';
 import { TimelineLayout, type TimelineLayoutInput } from './timeline-layout';
-import type { LoadingGap, RunSection } from '../rows/timeline-rows';
+import type { LoadingGap, RunSection } from '../source/timeline-rows';
 
 const H = ROW_HEIGHT;
 
@@ -36,7 +36,7 @@ describe('TimelineLayout Run headers', () => {
   it('puts a header above each Run’s rows', () => {
     const layout = new TimelineLayout({ rowCount: 4, runSections: twoRuns });
 
-    expect(layout.runHeaders).toEqual([
+    expect(layout.runHeaderPlacements).toEqual([
       { runId: 'run-a', y: H, headingTop: null },
       { runId: 'run-b', y: 4 * H, headingTop: null },
     ]);
@@ -52,7 +52,7 @@ describe('TimelineLayout Run headers', () => {
     });
 
     const S = RUN_HEADING_SPACING;
-    expect(layout.runHeaders).toEqual([
+    expect(layout.runHeaderPlacements).toEqual([
       { runId: 'run-a', y: 1.5 * H + S, headingTop: 0 },
       { runId: 'run-b', y: 5.5 * H + 3 * S, headingTop: 4 * H + 2 * S },
     ]);
@@ -69,7 +69,7 @@ describe('TimelineLayout Run headers', () => {
       ],
     });
 
-    const [, runB] = layout.runHeaders;
+    const [, runB] = layout.runHeaderPlacements;
     const [runAGap, runBGap] = layout.gapBlocks;
     expect(runAGap.top).toBe(4 * H - RADIUS);
     expect(runB.y).toBe(14 * H);
@@ -84,8 +84,8 @@ describe('TimelineLayout Run headers', () => {
       panel: { rowIndex: 1, height: 200 },
     });
 
-    expect(layout.panelTop).toBeLessThan(layout.runHeaders[1].y);
-    expect(layout.runHeaders[1].y).toBe(4 * H + 200);
+    expect(layout.panelTop).toBeLessThan(layout.runHeaderPlacements[1].y);
+    expect(layout.runHeaderPlacements[1].y).toBe(4 * H + 200);
   });
 });
 
@@ -93,7 +93,7 @@ describe('TimelineLayout rows and height', () => {
   it('places rows from the top with no loading gap', () => {
     const layout = new TimelineLayout({ rowCount: 3, runSections: ONE_RUN });
 
-    expect(layout.runHeaders).toEqual([
+    expect(layout.runHeaderPlacements).toEqual([
       { runId: 'run-a', y: H, headingTop: null },
     ]);
     expect(layout.getRowY(0)).toBe(2 * H);

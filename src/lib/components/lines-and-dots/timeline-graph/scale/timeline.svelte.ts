@@ -5,7 +5,7 @@ import { isNotNullish } from '$lib/utilities/type-predicates';
 import { buildTimeSegments, type RunTimes } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment, TimeSegmentKey } from './types';
-import type { TimelineSource } from '../rows/timeline-source.svelte';
+import type { TimelineSource } from '../source/timeline-source.svelte';
 
 const DEFAULT_DURATION_THRESHOLD_RATIO = 0.1;
 
@@ -57,12 +57,7 @@ function findSegmentStartingAt(
 
 type TimelineSourceView = Pick<
   TimelineSource,
-  | 'runs'
-  | 'firstEventTime'
-  | 'oldestRun'
-  | 'newestRun'
-  | 'groupSpans'
-  | 'loading'
+  'runs' | 'oldestRun' | 'newestRun' | 'groupSpans' | 'loading'
 >;
 
 interface TimelineInit {
@@ -122,7 +117,7 @@ export class Timeline {
   });
 
   readonly startTimeMs = $derived.by(() => {
-    const firstEventTime = this._getSource().firstEventTime;
+    const firstEventTime = this._getSource().oldestRun.firstEventTime;
 
     const startCandidates = [
       firstEventTime,

@@ -94,7 +94,7 @@
         tabIndex={rovingFocus.tabIndex(run.runId)}
         bind:buttonElement={cardElements[run.runId]}
         onSelect={(options) => onSelect(run.runId, options)}
-        onRetry={() => chain.retryCard(run.runId)}
+        onRetryHistory={() => chain.retryCard(run.runId)}
         onRetryStatus={() => chain.retryStatus(run.runId)}
       />
     {/each}

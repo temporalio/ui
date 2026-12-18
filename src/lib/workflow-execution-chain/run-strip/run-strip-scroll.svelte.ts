@@ -27,7 +27,7 @@ type RunStripFollowAttachmentOptions = {
   getNewestRunId: () => string;
   isAtLatestRun: () => boolean;
   onMetricsChange: (metrics: ScrollMetrics) => void;
-  onFollowingEndChange: (followingEnd: boolean) => void;
+  onFollowingEndChange: (isFollowingEnd: boolean) => void;
 };
 
 const EDGE_INSET = CAP_WIDTH + CARD_GAP;
@@ -82,7 +82,7 @@ export const createRunStripFollowAttachment =
     let visibleAnchor: { id: string; x: number } | null = null;
     let programmaticScrollLeft: number | null = null;
     let knownScrollLeft = scroller.scrollLeft;
-    let followingEnd: boolean | null = null;
+    let wasFollowingEnd: boolean | null = null;
 
     const jumpTo = (left: number) => {
       scroller.scrollLeft = left;
@@ -109,12 +109,12 @@ export const createRunStripFollowAttachment =
     };
 
     const reportFollowingEnd = () => {
-      const following = options.isAtLatestRun() && stuckToEnd;
-      if (following === followingEnd) {
+      const isFollowingEnd = options.isAtLatestRun() && stuckToEnd;
+      if (isFollowingEnd === wasFollowingEnd) {
         return;
       }
-      followingEnd = following;
-      options.onFollowingEndChange(following);
+      wasFollowingEnd = isFollowingEnd;
+      options.onFollowingEndChange(isFollowingEnd);
     };
 
     const reportMetrics = () => {

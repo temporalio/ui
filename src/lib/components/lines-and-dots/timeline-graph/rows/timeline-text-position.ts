@@ -1,4 +1,4 @@
-import { RADIUS } from './constants';
+import { RADIUS } from '../constants';
 
 export const timelineTextPosition = (
   points: number[],

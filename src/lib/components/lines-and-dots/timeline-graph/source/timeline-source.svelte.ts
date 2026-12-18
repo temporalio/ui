@@ -4,7 +4,6 @@ import type {
   EventGroupOption,
   LazyGroup,
 } from '$lib/services/grouped-event-buffer';
-import type { WorkflowEvent } from '$lib/types/events';
 
 import type { GroupSpan } from './group-spans';
 import { memoizeLast } from './memoize-last';
@@ -73,12 +72,6 @@ export class TimelineSource {
     this.runs.some((run) => run.status.kind === 'loading'),
   );
   readonly loaded: boolean = $derived(this.runs.every(isRunLoaded));
-  readonly latestEventTimeMs: number | undefined = $derived(
-    this.newestRun?.latestEventTimeMs,
-  );
-  readonly firstEventTime: WorkflowEvent['eventTime'] | undefined = $derived(
-    this.oldestRun?.firstEventTime,
-  );
   readonly hasWorkflowTaskFailedError: boolean = $derived(
     this.runs.some(
       (run) => isRunLoaded(run) && Boolean(run.workflowTaskFailedEvent),

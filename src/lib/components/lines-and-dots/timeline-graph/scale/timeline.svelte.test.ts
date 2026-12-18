@@ -7,8 +7,8 @@ import type { WorkflowExecution } from '$lib/types/workflows';
 
 import { Timespan } from './timespan';
 import type { TimeSegment } from './types';
-import { buildGroupSpans } from '../rows/group-spans';
-import type { TimelineRun } from '../rows/timeline-run';
+import { buildGroupSpans } from '../source/group-spans';
+import type { TimelineRun } from '../source/timeline-run';
 
 import { Timeline } from './timeline.svelte';
 
@@ -41,12 +41,14 @@ function makeTimeline({
     ...workflow,
   } as unknown as WorkflowExecution;
 
-  const run = { workflow: resolvedWorkflow } as unknown as TimelineRun;
+  const run = {
+    workflow: resolvedWorkflow,
+    firstEventTime: fullEventHistory[0]?.eventTime,
+  } as unknown as TimelineRun;
 
   return new Timeline({
     getSource: () => ({
       runs: [run],
-      firstEventTime: fullEventHistory[0]?.eventTime,
       oldestRun: run,
       newestRun: run,
       groupSpans: buildGroupSpans(getLazyGroups()),

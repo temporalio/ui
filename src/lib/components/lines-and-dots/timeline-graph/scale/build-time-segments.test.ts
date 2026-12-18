@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildTimeSegments, type RunTimes } from './build-time-segments';
 import { Timespan } from './timespan';
 import type { TimeSegment } from './types';
-import type { GroupSpan } from '../rows/group-spans';
+import type { GroupSpan } from '../source/group-spans';
 
 const span = (
   startMs: number,

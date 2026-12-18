@@ -4,8 +4,8 @@ import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
 import type { TimeSegment } from './types';
-import { buildGroupSpans } from '../rows/group-spans';
-import type { TimelineRun } from '../rows/timeline-run';
+import { buildGroupSpans } from '../source/group-spans';
+import type { TimelineRun } from '../source/timeline-run';
 
 import { type ScaledSegment, TimelineScale } from './timeline-scale.svelte';
 import { Timeline } from './timeline.svelte';
@@ -51,7 +51,6 @@ function makeScale({
   const timeline = new Timeline({
     getSource: () => ({
       runs: [run],
-      firstEventTime: undefined,
       oldestRun: run,
       newestRun: run,
       groupSpans: buildGroupSpans(lazyGroups),

@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { LazyGroup } from '$lib/services/grouped-event-buffer';
 import type { WorkflowExecution } from '$lib/types/workflows';
 
-import { getRunRows } from './run-segments';
-import { buildGroupSpans } from '../rows/group-spans';
-import type { TimelineRun } from '../rows/timeline-run';
+import { getRunHeaders } from './run-headers';
 import { TimelineScale } from '../scale/timeline-scale.svelte';
 import { Timeline } from '../scale/timeline.svelte';
 import { Viewport } from '../scale/viewport.svelte';
+import { buildGroupSpans } from '../source/group-spans';
+import type { TimelineRun } from '../source/timeline-run';
 
 const T0 = Date.UTC(2022, 0, 1, 0, 0, 0);
 const iso = (offsetMs: number): string => new Date(T0 + offsetMs).toISOString();
@@ -105,18 +105,21 @@ const rounded = <T extends object>(entries: T[]) =>
     ),
   );
 
-const headersOf = (runs: AxisRun[]) =>
+const placementsOf = (runs: AxisRun[]) =>
   runs.map(({ runId }, index) => ({ runId, y: index }));
 
-describe('getRunRows', () => {
+describe('getRunHeaders', () => {
   it('spans each Run from its start to its close, leaving gaps empty', () => {
     const range = threeRuns();
     withScale(range, ({ scale }) => {
       expect(
         rounded(
-          getRunRows(range.runs, headersOf(range.runs), scale, WIDTH_PX).map(
-            ({ runId, startPx, endPx }) => ({ runId, startPx, endPx }),
-          ),
+          getRunHeaders(
+            range.runs,
+            placementsOf(range.runs),
+            scale,
+            WIDTH_PX,
+          ).map(({ runId, startPx, endPx }) => ({ runId, startPx, endPx })),
         ),
       ).toEqual([
         { runId: 'run-a', startPx: 0, endPx: 100 },
@@ -136,9 +139,12 @@ describe('getRunRows', () => {
 
       expect(
         rounded(
-          getRunRows(range.runs, headersOf(range.runs), scale, WIDTH_PX).map(
-            ({ runId, startPx, endPx }) => ({ runId, startPx, endPx }),
-          ),
+          getRunHeaders(
+            range.runs,
+            placementsOf(range.runs),
+            scale,
+            WIDTH_PX,
+          ).map(({ runId, startPx, endPx }) => ({ runId, startPx, endPx })),
         ),
       ).toEqual(
         rounded([
@@ -165,20 +171,23 @@ describe('getRunRows', () => {
     };
     withScale(range, ({ scale }) => {
       expect(
-        getRunRows(range.runs, headersOf(range.runs), scale, WIDTH_PX).map(
-          ({ startPx, endPx }) => ({ startPx, endPx }),
-        ),
+        getRunHeaders(
+          range.runs,
+          placementsOf(range.runs),
+          scale,
+          WIDTH_PX,
+        ).map(({ startPx, endPx }) => ({ startPx, endPx })),
       ).toEqual([{ startPx: 0, endPx: WIDTH_PX }]);
     });
   });
 });
 
-describe('getRunRows header placement', () => {
+describe('getRunHeaders placement', () => {
   const range = threeRuns();
 
   it("places each Run on its Run's header row", () => {
     withScale(range, ({ scale }) => {
-      const rows = getRunRows(
+      const runHeaders = getRunHeaders(
         range.runs,
         [
           { runId: 'run-c', y: 20 },
@@ -188,7 +197,7 @@ describe('getRunRows header placement', () => {
         scale,
         WIDTH_PX,
       );
-      expect(rows.map(({ runId, y }) => ({ runId, y }))).toEqual([
+      expect(runHeaders.map(({ runId, y }) => ({ runId, y }))).toEqual([
         { runId: 'run-a', y: 80 },
         { runId: 'run-b', y: 50 },
         { runId: 'run-c', y: 20 },
@@ -198,7 +207,7 @@ describe('getRunRows header placement', () => {
 
   it('leaves out a Run without a header row, keeping the others in place', () => {
     withScale(range, ({ scale }) => {
-      const rows = getRunRows(
+      const runHeaders = getRunHeaders(
         range.runs,
         [{ runId: 'run-c', y: 20 }],
         scale,
@@ -206,7 +215,11 @@ describe('getRunRows header placement', () => {
       );
       expect(
         rounded(
-          rows.map(({ runId, startPx, endPx }) => ({ runId, startPx, endPx })),
+          runHeaders.map(({ runId, startPx, endPx }) => ({
+            runId,
+            startPx,
+            endPx,
+          })),
         ),
       ).toEqual([{ runId: 'run-c', startPx: 600, endPx: WIDTH_PX }]);
     });

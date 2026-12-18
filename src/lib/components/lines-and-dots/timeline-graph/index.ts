@@ -1,10 +1,10 @@
 export { default as TimelineGraph } from './timeline-graph.svelte';
-export type { RowId } from './rows/timeline-row';
+export type { RowId } from './source/timeline-row';
 export {
   createControllerTimelineRun,
   createLoadedTimelineRun,
   type TimelineRun,
-} from './rows/timeline-run';
-export type { SelectedEventGroup } from './rows/timeline-rows';
-export { TimelineSource } from './rows/timeline-source.svelte';
+} from './source/timeline-run';
+export type { SelectedEventGroup } from './source/timeline-rows';
+export { TimelineSource } from './source/timeline-source.svelte';
 export type { Timeline } from './scale/timeline.svelte';
