@@ -9,20 +9,21 @@
   import TableRow from '$lib/holocene/table/table-row.svelte';
   import { translate } from '$lib/i18n/translate';
   import NexusEndpoints from '$lib/pages/nexus-endpoints.svelte';
+  import { fetchPaginatedNexusEndpoints } from '$lib/services/nexus-service';
   import {
     routeForNexusEndpoint,
     routeForNexusEndpointCreate,
   } from '$lib/utilities/route-for';
 
-  import type { PageData } from '../$types';
-
-  let { data }: { data: PageData } = $props();
-
-  const { endpoints } = $derived(data);
+  const search = $derived(page.url.searchParams.get('search') || '');
+  const onFetch = $derived.by(() => {
+    const currentSearch = search;
+    return () => fetchPaginatedNexusEndpoints(currentSearch);
+  });
 </script>
 
 <PageTitle title={translate('nexus.endpoints')} url={page.url.href} />
-<NexusEndpoints {endpoints}>
+<NexusEndpoints {onFetch}>
   {#snippet actions()}
     <Button variant="primary" href={routeForNexusEndpointCreate()}>
       {translate('nexus.create-endpoint')}
