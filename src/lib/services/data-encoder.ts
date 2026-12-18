@@ -46,7 +46,7 @@ export async function codeServerRequest({
   signal?: AbortSignal;
 }): Promise<Payloads> {
   const settings = page.data.settings;
-  const namespace = page.params.namespace;
+  const namespace = page.params.namespace ?? '';
   const endpoint = getCodecEndpoint(settings);
 
   if (!endpoint) {

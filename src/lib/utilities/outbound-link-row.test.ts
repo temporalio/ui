@@ -5,11 +5,10 @@ import {
 import { create, type DescMessage, toBinary } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
-import { base } from '$app/paths';
-
 import type { EventGroup } from '$lib/models/event-groups/event-groups';
 import type { EventLink } from '$lib/types';
 import type { WorkflowEvent } from '$lib/types/events';
+import { basePath } from '$lib/utilities/resolve-path';
 import { routeForWorkflow } from '$lib/utilities/route-for';
 
 import { outboundLinkRows, toOutboundLinkRow } from './outbound-link-row';
@@ -80,12 +79,12 @@ describe('toOutboundLinkRow', () => {
     expect(row).toEqual({
       sourceEvent: {
         value: '5',
-        href: `${base}/namespaces/default/workflows/caller-wf/run-1/history/events/5`,
+        href: `${basePath()}/namespaces/default/workflows/caller-wf/run-1/history/events/5`,
       },
       eventType: 'NexusOperationScheduled',
       targetNamespace: {
         value: 'handler-ns',
-        href: `${base}/namespaces/handler-ns`,
+        href: `${basePath()}/namespaces/handler-ns`,
       },
       targetExecution: {
         value: 'handler-wf',
@@ -98,7 +97,7 @@ describe('toOutboundLinkRow', () => {
       },
       targetEvent: {
         label: 'WorkflowExecutionStarted (1)',
-        href: `${base}/namespaces/handler-ns/workflows/handler-wf/handler-run/history/events/1`,
+        href: `${basePath()}/namespaces/handler-ns/workflows/handler-wf/handler-run/history/events/1`,
       },
     });
   });
@@ -123,7 +122,7 @@ describe('toOutboundLinkRow', () => {
     expect(row?.eventType).toBe('NexusOperationScheduled');
     expect(row?.targetExecution).toEqual({
       value: 'handler-activity',
-      href: `${base}/namespaces/handler-ns/activities/handler-activity/activity-run/details`,
+      href: `${basePath()}/namespaces/handler-ns/activities/handler-activity/activity-run/details`,
       typeLabel: 'Standalone Activity',
     });
     expect(row?.targetEvent).toBeUndefined();

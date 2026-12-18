@@ -1,14 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  import { base } from '$app/paths';
-
   import Logo from '$lib/holocene/logo.svelte';
   import { translate } from '$lib/i18n/translate';
   import {
     IconArrowSquareCaretLeft,
     IconArrowSquareCaretRight,
   } from '$lib/io/icon';
+  import { basePath } from '$lib/utilities/resolve-path';
 
   interface Props {
     version: string;
@@ -37,7 +36,7 @@
   <div
     class="flex w-fit items-center gap-1 text-nowrap group-data-[nav=closed]:justify-self-center"
   >
-    <a href={base || '/'} class="flex items-center">
+    <a href={basePath() || '/'} class="flex items-center">
       <Logo height={24} width={24} class="m-1" />
     </a>
     {#if subtitleHref}

@@ -1,11 +1,15 @@
 <script lang="ts">
   import { page } from '$app/state';
 
+  import type { PageProps } from './$types';
+
   import PageTitle from '$lib/components/page-title.svelte';
   import StandaloneNexusOperationDetails from '$lib/pages/standalone-nexus-operation-details.svelte';
 
-  const operationId = $derived(page.params.operationId);
-  const namespace = $derived(page.params.namespace);
+  let { params }: PageProps = $props();
+
+  const operationId = $derived(params.operationId);
+  const namespace = $derived(params.namespace);
 </script>
 
 <PageTitle

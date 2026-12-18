@@ -2,7 +2,7 @@ import { get, type Writable, writable } from 'svelte/store';
 
 import { BROWSER } from 'esm-env';
 
-import { page } from '$app/stores';
+import { page } from '$lib/stores/page';
 
 type SearchParameterValue = string | number | boolean | null;
 

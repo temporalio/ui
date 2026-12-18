@@ -2,8 +2,6 @@
   import type { Snippet } from 'svelte';
   import { twMerge as merge } from 'tailwind-merge';
 
-  import { page } from '$app/state';
-
   import DetailListColumn from '$lib/components/detail-list/detail-list-column.svelte';
   import DetailListLabel from '$lib/components/detail-list/detail-list-label.svelte';
   import DetailListLinkValue from '$lib/components/detail-list/detail-list-link-value.svelte';
@@ -41,15 +39,20 @@
   import { toWorkerStatusReadable } from '$lib/utilities/screaming-enums';
 
   type Props = {
+    namespace: string;
     breadcrumb: Snippet;
     worker: WorkerInfo | null | undefined;
     onrefresh: () => void;
     refreshing?: boolean;
   };
 
-  let { breadcrumb, worker, onrefresh, refreshing = false }: Props = $props();
-
-  const { namespace } = $derived(page.params);
+  let {
+    namespace,
+    breadcrumb,
+    worker,
+    onrefresh,
+    refreshing = false,
+  }: Props = $props();
   const heartbeat = $derived(worker?.workerHeartbeat);
   const status = $derived(toWorkerStatusReadable(heartbeat?.status));
 

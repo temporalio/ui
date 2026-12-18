@@ -1,8 +1,6 @@
 import { get } from 'svelte/store';
 
-import { base as appBase } from '$app/paths';
-import { page } from '$app/stores';
-
+import { page } from '$lib/stores/page';
 import type {
   APIRouteParameters,
   APIRoutePath,
@@ -51,6 +49,7 @@ import type {
   WorkflowUpdateAPIRoutePath,
   WorkflowUpdateRouteParameters,
 } from '$lib/types/api';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import { getApiOrigin } from './get-api-origin';
 import { meetsMinimumVersion } from './version-check';
@@ -85,7 +84,7 @@ export const base = (namespace?: string): string => {
     baseUrl = getApiOrigin() ?? '';
   }
 
-  baseUrl = `${baseUrl}${appBase}`;
+  baseUrl = `${baseUrl}${basePath()}`;
 
   if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
 

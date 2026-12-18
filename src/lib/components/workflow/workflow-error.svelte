@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import Link from '$lib/holocene/link.svelte';
   import { translate } from '$lib/i18n/translate';
   import { IconChevronLeft } from '$lib/io/icon';
@@ -9,12 +7,11 @@
   import { routeForWorkflows } from '$lib/utilities/route-for';
 
   interface Props {
+    namespace: string;
     error: NetworkError | Error;
   }
 
-  let { error }: Props = $props();
-
-  const namespace = $derived(page.params.namespace);
+  let { namespace, error }: Props = $props();
 
   const title = $derived(
     'statusCode' in error && error.statusCode === 404

@@ -51,14 +51,18 @@
   import SchedulesSearchAttributesCard from './schedules-search-attributes-card.svelte';
 
   interface Props {
+    namespace: string;
     schedule?: DescribeFullSchedule | null;
     searchAttributes?: SearchAttributes;
     onSubmit: (formData: ScheduleFormData) => Promise<void>;
   }
 
-  let { schedule = null, searchAttributes = {}, onSubmit }: Props = $props();
-
-  const namespace = $derived(page.params.namespace);
+  let {
+    namespace,
+    schedule = null,
+    searchAttributes = {},
+    onSubmit,
+  }: Props = $props();
   const scheduleId = $derived(page.params.schedule);
 
   const title = $derived(
@@ -70,7 +74,7 @@
     ),
   );
   const backHref = $derived(
-    schedule
+    schedule && scheduleId
       ? routeForSchedule({ namespace, scheduleId })
       : routeForSchedules({ namespace }),
   );
@@ -285,7 +289,7 @@
             data-testid="cancel-schedule-button"
             >{translate('common.cancel')}</Button
           >
-          {#if Boolean(schedule)}
+          {#if schedule && scheduleId}
             <Button
               disabled={submitting || !writeActionsAreAllowed()}
               variant="destructive"

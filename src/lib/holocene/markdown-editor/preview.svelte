@@ -2,10 +2,10 @@
   import { tick } from 'svelte';
   import { type ClassNameValue, twMerge } from 'tailwind-merge';
 
-  import { resolve } from '$app/paths';
   import { page } from '$app/state';
 
   import { useDarkMode } from '$lib/utilities/dark-mode';
+  import { resolvePath } from '$lib/utilities/resolve-path';
   import { truncateRenderedText } from '$lib/utilities/truncate-rendered-text';
 
   interface Props {
@@ -187,7 +187,7 @@
     previewTheme ?? ($useDarkMode ? 'dark' : 'light'),
   );
   const previewPath = $derived(
-    `${resolve('/render', {})}?content=${encodeURIComponent(templatedContent)}&theme=${resolvedPreviewTheme}&overrideTheme=${overrideTheme}&compact=${compact}&inline=${inline}`,
+    `${resolvePath('/render')}?content=${encodeURIComponent(templatedContent)}&theme=${resolvedPreviewTheme}&overrideTheme=${overrideTheme}&compact=${compact}&inline=${inline}`,
   );
 
   $effect(() => {

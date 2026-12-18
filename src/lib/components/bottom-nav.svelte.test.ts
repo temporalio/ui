@@ -7,17 +7,6 @@ vi.mock('$app/state', () => ({
   page: { params: {}, url: new URL('http://localhost/') },
 }));
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
-vi.stubGlobal(
-  'ResizeObserver',
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
-
 import { appPalette } from '$lib/components/app-palette/app-palette-state.svelte';
 import AppPalette from '$lib/components/app-palette/app-palette.svelte';
 import { registerToolSet } from '$lib/components/app-palette/registry.svelte';

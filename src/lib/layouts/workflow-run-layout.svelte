@@ -33,12 +33,16 @@
     workflowRun,
   } from '$lib/stores/workflow-run';
   import type { NetworkError } from '$lib/types/global';
-  import type { WorkflowExecution } from '$lib/types/workflows';
+  import type {
+    WorkflowExecution,
+    WorkflowExecutionIdentity,
+  } from '$lib/types/workflows';
   import { copyToClipboard } from '$lib/utilities/copy-to-clipboard';
   import { decodePayloadAndParseDataToJSON } from '$lib/utilities/decode-payload';
   import { readSuccessorRunId } from '$lib/utilities/get-workflow-relationships';
   import { isRetryableError } from '$lib/utilities/is-retryable-error';
   import { stringifyWithBigInt } from '$lib/utilities/parse-with-big-int';
+  import { requiredParam } from '$lib/utilities/route-params';
   import { shouldRefetchWorkflowRun } from '$lib/utilities/should-refetch-workflow-run';
 
   interface Props {
@@ -48,9 +52,14 @@
 
   let { children, headerSnippet = undefined }: Props = $props();
 
-  let namespace = $derived(page.params.namespace);
-  let workflowId = $derived(page.params.workflow);
-  let runId = $derived(page.params.run);
+  let namespace = $derived(requiredParam('namespace'));
+  let workflowId = $derived(requiredParam('workflow'));
+  let runId = $derived(requiredParam('run'));
+  const workflowExecutionIdentity: WorkflowExecutionIdentity = $derived({
+    namespace,
+    workflowId,
+    runId,
+  });
   let showJson = $derived(page.url.searchParams.has('json'));
   let workerHeartbeatsEnabled = $derived(
     !!page.data?.namespace?.namespaceInfo?.capabilities?.workerHeartbeats,
@@ -389,12 +398,13 @@
     {stringifyWithBigInt(fullJson, undefined, 2)}
   </div>
 {:else if workflowError}
-  <WorkflowError error={workflowError} />
+  <WorkflowError {namespace} error={workflowError} />
 {:else if !$workflowRun.workflow || !historyController}
   <SkeletonWorkflow />
 {:else}
   <WorkflowHistoryProvider controller={historyController}>
     <WorkflowHeader
+      {workflowExecutionIdentity}
       history={historyController.history}
       {headerSnippet}
       {refreshFailed}

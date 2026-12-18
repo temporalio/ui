@@ -5,8 +5,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  import { page } from '$app/state';
-
   import DeploymentStatus from '$lib/components/deployments/deployment-status.svelte';
   import Timestamp from '$lib/components/timestamp.svelte';
   import EmptyState from '$lib/holocene/empty-state.svelte';
@@ -24,13 +22,12 @@
   import PollerIcon from './poller-icon.svelte';
 
   type Props = {
+    namespace: string;
     workers: TaskQueueResponse;
     searchAttributes?: Record<string, string>;
     children?: Snippet;
   };
-  let { workers, searchAttributes = {}, children }: Props = $props();
-
-  const { namespace } = $derived(page.params);
+  let { namespace, workers, searchAttributes = {}, children }: Props = $props();
   const {
     pollers,
     pinned,

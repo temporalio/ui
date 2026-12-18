@@ -25,6 +25,7 @@ export const load: LayoutLoad = async function ({ fetch, url }) {
         searchParams: url.searchParams,
         originUrl: url.origin,
       }),
+      { external: [new URL(settings.baseUrl).origin] },
     );
   }
 

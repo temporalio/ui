@@ -2,6 +2,7 @@
   import type { Readable, Writable } from 'svelte/store';
 
   import type { WorkflowExecution } from '$lib/types/workflows';
+  import { requiredParam } from '$lib/utilities/route-params';
 
   export const BATCH_OPERATION_CONTEXT = 'BATCH_OPERATION_CONTEXT';
 
@@ -69,7 +70,7 @@
     $props();
 
   const query = $derived(page.url.searchParams.get('query') ?? '');
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(requiredParam('namespace'));
   const perPage = $derived(page.url.searchParams.get('per-page'));
   const searchParams = $derived(page.url.searchParams.toString());
 
@@ -115,7 +116,7 @@
   );
 
   onMount(() => {
-    $lastUsedNamespace = page.params.namespace;
+    $lastUsedNamespace = requiredParam('namespace');
     if (query) {
       // Set filters from inital page load query if it exists
       $workflowFilters = toListWorkflowFilters(query, $searchAttributes);
@@ -284,6 +285,7 @@
 
 <MaximizableTableView>
   <SavedQueryViews
+    {namespace}
     filters={workflowFilters}
     savedQueries={savedWorkflowQueries}
     {systemViews}
@@ -293,6 +295,7 @@
   />
   <FilterBar />
   <WorkflowsSummaryConfigurableTable
+    {namespace}
     onClickConfigure={openCustomizationDrawer}
     {cloud}
   />

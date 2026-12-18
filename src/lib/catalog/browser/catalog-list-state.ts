@@ -253,7 +253,7 @@ const searchParamNames: readonly [keyof CatalogFilters, string][] = [
 ];
 
 export const catalogFiltersFromSearchParams = (
-  params: URLSearchParams,
+  params: Pick<URLSearchParams, 'get'>,
 ): CatalogFilters => {
   const kind = params.get('kind');
 
@@ -265,8 +265,11 @@ export const catalogFiltersFromSearchParams = (
   };
 };
 
-export const catalogFiltersUrl = (url: URL, filters: CatalogFilters): URL => {
-  const next = new URL(url);
+export const catalogFiltersUrl = (
+  url: Pick<URL, 'href'>,
+  filters: CatalogFilters,
+): URL => {
+  const next = new URL(url.href);
 
   for (const [field, name] of searchParamNames) {
     next.searchParams.delete(name);

@@ -2,8 +2,6 @@ import { get } from 'svelte/store';
 
 import { retry } from 'es-toolkit';
 
-import { page } from '$app/stores';
-
 import { translate } from '$lib/i18n/translate';
 import {
   isPayloadInputEncodingType,
@@ -13,6 +11,7 @@ import {
   toWorkflowExecution,
   toWorkflowExecutions,
 } from '$lib/models/workflow-execution';
+import { page } from '$lib/stores/page';
 import type {
   SearchAttributeInput,
   SearchAttributesSchema,

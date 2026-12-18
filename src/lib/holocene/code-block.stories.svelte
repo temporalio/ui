@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { action } from 'storybook/actions';
 
   import type { Props } from '$lib/holocene/code-block.svelte';

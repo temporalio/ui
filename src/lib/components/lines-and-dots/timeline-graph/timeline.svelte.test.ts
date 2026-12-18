@@ -53,6 +53,31 @@ const eventAt = (offsetMs: number) =>
   ({ eventTime: iso(offsetMs) }) as unknown as WorkflowEvents[number];
 
 describe('Timeline.workflowTimespan', () => {
+  it('keeps the last workflow when the workflow goes null during a run switch', () => {
+    const cleanup = $effect.root(() => {
+      let workflow = $state<WorkflowExecution | null>({
+        executionTime: iso(2_000),
+        startTime: iso(2_000),
+        endTime: iso(50_000),
+      } as unknown as WorkflowExecution);
+      const timeline = new Timeline({
+        getFullEventHistory: () => [],
+        getWorkflow: () => workflow as WorkflowExecution,
+        getLazyGroups: () => [],
+        getCurrentTimeMs: () => T0 + 100_000,
+      });
+      expect(timeline.workflowTimespan.startTimeMs).toBe(T0 + 2_000);
+
+      workflow = null;
+      flushSync();
+
+      expect(() => timeline.workflowTimespan).not.toThrow();
+      expect(timeline.workflowTimespan.startTimeMs).toBe(T0 + 2_000);
+      expect(timeline.workflowTimespan.endTimeMs).toBe(T0 + 50_000);
+    });
+    cleanup();
+  });
+
   it('starts at the earliest of the event history and executionTime', () => {
     const cleanup = $effect.root(() => {
       const timeline = makeTimeline({

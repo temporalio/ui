@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import { get, writable } from 'svelte/store';
 
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { action } from 'storybook/actions';
   import { expect, userEvent, within } from 'storybook/test';
   import type { ComponentProps } from 'svelte';

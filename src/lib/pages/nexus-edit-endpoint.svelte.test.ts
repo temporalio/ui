@@ -1,8 +1,6 @@
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import type { NexusEndpoint } from '$lib/types/nexus';
 
 import NexusCreateEndpoint from './nexus-create-endpoint.svelte';

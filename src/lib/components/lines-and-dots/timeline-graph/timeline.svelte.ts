@@ -109,7 +109,16 @@ export class Timeline {
     });
   }
 
-  readonly workflow = $derived.by(() => this._getWorkflow());
+  private _lastWorkflow: WorkflowExecution | undefined;
+
+  // While a run switch removes the timeline, Svelte can evaluate these
+  // deriveds once more after the parent's workflow has gone null. Keep the
+  // last workflow so that pass reads stale data instead of throwing.
+  readonly workflow = $derived.by(() => {
+    const workflow = this._getWorkflow() ?? this._lastWorkflow;
+    this._lastWorkflow = workflow;
+    return workflow as WorkflowExecution;
+  });
   readonly lazyGroups = $derived.by(() => this._getLazyGroups());
   private readonly _endUnbounded = $derived(!this.workflow.endTime);
 

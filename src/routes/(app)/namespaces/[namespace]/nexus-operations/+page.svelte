@@ -1,6 +1,8 @@
 <script lang="ts">
   import { page } from '$app/state';
 
+  import type { PageProps } from './$types';
+
   import PageTitle from '$lib/components/page-title.svelte';
   import Button from '$lib/holocene/button.svelte';
   import { translate } from '$lib/i18n/translate';
@@ -9,7 +11,9 @@
   import { routeForStartStandaloneNexusOperation } from '$lib/utilities/route-for';
   import { standaloneNexusOperationsCommandsDisabled } from '$lib/utilities/standalone-nexus-operations-commands-disabled';
 
-  const namespace = $derived(page.params.namespace);
+  let { params }: PageProps = $props();
+
+  const namespace = $derived(params.namespace);
   const startDisabled = $derived(
     standaloneNexusOperationsCommandsDisabled(page, namespace),
   );

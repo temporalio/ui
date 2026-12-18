@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { base } from '$app/paths';
-
 import type { ActivityExecutionInfo } from '$lib/types/activity-execution';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import {
   batchCancelActivities,
@@ -38,7 +37,7 @@ describe('Activity Batch Service', () => {
 
     expect(requestFromAPI).toHaveBeenCalledTimes(2);
     expect(requestFromAPI).toHaveBeenCalledWith(
-      `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+      `${origin}${basePath()}/api/v1/namespaces/default/batch-operations/xxx`,
       {
         notifyOnError: false,
         options: {
@@ -59,7 +58,7 @@ describe('Activity Batch Service', () => {
 
     expect(requestFromAPI).toHaveBeenCalledTimes(2);
     expect(requestFromAPI).toHaveBeenCalledWith(
-      `${origin}${base}/api/v1/namespaces/default/batch-operations/xxx`,
+      `${origin}${basePath()}/api/v1/namespaces/default/batch-operations/xxx`,
       {
         notifyOnError: false,
         options: {

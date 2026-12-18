@@ -29,7 +29,9 @@ export const load: LayoutLoad = async function ({
   const user = getAuthUser();
 
   if (!isAuthorized(settings, user)) {
-    redirect(302, routeForAuthenticationRedirect(settings, url));
+    redirect(302, routeForAuthenticationRedirect(settings, url), {
+      external: true,
+    });
   }
 
   if (settings.customUi.enabled) {

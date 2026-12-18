@@ -2,12 +2,11 @@ import { writable } from 'svelte/store';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { base } from '$app/paths';
-
 import type {
   EventSortOrder,
   WorkflowViewPreference,
 } from '$lib/stores/event-view';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import { initCoreProvider } from './core-provider';
 import {
@@ -49,14 +48,14 @@ import {
 describe('routeFor', () => {
   it('should route to "namespaces"', () => {
     const path = routeForNamespaces();
-    expect(path).toBe(`${base}/namespaces`);
+    expect(path).toBe(`${basePath()}/namespaces`);
   });
 
   it('should route to a "namespace"', () => {
     const path = routeForNamespace({
       namespace: 'default',
     });
-    expect(path).toBe(`${base}/namespaces/default`);
+    expect(path).toBe(`${basePath()}/namespaces/default`);
   });
 
   it('should route to "workflows with query"', () => {
@@ -65,7 +64,7 @@ describe('routeFor', () => {
       query: 'ExecutionStatus="Running"',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/workflows?query=ExecutionStatus%3D%22Running%22`,
+      `${basePath()}/namespaces/default/workflows?query=ExecutionStatus%3D%22Running%22`,
     );
   });
 
@@ -76,7 +75,7 @@ describe('routeFor', () => {
       runId: 'run-1',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/nexus-operations/operation%2F1/run-1/callbacks`,
+      `${basePath()}/namespaces/default/nexus-operations/operation%2F1/run-1/callbacks`,
     );
   });
 
@@ -88,24 +87,24 @@ describe('routeFor', () => {
       queryParams: { requestId: 'req-1' },
     });
     expect(path).toBe(
-      `${base}/namespaces/default/nexus-operations/operation-1/run-1/callbacks?requestId=req-1`,
+      `${basePath()}/namespaces/default/nexus-operations/operation-1/run-1/callbacks?requestId=req-1`,
     );
   });
 
   it('should route to "workflows"', () => {
     const path = routeForWorkflows({ namespace: 'default' });
-    expect(path).toBe(`${base}/namespaces/default/workflows`);
+    expect(path).toBe(`${basePath()}/namespaces/default/workflows`);
   });
 
   it('should route to the catalog within a namespace', () => {
     expect(routeForCatalog({ namespace: 'default' })).toBe(
-      `${base}/namespaces/default/catalog`,
+      `${basePath()}/namespaces/default/catalog`,
     );
   });
 
   it('should route to agents within a namespace', () => {
     expect(routeForAgents({ namespace: 'default' })).toBe(
-      `${base}/namespaces/default/agents`,
+      `${basePath()}/namespaces/default/agents`,
     );
   });
 
@@ -115,12 +114,12 @@ describe('routeFor', () => {
         namespace: 'default',
         exampleId: 'release/2026 #1',
       }),
-    ).toBe(`${base}/namespaces/default/catalog/release%2F2026%20%231`);
+    ).toBe(`${basePath()}/namespaces/default/catalog/release%2F2026%20%231`);
   });
 
   it('should route to archival workflows', () => {
     const path = routeForArchivalWorkflows({ namespace: 'default' });
-    expect(path).toBe(`${base}/namespaces/default/archival`);
+    expect(path).toBe(`${basePath()}/namespaces/default/archival`);
   });
 
   it('should route to a "workflow"', () => {
@@ -129,7 +128,7 @@ describe('routeFor', () => {
       workflow: 'abc',
       run: 'def',
     });
-    expect(path).toBe(`${base}/namespaces/default/workflows/abc/def`);
+    expect(path).toBe(`${basePath()}/namespaces/default/workflows/abc/def`);
   });
 
   it('should route to "workflow.events" history page', () => {
@@ -138,7 +137,9 @@ describe('routeFor', () => {
       workflow: 'abc',
       run: 'def',
     });
-    expect(path).toBe(`${base}/namespaces/default/workflows/abc/def/history`);
+    expect(path).toBe(
+      `${basePath()}/namespaces/default/workflows/abc/def/history`,
+    );
   });
 
   it('should route to "archival.events" history page', () => {
@@ -148,7 +149,9 @@ describe('routeFor', () => {
       run: 'def',
       archival: true,
     });
-    expect(path).toBe(`${base}/namespaces/default/archival/abc/def/history`);
+    expect(path).toBe(
+      `${basePath()}/namespaces/default/archival/abc/def/history`,
+    );
   });
 
   it('should route to pending activities', () => {
@@ -158,7 +161,7 @@ describe('routeFor', () => {
       run: 'def',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/workflows/abc/def/pending-activities`,
+      `${basePath()}/namespaces/default/workflows/abc/def/pending-activities`,
     );
   });
 
@@ -169,7 +172,7 @@ describe('routeFor', () => {
       run: 'def',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/workflows/abc/def/call-stack`,
+      `${basePath()}/namespaces/default/workflows/abc/def/call-stack`,
     );
   });
 
@@ -179,7 +182,9 @@ describe('routeFor', () => {
       workflow: 'abc',
       run: 'def',
     });
-    expect(path).toBe(`${base}/namespaces/default/workflows/abc/def/query`);
+    expect(path).toBe(
+      `${basePath()}/namespaces/default/workflows/abc/def/query`,
+    );
   });
 
   it('should route to "workers"', () => {
@@ -188,7 +193,9 @@ describe('routeFor', () => {
       workflow: 'abc',
       run: 'def',
     });
-    expect(path).toBe(`${base}/namespaces/default/workflows/abc/def/workers`);
+    expect(path).toBe(
+      `${basePath()}/namespaces/default/workflows/abc/def/workers`,
+    );
   });
 
   it('should route to a task queue', () => {
@@ -196,7 +203,9 @@ describe('routeFor', () => {
       namespace: 'default',
       queue: 'some-task-queue',
     });
-    expect(path).toBe(`${base}/namespaces/default/task-queues/some-task-queue`);
+    expect(path).toBe(
+      `${basePath()}/namespaces/default/task-queues/some-task-queue`,
+    );
   });
 
   it('should route to a task queue containing slashes', () => {
@@ -205,7 +214,7 @@ describe('routeFor', () => {
       queue: 'some/task-queue',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/task-queues/some%2Ftask-queue`,
+      `${basePath()}/namespaces/default/task-queues/some%2Ftask-queue`,
     );
   });
 });
@@ -213,36 +222,36 @@ describe('routeFor', () => {
 describe('routeFor import ', () => {
   it('should default route to "import/events" for import', () => {
     const path = routeForEventHistoryImport();
-    expect(path).toBe(`${base}/import/events`);
+    expect(path).toBe(`${basePath()}/import/events`);
   });
 
   it('should route to specific namespace and view for import', () => {
     const path = routeForEventHistoryImport('default', 'compact');
     expect(path).toBe(
-      `${base}/import/events/default/workflow/run/history/compact`,
+      `${basePath()}/import/events/default/workflow/run/history/compact`,
     );
   });
 
   it('should route to root import if missing namespace', () => {
     const path = routeForEventHistoryImport(undefined, 'compact');
-    expect(path).toBe(`${base}/import/events`);
+    expect(path).toBe(`${basePath()}/import/events`);
   });
 
   it('should return the correct route for routeForSchedules', () => {
     expect(routeForSchedules({ namespace: 'default' })).toBe(
-      `${base}/namespaces/default/schedules`,
+      `${basePath()}/namespaces/default/schedules`,
     );
   });
 
   it('should return the correct route for routeForSchedule', () => {
     expect(routeForSchedule({ namespace: 'default', scheduleId: '123' })).toBe(
-      `${base}/namespaces/default/schedules/123`,
+      `${basePath()}/namespaces/default/schedules/123`,
     );
   });
 
   it('should return the correct route for routeForScheduleCreate', () => {
     expect(routeForScheduleCreate({ namespace: 'default' })).toBe(
-      `${base}/namespaces/default/schedules/create`,
+      `${basePath()}/namespaces/default/schedules/create`,
     );
   });
 });
@@ -282,7 +291,7 @@ describe('routeFor SSO authentication ', () => {
     const sso = routeForAuthentication({ settings, searchParams, originUrl });
 
     expect(sso).toBe(
-      `https://localhost${base}/auth/sso?returnUrl=${encodeURIComponent(originUrl)}`,
+      `https://localhost${basePath()}/auth/sso?returnUrl=${encodeURIComponent(originUrl)}`,
     );
   });
 
@@ -301,7 +310,7 @@ describe('routeFor SSO authentication ', () => {
     const sso = routeForAuthentication({ settings, searchParams, originUrl });
 
     expect(sso).toBe(
-      `https://localhost${base}/auth/sso?returnUrl=${encodeURIComponent(returnUrl)}`,
+      `https://localhost${basePath()}/auth/sso?returnUrl=${encodeURIComponent(returnUrl)}`,
     );
   });
 
@@ -320,7 +329,7 @@ describe('routeFor SSO authentication ', () => {
     const ssoUrl = new URL(sso);
 
     expect(ssoUrl.searchParams.get('one')).toBeNull();
-    expect(sso).toEqual(`https://localhost${base}/auth/sso`);
+    expect(sso).toEqual(`https://localhost${basePath()}/auth/sso`);
   });
 
   it('Should render a login url', () => {
@@ -329,7 +338,7 @@ describe('routeFor SSO authentication ', () => {
 
     const sso = routeForAuthentication({ settings, searchParams });
 
-    expect(sso).toEqual(`https://localhost${base}/auth/sso`);
+    expect(sso).toEqual(`https://localhost${basePath()}/auth/sso`);
   });
 
   it('Should add return URL search param', () => {
@@ -377,7 +386,7 @@ describe('routeFor SSO authentication ', () => {
 
     expect(ssoUrl.searchParams.get('one')).toBeNull();
     expect(sso).toEqual(
-      `https://localhost${base}/auth/sso?organization_name=temporal-cloud&invitation=Wwv6g2cKkfjyqoLxnCPUCfiKcjHKpK%5B%E2%80%A6%5Dn9ipxcao0jKYH0I3`,
+      `https://localhost${basePath()}/auth/sso?organization_name=temporal-cloud&invitation=Wwv6g2cKkfjyqoLxnCPUCfiKcjHKpK%5B%E2%80%A6%5Dn9ipxcao0jKYH0I3`,
     );
   });
 
@@ -396,12 +405,12 @@ describe('routeFor SSO authentication ', () => {
       });
 
       expect(routeForLoginPage()).toBe(
-        `https://temporal.io${base}/login?returnUrl=https%3A%2F%2Ftemporal.io%2Fcurrent-page`,
+        `https://temporal.io${basePath()}/login?returnUrl=https%3A%2F%2Ftemporal.io%2Fcurrent-page`,
       );
     });
 
     it('should return a URL with the correct returnUrl', () => {
-      expect(routeForLoginPage('', false)).toBe(`${base}/login`);
+      expect(routeForLoginPage('', false)).toBe(`${basePath()}/login`);
     });
   });
 
@@ -435,7 +444,7 @@ describe('routeFor SSO authentication ', () => {
       const parsedUrl = new URL(redirectUrl);
 
       expect(parsedUrl.origin).toBe('https://localhost');
-      expect(parsedUrl.pathname).toBe(`${base}/auth/sso`);
+      expect(parsedUrl.pathname).toBe(`${basePath()}/auth/sso`);
       expect(parsedUrl.searchParams.get('one')).toBe('1');
       expect(parsedUrl.searchParams.get('two')).toBeNull();
       expect(parsedUrl.searchParams.get('returnUrl')).toBe(currentUrl.href);
@@ -564,7 +573,7 @@ describe('routeForWorkflow', () => {
       'descending',
     );
     expect(routeForWorkflowFn(workflowParams)).toBe(
-      `${base}/namespaces/default/workflows/abc/def/timeline`,
+      `${basePath()}/namespaces/default/workflows/abc/def/timeline`,
     );
   });
 
@@ -574,7 +583,7 @@ describe('routeForWorkflow', () => {
       'descending',
     );
     expect(routeForWorkflowFn(workflowParams)).toBe(
-      `${base}/namespaces/default/workflows/abc/def/history`,
+      `${basePath()}/namespaces/default/workflows/abc/def/history`,
     );
   });
 
@@ -584,7 +593,7 @@ describe('routeForWorkflow', () => {
       'ascending',
     );
     expect(routeForWorkflowFn(workflowParams)).toBe(
-      `${base}/namespaces/default/workflows/abc/def/timeline?sort=ascending`,
+      `${basePath()}/namespaces/default/workflows/abc/def/timeline?sort=ascending`,
     );
   });
 
@@ -631,7 +640,7 @@ describe('routeForWorkflowExecutionChain', () => {
       firstRunId: 'first-run',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/workflows/abc/chains/first-run`,
+      `${basePath()}/namespaces/default/workflows/abc/chains/first-run`,
     );
   });
 
@@ -642,7 +651,7 @@ describe('routeForWorkflowExecutionChain', () => {
       firstRunId: 'first-run',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/workflows/order%2F42%20%231/chains/first-run`,
+      `${basePath()}/namespaces/default/workflows/order%2F42%20%231/chains/first-run`,
     );
   });
 });
@@ -654,7 +663,7 @@ describe('routeFor worker deployment version and serverless routes', () => {
       deployment: 'my-deployment',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/workers/deployments/my-deployment/versions/create`,
+      `${basePath()}/namespaces/default/workers/deployments/my-deployment/versions/create`,
     );
   });
 
@@ -665,13 +674,15 @@ describe('routeFor worker deployment version and serverless routes', () => {
       buildId: 'build-1',
     });
     expect(path).toBe(
-      `${base}/namespaces/default/workers/deployments/my-deployment/versions/build-1/edit`,
+      `${basePath()}/namespaces/default/workers/deployments/my-deployment/versions/build-1/edit`,
     );
   });
 
   it('should route to worker deployment create', () => {
     const path = routeForWorkerDeploymentCreate({ namespace: 'default' });
-    expect(path).toBe(`${base}/namespaces/default/workers/deployments/create`);
+    expect(path).toBe(
+      `${basePath()}/namespaces/default/workers/deployments/create`,
+    );
   });
 });
 
@@ -686,18 +697,18 @@ describe('routeFor with prefix', () => {
   });
 
   it('should prepend prefix to root route', () => {
-    expect(routeForNamespaces()).toBe(`${base}${prefix}/namespaces`);
+    expect(routeForNamespaces()).toBe(`${basePath()}${prefix}/namespaces`);
   });
 
   it('should prepend prefix to namespace route', () => {
     expect(routeForNamespace({ namespace: 'default' })).toBe(
-      `${base}${prefix}/namespaces/default`,
+      `${basePath()}${prefix}/namespaces/default`,
     );
   });
 
   it('should propagate prefix through leaf functions', () => {
     expect(routeForWorkflows({ namespace: 'default' })).toBe(
-      `${base}${prefix}/namespaces/default/workflows`,
+      `${basePath()}${prefix}/namespaces/default/workflows`,
     );
   });
 
@@ -708,16 +719,18 @@ describe('routeFor with prefix', () => {
         workflow: 'abc',
         run: 'def',
       }),
-    ).toBe(`${base}${prefix}/namespaces/default/workflows/abc/def/call-stack`);
+    ).toBe(
+      `${basePath()}${prefix}/namespaces/default/workflows/abc/def/call-stack`,
+    );
   });
 
   it('should propagate prefix to nexus routes', () => {
-    expect(routeForNexus()).toBe(`${base}${prefix}/nexus`);
+    expect(routeForNexus()).toBe(`${basePath()}${prefix}/nexus`);
   });
 
   it('should propagate prefix to schedule routes', () => {
     expect(routeForSchedules({ namespace: 'default' })).toBe(
-      `${base}${prefix}/namespaces/default/schedules`,
+      `${basePath()}${prefix}/namespaces/default/schedules`,
     );
   });
 
@@ -726,7 +739,7 @@ describe('routeFor with prefix', () => {
       getAccessToken: async () => '',
       getRoutePrefix: () => '',
     });
-    expect(routeForNamespaces()).toBe(`${base}/namespaces`);
+    expect(routeForNamespaces()).toBe(`${basePath()}/namespaces`);
   });
 
   it('should not apply prefix to auth routes', () => {
@@ -742,11 +755,11 @@ describe('routeFor with prefix', () => {
   });
 
   it('should revert to default behavior when prefix is cleared', () => {
-    expect(routeForNamespaces()).toBe(`${base}${prefix}/namespaces`);
+    expect(routeForNamespaces()).toBe(`${basePath()}${prefix}/namespaces`);
     initCoreProvider({
       getAccessToken: async () => '',
       getRoutePrefix: () => '',
     });
-    expect(routeForNamespaces()).toBe(`${base}/namespaces`);
+    expect(routeForNamespaces()).toBe(`${basePath()}/namespaces`);
   });
 });

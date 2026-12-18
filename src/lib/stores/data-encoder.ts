@@ -1,7 +1,6 @@
 import { derived } from 'svelte/store';
 
-import { page } from '$app/stores';
-
+import { page } from '$lib/stores/page';
 import { getCodecEndpoint } from '$lib/utilities/get-codec';
 
 import { lastDataConverterStatus } from './data-converter-config';
@@ -39,7 +38,7 @@ export const dataEncoder = derived(
     $lastDataEncoderStatus,
     $lastDataConverterStatus,
   ]): DataEncoder => {
-    const namespace = $page.params.namespace;
+    const namespace = $page.params.namespace ?? '';
     const settingsEndpoint = $page?.data?.settings?.codec?.endpoint;
     const customErrorMessage =
       $page?.data?.settings?.codec?.customErrorMessage?.default?.message || '';

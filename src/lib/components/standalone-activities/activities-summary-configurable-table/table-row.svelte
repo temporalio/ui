@@ -15,6 +15,7 @@
   import { standaloneActivityWriteActionsDisabled } from '$lib/utilities/standalone-activities-commands-disabled';
 
   interface Props {
+    namespace: string;
     activity?: ActivityExecutionListInfo;
     empty?: boolean;
     showBatchActions?: boolean;
@@ -23,6 +24,7 @@
   }
 
   let {
+    namespace,
     activity,
     empty = false,
     showBatchActions = false,
@@ -32,8 +34,6 @@
 
   const { allSelected, selectedActivities } =
     getContext<ActivityBatchOperationContext>(ACTIVITY_BATCH_OPERATION_CONTEXT);
-
-  const namespace = $derived(page.params.namespace);
   const activityStartEnabled = $derived(
     !standaloneActivityWriteActionsDisabled(page),
   );

@@ -22,7 +22,6 @@ const createDeferred = () => {
 describe('Table updating transition', () => {
   let target: HTMLDivElement;
   let component: { refresh: () => void };
-  let scrollIntoViewDescriptor: PropertyDescriptor | undefined;
   const fetchPage = vi.fn(async () => ({
     items: examplePages[0],
     nextPageToken: 'page-2',
@@ -47,19 +46,6 @@ describe('Table updating transition', () => {
   };
 
   beforeEach(async () => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    scrollIntoViewDescriptor = Object.getOwnPropertyDescriptor(
-      HTMLElement.prototype,
-      'scrollIntoView',
-    );
-    HTMLElement.prototype.scrollIntoView = vi.fn();
     target = document.createElement('div');
     document.body.appendChild(target);
     component = mount(Harness, {
@@ -76,19 +62,8 @@ describe('Table updating transition', () => {
   afterEach(async () => {
     await unmount(component);
     target.remove();
-    if (scrollIntoViewDescriptor) {
-      Object.defineProperty(
-        HTMLElement.prototype,
-        'scrollIntoView',
-        scrollIntoViewDescriptor,
-      );
-    } else {
-      delete (HTMLElement.prototype as { scrollIntoView?: unknown })
-        .scrollIntoView;
-    }
     vi.useRealTimers();
     vi.clearAllMocks();
-    vi.unstubAllGlobals();
   });
 
   it('suppresses entry until the 150ms delay completes', async () => {

@@ -21,6 +21,7 @@
   import StartWorkflowButton from '../start-workflow-button.svelte';
 
   type Props = {
+    namespace: string;
     workflow: WorkflowExecution;
     empty?: boolean;
     toggleChildrenVisibility?: (
@@ -34,6 +35,7 @@
   };
 
   let {
+    namespace,
     workflow,
     empty = false,
     toggleChildrenVisibility = () => {},
@@ -47,8 +49,6 @@
   const { allSelected, selectedWorkflows } = getContext<BatchOperationContext>(
     BATCH_OPERATION_CONTEXT,
   );
-
-  const namespace = $derived(page.params.namespace);
 
   const parentWorkflows = $derived(
     page.url.searchParams.get('query') === '`ParentWorkflowId` is null',

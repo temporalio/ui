@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { base } from '$app/paths';
   import { page } from '$app/state';
 
   import {
@@ -10,6 +9,7 @@
     ExtensionContext,
     TemporalExtensionSlot,
   } from '$lib/extensions/types';
+  import { basePath } from '$lib/utilities/resolve-path';
 
   import IframeExtension from './iframe-extension.svelte';
 
@@ -21,6 +21,7 @@
 
   let { name, context = {}, class: className = 'contents' }: Props = $props();
 
+  const base = basePath();
   const routeParams = $derived(
     Object.fromEntries(
       Object.entries(page.params).filter(

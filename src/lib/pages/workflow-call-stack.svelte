@@ -1,8 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
 
-  import { page } from '$app/state';
-
   import { timestamp } from '$lib/components/timestamp.svelte';
   import Alert from '$lib/holocene/alert.svelte';
   import Button from '$lib/holocene/button.svelte';
@@ -16,9 +14,10 @@
   import { getWorkflowStackTrace } from '$lib/services/query-service';
   import { workflowRun } from '$lib/stores/workflow-run';
   import type { Eventual } from '$lib/types/global';
+  import { requiredParam } from '$lib/utilities/route-params';
 
   let { workflow, workers } = $derived($workflowRun);
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(requiredParam('namespace'));
   let stackTrace: Eventual<ParsedQuery> = $state();
 
   let refreshDate = $state<string>();

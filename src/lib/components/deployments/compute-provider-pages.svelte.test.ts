@@ -1,7 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import {
   COMPUTE_PROVIDER_VALUES,
   type ComputeProviderValue,

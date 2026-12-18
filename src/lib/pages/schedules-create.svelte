@@ -1,19 +1,19 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import ScheduleFormView from '$lib/components/schedule/schedule-form/form.svelte';
   import type { ScheduleFormData } from '$lib/components/schedule/types';
   import { submitCreateSchedule } from '$lib/stores/schedules';
   import { getIdentity } from '$lib/utilities/core-context';
+  import { requiredParam } from '$lib/utilities/route-params';
 
   const identity = getIdentity();
+  const namespace = $derived(requiredParam('namespace'));
 
   const handleCreate = async (formData: ScheduleFormData) => {
     await submitCreateSchedule(formData, {
-      namespace: page.params.namespace,
+      namespace,
       identity,
     });
   };
 </script>
 
-<ScheduleFormView onSubmit={handleCreate} />
+<ScheduleFormView {namespace} onSubmit={handleCreate} />

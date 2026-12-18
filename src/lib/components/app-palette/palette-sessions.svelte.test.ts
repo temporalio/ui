@@ -9,8 +9,6 @@ vi.mock('$lib/stores/toaster', () => ({
   toaster: { push: vi.fn() },
 }));
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import { loadRecent } from './recent';
 import type {
   PaletteAction,

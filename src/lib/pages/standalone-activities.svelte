@@ -2,6 +2,7 @@
   import type { Readable, Writable } from 'svelte/store';
 
   import type { ActivityExecutionListInfo } from '$lib/types/activity-execution';
+  import { requiredParam } from '$lib/utilities/route-params';
 
   export const ACTIVITY_BATCH_OPERATION_CONTEXT =
     'ACTIVITY_BATCH_OPERATION_CONTEXT';
@@ -79,7 +80,7 @@
   let { releaseStageBadge }: Props = $props();
 
   const query = $derived(page.url.searchParams.get('query') ?? '');
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(requiredParam('namespace'));
   const searchParams = $derived(page.url.searchParams.toString());
 
   let refreshTime = $state(new Date());
@@ -91,7 +92,7 @@
   );
 
   onMount(() => {
-    $lastUsedNamespace = page.params.namespace;
+    $lastUsedNamespace = requiredParam('namespace');
     if (query) {
       $activityFilters = toListWorkflowFilters(
         query,
@@ -230,6 +231,7 @@
 
 <MaximizableTableView>
   <SavedQueryViews
+    {namespace}
     filters={activityFilters}
     savedQueries={savedActivityQueries}
     systemViews={systemActivityViews}
@@ -239,6 +241,7 @@
   />
   <FilterBar />
   <ActivitiesSummaryConfigurableTable
+    {namespace}
     onClickConfigure={openCustomizationDrawer}
   />
 </MaximizableTableView>

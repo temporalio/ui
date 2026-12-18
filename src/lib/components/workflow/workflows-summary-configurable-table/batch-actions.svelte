@@ -19,10 +19,11 @@
   import { workflowTerminateEnabled } from '$lib/utilities/workflow-terminate-enabled';
 
   type Props = {
+    namespace: string;
     workflows: WorkflowExecution[];
   };
 
-  let { workflows }: Props = $props();
+  let { namespace, workflows }: Props = $props();
 
   const {
     selectedWorkflows,
@@ -37,11 +38,11 @@
   const selectedWorkflowsCount = $derived($selectedWorkflows?.length ?? 0);
 
   const terminateEnabled = $derived(
-    workflowTerminateEnabled(page.params.namespace, page.data.settings),
+    workflowTerminateEnabled(namespace, page.data.settings),
   );
 
   const cancelEnabled = $derived(
-    workflowCancelEnabled(page.params.namespace, page.data.settings),
+    workflowCancelEnabled(namespace, page.data.settings),
   );
 
   const resetSupported = $derived(
@@ -49,8 +50,7 @@
   );
 
   const resetEnabled = $derived(
-    workflowResetEnabled(page.params.namespace, page.data.settings) &&
-      resetSupported,
+    workflowResetEnabled(namespace, page.data.settings) && resetSupported,
   );
 </script>
 

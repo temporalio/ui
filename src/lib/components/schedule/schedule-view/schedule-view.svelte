@@ -170,7 +170,7 @@
           />
         {/if}
       </AdvancedSettingsCard>
-      <CustomSearchAttributesCard {schedule} {resolvedAction} />
+      <CustomSearchAttributesCard {namespace} {schedule} {resolvedAction} />
     </div>
 
     <div class="flex w-full flex-col gap-4 xl:w-1/3">

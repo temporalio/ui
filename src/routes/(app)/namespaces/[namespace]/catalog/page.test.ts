@@ -10,7 +10,7 @@ describe('/namespaces/[namespace]/catalog', () => {
       'utf8',
     );
 
-    expect(source).toContain('page.params.namespace');
+    expect(source).toContain('params.namespace');
     expect(source).toContain('resolveCatalogForNamespace(namespace)');
     expect(source).toContain('getCatalogServices');
     expect(source).toContain(

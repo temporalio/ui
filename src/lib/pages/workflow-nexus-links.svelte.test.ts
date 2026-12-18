@@ -1,11 +1,11 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { base } from '$app/paths';
 import { page } from '$app/state';
 
 import { workflowRun } from '$lib/stores/workflow-run';
 import type { WorkflowEvent } from '$lib/types/events';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import WorkflowNexusLinks from './workflow-nexus-links.svelte';
 
@@ -24,14 +24,6 @@ vi.mock('$lib/services/workflow-history-controller.svelte.js', () => ({
 vi.mock('$lib/services/system-nexus-caller-link', () => ({
   systemNexusCallerOperation: systemCallerOperation,
 }));
-
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-globalThis.ResizeObserver ??=
-  ResizeObserverStub as unknown as typeof ResizeObserver;
 
 const callerWorkflowLink = {
   workflowEvent: {
@@ -178,17 +170,17 @@ describe('WorkflowNexusLinks', () => {
     expect(inboundRows(target)).toHaveLength(1);
     expect(text(callerEvent)).toBe('callback-request');
     expect(callerEvent?.getAttribute('href')).toBe(
-      `${base}/namespaces/default/nexus-operations/caller-op/caller-op-run/callbacks?requestId=callback-request`,
+      `${basePath()}/namespaces/default/nexus-operations/caller-op/caller-op-run/callbacks?requestId=callback-request`,
     );
     expect(text(callerExecution?.querySelector('a'))).toBe('caller-op');
     expect(callerExecution?.querySelector('a')?.getAttribute('href')).toBe(
-      `${base}/namespaces/default/nexus-operations/caller-op/caller-op-run/details`,
+      `${basePath()}/namespaces/default/nexus-operations/caller-op/caller-op-run/details`,
     );
     expect(text(callerExecution)).toContain('Standalone Nexus Operation');
     expect(text(cell(row, 'caller-namespace'))).toBe('default');
     expect(text(targetEvent)).toBe('WorkflowExecutionUpdateAccepted (8)');
     expect(targetEvent?.getAttribute('href')).toBe(
-      `${base}/namespaces/default/workflows/target-wf/target-run/history/events/8`,
+      `${basePath()}/namespaces/default/workflows/target-wf/target-run/history/events/8`,
     );
   });
 
@@ -237,7 +229,7 @@ describe('WorkflowNexusLinks', () => {
     expect(
       cell(row, 'source-event')?.querySelector('a')?.getAttribute('href'),
     ).toBe(
-      `${base}/namespaces/default/workflows/target-wf/target-run/history/events/12`,
+      `${basePath()}/namespaces/default/workflows/target-wf/target-run/history/events/12`,
     );
     expect(text(cell(row, 'event-type'))).toBe('NexusOperationScheduled');
     expect(text(cell(row, 'target-namespace'))).toBe('handler-ns');

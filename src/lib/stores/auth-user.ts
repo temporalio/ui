@@ -1,10 +1,9 @@
 import { derived, get } from 'svelte/store';
 
-import { resolve } from '$app/paths';
-
 import { persistStore } from '$lib/stores/persist-store';
 import type { User } from '$lib/types/global';
 import { getApiOrigin } from '$lib/utilities/get-api-origin';
+import { resolvePath as resolve } from '$lib/utilities/resolve-path';
 
 export const authUser = persistStore<User>('AuthUser', {});
 

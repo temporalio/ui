@@ -55,16 +55,15 @@
   import TableRow from './workflows-summary-configurable-table/table-row.svelte';
 
   interface Props {
+    namespace: string;
     onClickConfigure: () => void;
     cloud?: Snippet;
   }
 
-  let { onClickConfigure, cloud }: Props = $props();
+  let { namespace, onClickConfigure, cloud }: Props = $props();
 
   const { allSelected, selectedWorkflows, selectWorkflows } =
     getContext<BatchOperationContext>(BATCH_OPERATION_CONTEXT);
-
-  const namespace = $derived(page.params.namespace);
   const baseColumns = $derived(
     $configurableTableColumns?.[namespace]?.workflows ?? [],
   );
@@ -236,6 +235,7 @@
     {/snippet}
     {#snippet headers()}
       <TableHeaderRow
+        {namespace}
         columnsCount={columns.length}
         empty={visiblePaginatedItems.length === 0}
         workflows={visiblePaginatedItems}
@@ -263,6 +263,7 @@
         {@const workflow = row.value}
         {@const isChildRow = row.rowType === 'child'}
         <TableRow
+          {namespace}
           {workflow}
           {toggleChildrenVisibility}
           childCount={!isChildRow && row.childCount != null
@@ -275,7 +276,7 @@
             handleBatchSelect(event, row, visibleRowIndex)}
         >
           {#each columns as column (column.label)}
-            <TableBodyCell {workflow} {column} truncate={dense} />
+            <TableBodyCell {namespace} {workflow} {column} truncate={dense} />
           {/each}
         </TableRow>
       {/each}

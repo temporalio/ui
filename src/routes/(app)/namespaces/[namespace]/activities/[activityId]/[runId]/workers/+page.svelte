@@ -1,11 +1,15 @@
 <script lang="ts">
   import { page } from '$app/state';
 
+  import type { PageProps } from './$types';
+
   import PageTitle from '$lib/components/page-title.svelte';
   import ActivityExecutionWorkers from '$lib/pages/standalone-activity-workers.svelte';
 
-  const namespace = $derived(page.params.namespace);
-  const activityId = $derived(page.params.activityId);
+  let { params }: PageProps = $props();
+
+  const namespace = $derived(params.namespace);
+  const activityId = $derived(params.activityId);
 </script>
 
 <PageTitle

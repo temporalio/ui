@@ -1,7 +1,6 @@
 import { derived, type Readable, type Writable } from 'svelte/store';
 
-import { page } from '$app/stores';
-
+import { page } from '$lib/stores/page';
 import type { Settings } from '$lib/types/global';
 import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
 
@@ -398,7 +397,7 @@ export const configurableTableColumns: Readable<TableColumns> = derived(
       ) ?? {};
     const { namespace: currentNamespace } = $page.params;
 
-    return namespaceColumns[currentNamespace]
+    return !currentNamespace || namespaceColumns[currentNamespace]
       ? namespaceColumns
       : {
           ...namespaceColumns,

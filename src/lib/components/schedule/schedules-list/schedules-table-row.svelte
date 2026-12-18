@@ -1,8 +1,6 @@
 <script lang="ts">
   import { twMerge } from 'tailwind-merge';
 
-  import { page } from '$app/state';
-
   import SearchAttributeValue from '$lib/components/table/search-attribute-value.svelte';
   import Timestamp from '$lib/components/timestamp.svelte';
   import Link from '$lib/holocene/link.svelte';
@@ -25,14 +23,13 @@
 
   import type { ScheduleListEntry } from '$types';
 
-  const { namespace } = $derived(page.params);
-
   type Props = {
+    namespace: string;
     schedule: ScheduleListEntry;
     columns: ConfigurableTableHeader[];
   };
 
-  let { schedule, columns }: Props = $props();
+  let { namespace, schedule, columns }: Props = $props();
 
   const resolvedAction = $derived(resolveScheduledActionListEntry(schedule));
   const actionColumns = $derived.by(() => {

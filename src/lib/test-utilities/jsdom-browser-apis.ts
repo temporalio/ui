@@ -1,8 +1,16 @@
-import { vi } from 'vitest';
+// Browser APIs jsdom lacks, loaded for every component test. matchMedia
+// reports reduced motion, and animations finish at once. Defined directly
+// rather than with vi.stubGlobal so a test's vi.unstubAllGlobals() restores
+// them instead of removing them, and writable so a test can swap in a spy.
+const defineGlobal = (name: string, value: unknown) => {
+  Object.defineProperty(globalThis, name, {
+    configurable: true,
+    writable: true,
+    value,
+  });
+};
 
-// Browser APIs jsdom lacks. Import this before the component under test.
-// matchMedia reports reduced motion, and animations finish at once.
-vi.stubGlobal('matchMedia', (query: string) => ({
+defineGlobal('matchMedia', (query: string) => ({
   matches: query.includes('reduce'),
   media: query,
   onchange: null,
@@ -15,6 +23,7 @@ vi.stubGlobal('matchMedia', (query: string) => ({
 
 Object.defineProperty(Element.prototype, 'animate', {
   configurable: true,
+  writable: true,
   value: () => {
     const animation = {
       cancel: () => {},
@@ -29,23 +38,27 @@ Object.defineProperty(Element.prototype, 'animate', {
 
 Object.defineProperty(Element.prototype, 'scrollIntoView', {
   configurable: true,
+  writable: true,
   value: () => {},
 });
 
 Object.defineProperty(SVGElement.prototype, 'beginElement', {
   configurable: true,
+  writable: true,
   value: () => {},
 });
 
 Object.defineProperties(HTMLDialogElement.prototype, {
   showModal: {
     configurable: true,
+    writable: true,
     value(this: HTMLDialogElement) {
       this.open = true;
     },
   },
   close: {
     configurable: true,
+    writable: true,
     value(this: HTMLDialogElement) {
       this.open = false;
     },
@@ -61,5 +74,5 @@ class NoopObserver {
   }
 }
 
-vi.stubGlobal('ResizeObserver', NoopObserver);
-vi.stubGlobal('IntersectionObserver', NoopObserver);
+defineGlobal('ResizeObserver', NoopObserver);
+defineGlobal('IntersectionObserver', NoopObserver);

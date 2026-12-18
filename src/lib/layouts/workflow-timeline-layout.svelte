@@ -32,10 +32,11 @@
     parseEventFilterParams,
     updateEventFilterParams,
   } from '$lib/utilities/event-filter-params';
+  import { requiredParam } from '$lib/utilities/route-params';
 
   const historyController = getWorkflowHistoryController();
 
-  const namespace = $derived(page.params.namespace);
+  const namespace = $derived(requiredParam('namespace'));
   const workflow = $derived($workflowRun.workflow);
 
   const urlParams = $derived(parseEventFilterParams(page.url));

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { type ClassNameValue, twMerge as merge } from 'tailwind-merge';
 
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
 
-  import type { LayoutData } from './$types';
+  import type { PageProps } from './$types';
 
   import PageTitle from '$lib/components/page-title.svelte';
   import TaskQueueStatus from '$lib/components/task-queue-status.svelte';
@@ -17,14 +17,14 @@
     routeForNexusEndpointEdit,
   } from '$lib/utilities/route-for';
 
-  let { data }: { data: LayoutData } = $props();
+  let { data, params }: PageProps = $props();
 
   const { endpoint } = $derived(data);
 </script>
 
 <PageTitle
-  title={translate('nexus.nexus-endpoint', { id: $page.params.id })}
-  url={$page.url.href}
+  title={translate('nexus.nexus-endpoint', { id: params.id })}
+  url={page.url.href}
 />
 {#if endpoint}
   <div class="flex flex-col gap-4">

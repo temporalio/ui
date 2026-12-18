@@ -1,8 +1,6 @@
 import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import Tooltip from './tooltip.svelte';
 
 let component: ReturnType<typeof mount> | undefined;

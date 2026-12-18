@@ -42,15 +42,14 @@
   import TableRow from './activities-summary-configurable-table/table-row.svelte';
 
   interface Props {
+    namespace: string;
     onClickConfigure: () => void;
   }
 
-  let { onClickConfigure }: Props = $props();
+  let { namespace, onClickConfigure }: Props = $props();
 
   const { allSelected, selectedActivities, selectActivities } =
     getContext<ActivityBatchOperationContext>(ACTIVITY_BATCH_OPERATION_CONTEXT);
-
-  const namespace = $derived(page.params.namespace);
   const columns = $derived(
     $configurableTableColumns?.[namespace]?.activities ?? [],
   );
@@ -162,13 +161,14 @@
     {#snippet rows()}
       {#each visiblePaginatedItems as activity, visibleRowIndex (activityKey(activity))}
         <TableRow
+          {namespace}
           {activity}
           {showBatchActions}
           onClickBatchSelect={(event) =>
             handleBatchSelect(event, visibleRowIndex)}
         >
           {#each columns as column, i (`${column.label}:${i}`)}
-            <TableBodyCell {activity} {column} />
+            <TableBodyCell {namespace} {activity} {column} />
           {/each}
         </TableRow>
       {/each}

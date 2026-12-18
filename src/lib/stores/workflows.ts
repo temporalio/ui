@@ -1,7 +1,6 @@
 import { derived, writable } from 'svelte/store';
 
-import { page } from '$app/stores';
-
+import { page } from '$lib/stores/page';
 import type { FilterParameters } from '$lib/types/workflows';
 import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 

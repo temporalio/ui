@@ -1,7 +1,7 @@
 import { get, writable, type Writable } from 'svelte/store';
 
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SearchAttributeFilter } from '$lib/models/search-attribute-filters';
 import {
@@ -22,21 +22,6 @@ vi.mock(
     updateQueryParamsFromFilter: vi.fn(),
   }),
 );
-
-class NoopObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
-beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', NoopObserver);
-  vi.stubGlobal('IntersectionObserver', NoopObserver);
-  Object.defineProperty(Element.prototype, 'animate', {
-    configurable: true,
-    value: () => ({ cancel() {} }) as Animation,
-  });
-});
 
 let component: ReturnType<typeof mount> | undefined;
 
@@ -89,8 +74,6 @@ afterEach(() => {
   if (component) unmount(component);
   component = undefined;
   document.body.innerHTML = '';
-  delete (Element.prototype as { animate?: unknown }).animate;
-  vi.unstubAllGlobals();
 });
 
 const workflowType = (value = 'hello') =>

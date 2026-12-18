@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta, type StoryContext } from '@storybook/addon-svelte-csf';
+  import { defineMeta, type StoryContext } from '@storybook/sveltekit';
   import type { ComponentProps } from 'svelte';
 
   import NumberInput from '$lib/holocene/input/number-input.svelte';

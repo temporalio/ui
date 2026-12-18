@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { base } from '$app/paths';
+import { basePath } from '$lib/utilities/resolve-path';
 
 import { initCoreProvider } from './core-provider';
 import * as routeForModule from './route-for';
@@ -325,8 +325,8 @@ describe('routeFor functions should resolve the base path exactly once', () => {
     const result = fn();
     expect(typeof result).toBe('string');
     expect(result?.length).toBeGreaterThan(0);
-    expect(result).toMatch(new RegExp(`${base}`));
-    expect(result).not.toMatch(new RegExp(`${base}${base}`));
+    expect(result).toMatch(new RegExp(`${basePath()}`));
+    expect(result).not.toMatch(new RegExp(`${basePath()}${basePath()}`));
   });
 
   it('should have a test case for every exported routeFor function', () => {
@@ -575,9 +575,9 @@ describe('routeFor functions with prefix should resolve base + prefix correctly'
       });
       const result = fn();
       expect(typeof result).toBe('string');
-      expect(result).toMatch(new RegExp(`^${base}${prefix}`));
+      expect(result).toMatch(new RegExp(`^${basePath()}${prefix}`));
       expect(result).not.toMatch(
-        new RegExp(`${base}${prefix}${base}${prefix}`),
+        new RegExp(`${basePath()}${prefix}${basePath()}${prefix}`),
       );
     },
   );
@@ -598,7 +598,9 @@ describe('routeFor functions with prefix should resolve base + prefix correctly'
       });
       const prefixed = fn();
 
-      expect(prefixed).toBe(`${base}${prefix}${unprefixed.slice(base.length)}`);
+      expect(prefixed).toBe(
+        `${basePath()}${prefix}${unprefixed.slice(basePath().length)}`,
+      );
     },
   );
 

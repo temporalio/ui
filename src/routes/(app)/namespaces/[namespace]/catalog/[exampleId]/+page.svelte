@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from '$app/state';
+  import type { PageProps } from './$types';
 
   import CatalogDetail from '$lib/catalog/browser/catalog-detail.svelte';
   import PageTitle from '$lib/components/page-title.svelte';
@@ -16,10 +16,12 @@
   } from '../catalog';
   import { catalogWorkerStartCommand, getCatalogServices } from '../services';
 
+  let { params }: PageProps = $props();
+
   const coreUser = coreUserStore();
   const identity = getIdentity();
-  const namespace = $derived(page.params.namespace);
-  const exampleId = $derived(page.params.exampleId);
+  const namespace = $derived(params.namespace);
+  const exampleId = $derived(params.exampleId);
   const descriptor = $derived(
     findRouteCatalogDescriptor(
       resolveCatalogForNamespace(namespace),

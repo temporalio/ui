@@ -13,6 +13,7 @@
   } from '$lib/stores/saved-queries';
 
   interface Props {
+    namespace: string;
     open?: boolean;
     view?: SavedQuery;
     onSaveView?: (view: SavedQuery) => void;
@@ -24,6 +25,7 @@
   }
 
   let {
+    namespace,
     open = $bindable(false),
     view,
     onSaveView,
@@ -38,7 +40,6 @@
   let touched = $state(false);
 
   const query = $derived(page.url.searchParams.get('query') ?? '');
-  const namespace = $derived(page.params.namespace);
   const maxViewsReached = $derived(
     $savedQueries?.[namespace]?.length >= maxQueries,
   );

@@ -1,7 +1,8 @@
 import { readable } from 'svelte/store';
 
-import type { Page } from '@sveltejs/kit';
 import { describe, expect, test, vi } from 'vitest';
+
+import type { Page } from '$app/state';
 
 vi.mock('$lib/stores/core-user', () => ({
   coreUserStore: () =>

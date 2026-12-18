@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import type { ComponentProps } from 'svelte';
 
   import { IconAdd } from '$lib/io/icon';

@@ -1,11 +1,12 @@
 import { BROWSER } from 'esm-env';
 
 import { goto as navigateTo } from '$app/navigation';
+import type { ReadonlyURL } from '$app/state';
 
 type UpdateQueryParams = {
   parameter: string;
   value?: string | number | boolean;
-  url: URL;
+  url: ReadonlyURL;
   goto?: typeof navigateTo;
   allowEmpty?: boolean;
   clearParameters?: string[];
@@ -13,9 +14,8 @@ type UpdateQueryParams = {
 };
 
 export const gotoOptions = {
-  keepFocus: true,
-  noScroll: true,
-  replaceState: false,
+  reset: false,
+  replace: false,
 };
 
 export const updateQueryParameters = async ({
@@ -76,7 +76,7 @@ export type QueryParameter = {
 
 type UpdateMultipleQueryParams = {
   parameters: QueryParameter[];
-  url: URL;
+  url: ReadonlyURL;
   goto?: typeof navigateTo;
   clearParameters?: string[];
 };

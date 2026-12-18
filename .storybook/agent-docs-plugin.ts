@@ -8,7 +8,7 @@ import {
   buildLlmsIndex,
   loadPages,
   servedPageMarkdown,
-} from './agent-docs';
+} from './agent-docs.ts';
 
 const isDocsSource = (path: string) =>
   path.endsWith('.md') || path.endsWith('.stories.svelte');

@@ -7,8 +7,6 @@ vi.mock('$lib/stores/toaster', () => ({
   toaster: { push: vi.fn() },
 }));
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import { IconFlag } from '$lib/io/icon';
 
 import type { PaletteToolSet, PaletteView } from './types';

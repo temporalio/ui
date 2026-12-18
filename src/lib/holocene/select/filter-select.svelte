@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
 
   import type { SelectOptionValue } from '$lib/types/global';
   import { updateQueryParameters } from '$lib/utilities/update-query-parameters';
@@ -30,7 +30,7 @@
   );
 
   const parameterValue = $derived(
-    parameter && $page.url.searchParams.get(parameter),
+    parameter && page.url.searchParams.get(parameter),
   );
 
   let _value = $derived(parameterValue || (value && value.toString()));
@@ -40,7 +40,7 @@
     updateQueryParameters({
       parameter,
       value: _value,
-      url: $page.url,
+      url: page.url,
     }).then((v) => (value = v));
   };
 </script>

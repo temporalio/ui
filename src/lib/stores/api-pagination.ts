@@ -1,7 +1,7 @@
 import type { Readable } from 'svelte/store';
 import { derived, get, writable } from 'svelte/store';
 
-import { page } from '$app/stores';
+import { page } from '$lib/stores/page';
 
 import {
   defaultItemsPerPage,

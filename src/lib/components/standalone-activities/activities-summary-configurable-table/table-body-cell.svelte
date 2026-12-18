@@ -1,8 +1,6 @@
 <script lang="ts">
   import { twMerge } from 'tailwind-merge';
 
-  import { page } from '$app/state';
-
   import QuickFilterCell from '$lib/components/search-attribute-filter/quick-filter-cell.svelte';
   import ActivityStatusBadge from '$lib/components/standalone-activities/activity-status-badge.svelte';
   import SearchAttributeValue from '$lib/components/table/search-attribute-value.svelte';
@@ -26,13 +24,13 @@
   import { ACTIVITY_QUICK_FILTER_COLUMNS } from './column-search-attributes';
 
   type Props = {
+    namespace: string;
     column: ConfigurableTableHeader;
     activity: ActivityExecutionListInfo;
   };
-  let { column, activity }: Props = $props();
+  let { namespace, column, activity }: Props = $props();
 
   const { label, width } = $derived(column);
-  const namespace = $derived(page.params.namespace);
 
   const className = $derived(
     twMerge(

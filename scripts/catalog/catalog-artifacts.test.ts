@@ -1467,8 +1467,8 @@ registry.registerExample({
         [
           '.npmrc',
           'package.json',
-          'svelte.config.js',
           'tsconfig.json',
+          'src/app.html',
           'scripts/generate-exports.mjs',
           'src/lib/holocene/alert.svelte',
           'src/lib/holocene/button.svelte',
@@ -1584,6 +1584,16 @@ registry.registerExample({
       await cp(
         payloadEncodingTestDouble,
         join(packageDirectory, 'src/lib/utilities/encode-payload.ts'),
+      );
+      await writeFile(
+        join(packageDirectory, 'vite.config.js'),
+        [
+          "import { sveltekit } from '@sveltejs/kit/vite';",
+          "import { sveltePreprocess } from 'svelte-preprocess';",
+          "import { defineConfig } from 'vite';",
+          '',
+          "export default defineConfig({ plugins: [sveltekit({ preprocess: [sveltePreprocess({ postcss: true })], compilerOptions: { runes: true }, alias: { $lib: 'src/lib', '$lib/*': 'src/lib/*' } })] });",
+        ].join('\n'),
       );
       const packageJson = JSON.parse(
         await readFile(join(packageDirectory, 'package.json'), 'utf8'),

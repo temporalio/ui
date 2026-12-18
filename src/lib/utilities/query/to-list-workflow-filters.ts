@@ -1,5 +1,7 @@
 import { debounce } from 'es-toolkit';
 
+import type { ReadonlyURL } from '$app/state';
+
 import type { SearchAttributeFilter } from '$lib/models/search-attribute-filters';
 import { currentPageKey } from '$lib/stores/pagination';
 import {
@@ -349,7 +351,11 @@ export const combineFilters = (filters: SearchAttributeFilter[]) => {
 };
 
 export const updateQueryParamsFromFilter = debounce(
-  (url: URL, filters: SearchAttributeFilter[], isDropdownFilter = false) => {
+  (
+    url: ReadonlyURL,
+    filters: SearchAttributeFilter[],
+    isDropdownFilter = false,
+  ) => {
     if (hasUnsupportedQuery(filters)) return;
 
     const allFilters = isDropdownFilter

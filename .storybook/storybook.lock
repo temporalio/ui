@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "firstSeen": {
+    "version": "11.0.7",
+    "at": "2026-12-18T21:38:44Z",
+    "configSince": "2021-07-14T19:21:45Z"
+  },
+  "checksum": "832761a535d21a070324bd40979d24afecf00347b91f2ca9219dba246917b992"
+}

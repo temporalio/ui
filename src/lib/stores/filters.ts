@@ -1,10 +1,9 @@
 import type { StartStopNotifier } from 'svelte/store';
 import { derived, get, writable } from 'svelte/store';
 
-import { page } from '$app/stores';
-
 import { allEventTypeOptions } from '$lib/models/event-history/get-event-categorization';
 import type { SearchAttributeFilter } from '$lib/models/search-attribute-filters';
+import { page } from '$lib/stores/page';
 import { persistStore } from '$lib/stores/persist-store';
 import type { EventClassification, EventTypeCategory } from '$lib/types/events';
 

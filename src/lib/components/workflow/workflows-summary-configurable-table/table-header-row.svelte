@@ -13,6 +13,7 @@
   import BatchActions from './batch-actions.svelte';
 
   type Props = {
+    namespace: string;
     workflows: WorkflowExecution[];
     empty: boolean;
     columnsCount: number;
@@ -22,6 +23,7 @@
   };
 
   let {
+    namespace,
     workflows,
     empty,
     columnsCount,
@@ -57,7 +59,7 @@
   <th scope="col" class="w-6"></th>
   {#if $supportsWorkflowBulkActions && $batchActionsVisible}
     <th scope="col" class="batch-actions-table-cell" colspan={columnsCount}>
-      <BatchActions {workflows} />
+      <BatchActions {namespace} {workflows} />
     </th>
   {:else}
     {@render children?.()}

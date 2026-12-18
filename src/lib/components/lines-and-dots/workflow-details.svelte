@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { page } from '$app/state';
-
   import Tooltip from '$lib/holocene/tooltip.svelte';
   import { translate } from '$lib/i18n/translate';
   import { IconFilter, IconInfo } from '$lib/io/icon';
@@ -38,19 +36,19 @@
   import SdkLogo from './sdk-logo.svelte';
 
   interface Props {
+    namespace: string;
     workflow: WorkflowExecution;
     history: EventBufferView;
     firstRunId?: string;
     next?: string;
   }
 
-  let { workflow, history, firstRunId, next }: Props = $props();
+  let { namespace, workflow, history, firstRunId, next }: Props = $props();
 
   const parent = $derived(workflow?.parent);
   const scheduleId = $derived(
     workflow?.searchAttributes?.indexedFields?.['TemporalScheduledById'],
   );
-  const { namespace } = $derived(page.params);
   const elapsedTime = $derived(
     formatDistanceAbbreviated({
       start: workflow?.startTime,

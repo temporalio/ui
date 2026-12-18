@@ -89,7 +89,7 @@
         class="max-w-screen-lg xl:w-2/3"
       />
     {/if}
-    <PollersTable {workers} {searchAttributes} />
+    <PollersTable {namespace} {workers} {searchAttributes} />
   {:catch error}
     <Alert
       intent="error"

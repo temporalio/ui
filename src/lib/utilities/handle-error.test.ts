@@ -2,9 +2,8 @@ import { get } from 'svelte/store';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { page } from '$app/stores';
-
 import { lastUsedNamespace } from '$lib/stores/namespaces';
+import { page } from '$lib/stores/page';
 
 import {
   FORBIDDEN_ERROR_MESSAGE,
