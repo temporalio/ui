@@ -14,6 +14,7 @@
   import { motion } from './motion';
   import {
     type ComputeRegion,
+    highAvailabilityRegionValues,
     lambdaArnPlaceholderFor,
     type PreviewRegion,
     previewSlot,
@@ -218,6 +219,13 @@
   let runsInPrimary = $state(untrack(() => initialRunsInPrimary));
 
   /**
+   * A saved replica with no group of its own runs the primary's catch-all, the
+   * Version's config from before the Namespace had a replica. It shows and
+   * saves as the primary's until someone edits it.
+   */
+  let followsPrimary = $state(untrack(() => !!replicaGroup?.onCatchAll));
+
+  /**
    * The Namespace's replica. The replica's group is scoped to it, because the
    * worker controller picks a group by matching its own region, not by trying
    * one resource and falling back to another.
@@ -299,18 +307,38 @@
   const inheritsPrimary = $derived(!replica.customized && runsInPrimary);
 
   const replicaLambdaArn = $derived(
-    replica.lambdaArnOverride ?? suggestFor(primary.lambdaArn),
+    followsPrimary
+      ? primary.lambdaArn
+      : (replica.lambdaArnOverride ?? suggestFor(primary.lambdaArn)),
   );
   const replicaAgentCoreArn = $derived(
-    replica.agentCoreEndpointArnOverride ??
-      suggestFor(primary.agentCoreEndpointArn),
+    followsPrimary
+      ? primary.agentCoreEndpointArn
+      : (replica.agentCoreEndpointArnOverride ??
+          suggestFor(primary.agentCoreEndpointArn)),
   );
+  const replicaGcpRegion = $derived(
+    followsPrimary ? primary.gcpRegion : replica.gcpRegion,
+  );
+  const replicaGcpWorkerPool = $derived(
+    followsPrimary ? primary.gcpWorkerPool : replica.gcpWorkerPool,
+  );
+
+  /** The replica's first edit gives it its own group, starting from the primary's resource. */
+  const stopFollowing = () => {
+    if (!followsPrimary) return;
+    replica.lambdaArnOverride = primary.lambdaArn;
+    replica.agentCoreEndpointArnOverride = primary.agentCoreEndpointArn;
+    replica.gcpRegion = primary.gcpRegion;
+    replica.gcpWorkerPool = primary.gcpWorkerPool;
+    followsPrimary = false;
+  };
 
   const replicaResourceRegion = $derived(
     resourceRegion(provider, {
       lambdaArn: replicaLambdaArn,
       agentCoreEndpointArn: replicaAgentCoreArn,
-      gcpRegion: replica.gcpRegion,
+      gcpRegion: replicaGcpRegion,
     }),
   );
 
@@ -359,7 +387,8 @@
     });
 
   const isSuggested = $derived(
-    !!replicaOverride &&
+    !followsPrimary &&
+      !!replicaOverride &&
       replica[replicaOverride] === undefined &&
       !!suggestedReplicaResource[provider],
   );
@@ -374,6 +403,7 @@
 
   /** Start the replica's own Access and Scaling from the primary's values. */
   const customize = () => {
+    stopFollowing();
     if (!inheritsPrimary) return;
     INHERITED_FIELDS.forEach((field) => copyField(primary, replica, field));
     replica.customized = true;
@@ -421,7 +451,7 @@
   // The replica edits the same fields as the primary, except for the three it
   // derives: its ARN is suggested from the primary's until someone types one,
   // and a write has to land on the override rather than the derived value.
-  const replicaValues = fieldValuesWith(replica, {
+  const replicaFieldValues = fieldValuesWith(replica, {
     lambdaArn: {
       get: () => replicaLambdaArn,
       set: (value) => (replica.lambdaArnOverride = value),
@@ -430,20 +460,40 @@
       get: () => replicaAgentCoreArn,
       set: (value) => (replica.agentCoreEndpointArnOverride = value),
     },
+    gcpRegion: {
+      get: () => replicaGcpRegion,
+      set: (value) => (replica.gcpRegion = value),
+    },
+    gcpWorkerPool: {
+      get: () => replicaGcpWorkerPool,
+      set: (value) => (replica.gcpWorkerPool = value),
+    },
     gcpProject: { get: () => replicaProject, set: setReplicaProject },
+  });
+  // Any edit of a replica field ends following, before the edit lands.
+  const replicaValues = new Proxy(replicaFieldValues, {
+    set: (target, key, value) => {
+      stopFollowing();
+      return Reflect.set(target, key, value);
+    },
   });
 
   /** Suggested until the user edits it; previewSlot handles an empty value. */
-  const replicaResourceState = $derived.by((): 'set' | 'suggested' => {
-    return replicaOverride && replica[replicaOverride] === undefined
-      ? 'suggested'
-      : 'set';
-  });
+  const replicaResourceState = $derived.by(
+    (): 'set' | 'suggested' | 'inherited' => {
+      if (followsPrimary) return 'inherited';
+      return replicaOverride && replica[replicaOverride] === undefined
+        ? 'suggested'
+        : 'set';
+    },
+  );
 
   const replicaFields = $derived({
     ...replica,
     lambdaArn: replicaLambdaArn,
     agentCoreEndpointArn: replicaAgentCoreArn,
+    gcpRegion: replicaGcpRegion,
+    gcpWorkerPool: replicaGcpWorkerPool,
   });
 
   const previewRegions = $derived<PreviewRegion[]>([
@@ -511,7 +561,7 @@
     metricsPollIntervalMs: settings.metricsPollIntervalMs,
   });
 
-  const savedValues = $derived<RegionComputeValues[]>([
+  const entries = $derived<RegionComputeValues[]>([
     ...(primaryRuns
       ? [
           {
@@ -547,8 +597,8 @@
             values: formValues(inheritsPrimary ? primary : replica, {
               lambdaArn: replicaLambdaArn,
               agentCoreEndpointArn: replicaAgentCoreArn,
-              gcpRegion: replica.gcpRegion,
-              gcpWorkerPool: replica.gcpWorkerPool,
+              gcpRegion: replicaGcpRegion,
+              gcpWorkerPool: replicaGcpWorkerPool,
             }),
             // A replica on its own must name its region, or it would also run
             // in the primary.
@@ -558,6 +608,16 @@
         ]
       : []),
   ]);
+
+  const savedValues = $derived(
+    replicaRegion && !ProviderSection
+      ? highAvailabilityRegionValues(entries, {
+          replicaRegionId: replicaKey,
+          replicaOn: replicated,
+          followsPrimary,
+        })
+      : entries,
+  );
 
   $effect(() => {
     regionValues = savedValues;
@@ -746,7 +806,14 @@
                       </div>
                     {/if}
                   </div>
-                  {#if isSuggested}
+                  {#if followsPrimary}
+                    <p
+                      class="mt-2 text-xs text-secondary"
+                      in:fade={motion('swap')}
+                    >
+                      {translate('workers.region-follows-primary')}
+                    </p>
+                  {:else if isSuggested}
                     <p
                       class="mt-2 text-xs text-secondary"
                       in:fade={motion('swap')}

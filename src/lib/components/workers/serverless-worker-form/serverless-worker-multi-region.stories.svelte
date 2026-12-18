@@ -1,14 +1,27 @@
 <script lang="ts" module>
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
+  import { buildLambdaComputeConfig } from '$lib/services/deployments-service';
+  import type { ComputeConfig } from '$lib/types/deployments';
   import {
     type ComputeProviderConfig,
     configuredRegions,
     deployRegionsFor,
   } from '$lib/utilities/compute-provider-config';
 
-  import { computeRegionsFor } from './multi-region';
+  import {
+    computeRegionsFor,
+    scalingGroupSlots,
+    scalingGroupsToRemove,
+    splitHighAvailabilityGroups,
+  } from './multi-region';
+  import {
+    buildComputeConfigForRegions,
+    formValuesFromGroup,
+    type RegionComputeValues,
+  } from './shared';
 
+  import ComputeProviderPerRegion from './compute-provider-per-region.svelte';
   import CreateVersionForm from './create-version-form.svelte';
   import EditVersionForm from './edit-version-form.svelte';
   import ServerlessWorkerCreateForm from './serverless-worker-create-form.svelte';
@@ -80,6 +93,69 @@
       'arn:aws:iam::123456789012:role/Temporal-Cloud-Serverless-Worker',
     roleExternalId: 'tmprl-a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   };
+
+  /**
+   * A Version saved before the Namespace had a replica: one unscoped group,
+   * which the server also uses in the replica's region.
+   */
+  const catchAllConfig: ComputeConfig = buildLambdaComputeConfig(
+    editInitialData.lambdaArn,
+    editInitialData.iamRoleArn,
+    { roleExternalId: editInitialData.roleExternalId },
+  );
+
+  /** The edit page's region props for a saved config, as the page derives them. */
+  const editPropsFor = (computeConfig: ComputeConfig) => {
+    const ids = {
+      primaryRegionId: EAST.regionId,
+      replicaRegionId: WEST.regionId,
+    };
+    const groups = splitHighAvailabilityGroups(computeConfig, {
+      ...ids,
+      catchAllServesReplica: true,
+    });
+    const slots = scalingGroupSlots(groups, ids);
+    return {
+      initialPrimary: {
+        ...formValuesFromGroup(groups.primary?.group),
+        provider: 'lambda' as const,
+      },
+      initialReplica: groups.replica
+        ? formValuesFromGroup(groups.replica.group)
+        : undefined,
+      primaryGroup: slots.primary,
+      replicaGroup: slots.replica,
+      initialRunsInPrimary: !!groups.primary || !groups.replica,
+      enabledRegionIds: groups.replica ? [WEST.regionId] : [],
+    };
+  };
+
+  /** What a save sends: the groups it writes and the ones it removes. */
+  const savePayload = (regionValues: RegionComputeValues[] | undefined) => {
+    if (!regionValues) return '';
+    const next = buildComputeConfigForRegions(regionValues);
+    const groups = Object.fromEntries(
+      Object.entries(next.scalingGroups ?? {}).map(([name, group]) => [
+        name,
+        {
+          regionIds: group.regionIds ?? [],
+          lambdaArn: formValuesFromGroup(group).lambdaArn,
+        },
+      ]),
+    );
+    return JSON.stringify(
+      {
+        scalingGroups: groups,
+        removeScalingGroups: scalingGroupsToRemove(catchAllConfig, next),
+      },
+      null,
+      2,
+    );
+  };
+</script>
+
+<script lang="ts">
+  let regionValues = $state<RegionComputeValues[]>([]);
 </script>
 
 <Story name="Create Deployment">
@@ -130,5 +206,30 @@
         />
       </div>
     {/key}
+  {/snippet}
+</Story>
+
+<!-- The edit page's regions for a Version saved before its Namespace had a
+     replica, beside what a save would send for them. -->
+<Story name="Edit Version, replica on the catch-all">
+  {#snippet template()}
+    {@const formProps = formPropsFor('multi')}
+    <div class="flex gap-6 p-4">
+      <div class="min-w-0 max-w-[45rem] flex-1">
+        <ComputeProviderPerRegion
+          {namespace}
+          regions={formProps.regions}
+          computeProviders={formProps.computeProviders}
+          deploymentName="orders-worker"
+          buildId="2.4.0"
+          bind:regionValues
+          {...editPropsFor(catchAllConfig)}
+        />
+      </div>
+      <div class="w-96 shrink-0">
+        <h3 class="mb-2 text-sm font-medium">What Save sends</h3>
+        <pre class="overflow-auto text-xs">{savePayload(regionValues)}</pre>
+      </div>
+    </div>
   {/snippet}
 </Story>
