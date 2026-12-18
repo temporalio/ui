@@ -70,5 +70,6 @@ export const downloadBlob = (file: Blob, fileName: string) => {
   a.href = url;
   a.download = fileName;
   a.click();
-  URL.revokeObjectURL(url);
+  // Some browsers start the download after click() returns, so revoking the URL right away can cancel it.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
