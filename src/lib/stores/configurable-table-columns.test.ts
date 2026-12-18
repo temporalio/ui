@@ -6,6 +6,7 @@ import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
 
 import {
   addColumn,
+  availableDeploymentColumns,
   availableNamespaceColumns,
   DEFAULT_DEPLOYMENTS_COLUMNS,
   DEFAULT_NAMESPACES_COLUMNS,
@@ -20,6 +21,7 @@ import {
   removeColumn,
   resizeColumn,
   TABLE_TYPE,
+  tableColumns,
 } from './configurable-table-columns';
 
 describe('Workflow Table Columns store', () => {
@@ -125,6 +127,54 @@ describe('Workflow Table Columns store', () => {
         other: [{ label: 'Start' }],
       });
     });
+  });
+});
+
+describe('tableColumns', () => {
+  test('returns the saved columns for the namespace', () => {
+    persistedWorkflowTableColumns.set({
+      default: [{ label: 'Status' }],
+      other: [{ label: 'Run ID' }],
+    });
+    expect(get(tableColumns('default', TABLE_TYPE.WORKFLOWS))).toEqual([
+      { label: 'Status' },
+    ]);
+  });
+
+  test('returns the default columns without saving them when nothing is saved', () => {
+    persistedWorkflowTableColumns.set({});
+    expect(get(tableColumns('default', TABLE_TYPE.WORKFLOWS))).toEqual(
+      DEFAULT_WORKFLOWS_COLUMNS,
+    );
+    expect(get(persistedWorkflowTableColumns)).toEqual({});
+  });
+
+  test('returns the default columns when every column was removed', () => {
+    persistedDeploymentsTableColumns.set({ default: [] });
+    expect(get(tableColumns('default', TABLE_TYPE.DEPLOYMENTS))).toEqual(
+      DEFAULT_DEPLOYMENTS_COLUMNS,
+    );
+  });
+
+  test('reads from the store for the given table', () => {
+    persistedWorkflowTableColumns.set({ default: [{ label: 'Status' }] });
+    persistedDeploymentsTableColumns.set({
+      default: [{ label: 'Deployment' }],
+    });
+    expect(get(tableColumns('default', TABLE_TYPE.DEPLOYMENTS))).toEqual([
+      { label: 'Deployment' },
+    ]);
+  });
+
+  test('available columns leave out the columns in use', () => {
+    persistedDeploymentsTableColumns.set({
+      default: [{ label: 'Deployment' }],
+    });
+    const available = get(availableDeploymentColumns('default')).map(
+      ({ label }) => label,
+    );
+    expect(available).not.toContain('Deployment');
+    expect(available).toContain('Latest Version');
   });
 });
 
