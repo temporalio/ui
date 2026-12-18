@@ -108,7 +108,9 @@ export const Strings = {
   'reset-modal-title': 'Reset Workflow',
   'reset-event-radio-group-description': 'Choose an Event to reset to',
   'reset-event-not-at-boundary':
-    "This event can't be used as a reset point. The server recorded it together with the event before it, so it can't reset to exactly this point. Choose a different event. The one just before it usually works.",
+    "This event can't be used as a reset point. The server recorded it together with the event before it, so it can't reset to exactly this point. Choose an earlier event.",
+  'reset-event-no-pending-task':
+    "This event can't be used as a reset point. Choose an event from while a workflow task was pending.",
   'reset-reapply-type-label':
     'Reapply Signals that happened after the Reset point',
   'reset-exclude-signals':
