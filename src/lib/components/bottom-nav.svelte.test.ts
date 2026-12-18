@@ -7,8 +7,6 @@ vi.mock('$app/state', () => ({
   page: { params: {}, url: new URL('http://localhost/') },
 }));
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 vi.stubGlobal(
   'ResizeObserver',
   class {

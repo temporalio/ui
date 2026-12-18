@@ -43,7 +43,7 @@ jobs:
         uses: ./.github/actions/setup-node
 
       - name: Run Unit Tests
-        run: pnpm test --exclude 'scripts/catalog/**'
+        run: pnpm test --project component --project unit
   consumer-agents:
     runs-on: ubuntu-latest
     steps:
@@ -93,4 +93,4 @@ jobs:
         uses: ./.github/actions/setup-node
       - name: Run Catalog Script Tests
         if: steps.paths.outputs.run == 'true'
-        run: pnpm test scripts/catalog
+        run: pnpm test --project catalog

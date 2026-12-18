@@ -1,8 +1,6 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import type { ComputeRegion } from './multi-region';
 import type { ComputeInitialValues, RegionComputeValues } from './shared';
 

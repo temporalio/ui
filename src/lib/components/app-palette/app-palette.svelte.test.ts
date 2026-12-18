@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/state', () => ({ page: { params: {}, data: {} } }));
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import { paletteShortcutTool } from './shortcut-tool';
 import type { PaletteToolSet } from './types';
 

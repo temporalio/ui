@@ -2,8 +2,6 @@ import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it } from 'vitest';
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import type { ComputeProviderValue } from './compute-providers';
 import type { ComputeRegion, PreviewFields } from './multi-region';
 

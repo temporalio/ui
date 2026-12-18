@@ -3,8 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/state', () => ({ page: { params: {}, data: {} } }));
 
-import '$lib/test-utilities/jsdom-browser-apis';
-
 import { appPalette } from '$lib/components/app-palette/app-palette-state.svelte';
 import AppPalette from '$lib/components/app-palette/app-palette.svelte';
 import { registerToolSet } from '$lib/components/app-palette/registry.svelte';
