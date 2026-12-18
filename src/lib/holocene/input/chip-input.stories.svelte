@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta, type StoryContext } from '@storybook/addon-svelte-csf';
+  import { defineMeta, type StoryContext } from '@storybook/sveltekit';
   import { userEvent, within } from 'storybook/test';
   import type { ComponentProps } from 'svelte';
 

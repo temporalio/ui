@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
 
   import CloudRunLatencyNotice from './cloud-run-latency-notice.svelte';
   import ComputeProviderPicker from './compute-provider-picker.svelte';

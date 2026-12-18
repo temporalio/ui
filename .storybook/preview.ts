@@ -37,27 +37,6 @@ const preview: Preview = {
     }),
   ],
   parameters: {
-    options: {
-      storySort: {
-        method: 'alphabetical',
-        order: [
-          'Overview',
-          'Guides',
-          [
-            'Forms',
-            'Modals and Drawers',
-            'Page Layouts and Templates',
-            'Theme',
-          ],
-          'Components',
-          'Layouts',
-          'Holocene',
-          ['Components'],
-          'Application',
-          '*',
-        ],
-      },
-    },
     docs: {
       container: ThemedDocsContainer,
       page: ComponentDocs,

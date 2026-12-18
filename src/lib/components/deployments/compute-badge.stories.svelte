@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { expect, within } from 'storybook/test';
 
   import type { ComputeStatus } from '$lib/types/deployments';

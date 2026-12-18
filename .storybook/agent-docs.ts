@@ -6,7 +6,7 @@ import {
   pageSummary,
   stripGeneratedBanner,
   stripStoryMarkers,
-} from './docs-markdown';
+} from './docs-markdown.ts';
 
 export type AgentDocsPage = {
   slug: string;

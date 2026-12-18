@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import { action as logAction } from 'storybook/actions';
   import { fn } from 'storybook/test';
   import type { ComponentProps } from 'svelte';

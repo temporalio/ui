@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import { writable } from 'svelte/store';
 
-  import { defineMeta, type StoryContext } from '@storybook/addon-svelte-csf';
+  import { defineMeta, type StoryContext } from '@storybook/sveltekit';
   import type { ComponentProps } from 'svelte';
 
   import { shouldNotBeTransparent } from '../test-utilities';

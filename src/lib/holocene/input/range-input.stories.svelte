@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta, type StoryContext } from '@storybook/addon-svelte-csf';
+  import { defineMeta, type StoryContext } from '@storybook/sveltekit';
   import type { ComponentProps } from 'svelte';
 
   import RangeInput from '$lib/holocene/input/range-input.svelte';

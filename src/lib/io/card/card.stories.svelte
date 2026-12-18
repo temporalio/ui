@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { defineMeta } from '@storybook/addon-svelte-csf';
+  import { defineMeta } from '@storybook/sveltekit';
   import type { ComponentProps } from 'svelte';
 
   import { Badge } from '$lib/io/badge';
@@ -12,7 +12,7 @@
     "A supporting paragraph or description. And here's some amazing content. It's very engaging. Right?";
 
   const { Story } = defineMeta({
-    title: 'IO/Components/Card',
+    title: 'Components/Card',
     tags: ['autodocs'],
     component: Card,
     args: {
