@@ -22,9 +22,13 @@ import {
   runPostResponse,
   runPreRequest,
 } from '$lib/utilities/core-provider';
+import { handleUnauthorizedOrForbiddenError } from '$lib/utilities/handle-error';
 import { isSortOrder } from '$lib/utilities/is';
 import { paginated } from '$lib/utilities/paginated';
-import { requestFromAPI } from '$lib/utilities/request-from-api';
+import {
+  type APIErrorResponse,
+  requestFromAPI,
+} from '$lib/utilities/request-from-api';
 import { routeForApi } from '$lib/utilities/route-for-api';
 
 type PaginatedHistoryResponse = Replace<
@@ -141,6 +145,7 @@ export const fetchRawEvents = async ({
       onUpdate,
       onComplete,
       onError: (error) => {
+        handleUnauthorizedOrForbiddenError(error as APIErrorResponse);
         throw error;
       },
     },
