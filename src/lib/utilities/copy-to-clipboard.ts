@@ -6,9 +6,13 @@ const copyWithTextArea = (content: string): void => {
   textarea.value = content;
   textarea.style.position = 'fixed';
   textarea.style.left = '-9999px';
-  // Elements outside an open modal dialog are inert, so attach inside it.
-  const dialogs = document.querySelectorAll('dialog[open]');
-  (dialogs[dialogs.length - 1] ?? document.body).append(textarea);
+  // Attach next to the focused element: anything outside an open modal dialog is
+  // inert, and moving focus out of a maximized block would collapse it.
+  const host =
+    previous instanceof Element && previous !== document.body
+      ? previous.parentElement
+      : null;
+  (host ?? document.body).append(textarea);
 
   try {
     textarea.focus();

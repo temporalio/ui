@@ -94,7 +94,55 @@ describe('copyToClipboard', () => {
     expect(get(copied)).toBe(true);
   });
 
-  it('attaches the fallback field inside an open dialog and restores focus on failure', async () => {
+  it.each(['dialog', 'div'] as const)(
+    'attaches the fallback field next to the focused element inside a %s',
+    async (tag) => {
+      vi.stubGlobal('isSecureContext', false);
+      vi.stubGlobal('navigator', {});
+      const container = document.createElement(tag);
+      const button = document.createElement('button');
+      container.append(button);
+      document.body.append(container);
+      if (tag === 'dialog') container.setAttribute('open', '');
+      button.focus();
+      let parent: HTMLElement | null | undefined;
+      execCommand.mockImplementationOnce(() => {
+        parent = document.querySelector('textarea')?.parentElement;
+        return true;
+      });
+      const { copy, copied } = copyToClipboard();
+
+      try {
+        await copy(new Event('click'), 'hello');
+
+        expect(execCommand).toHaveBeenCalledWith('copy');
+        expect(parent).toBe(container);
+        expect(get(copied)).toBe(true);
+        expect(document.querySelector('textarea')).toBeNull();
+        expect(document.activeElement).toBe(button);
+      } finally {
+        container.remove();
+      }
+    },
+  );
+
+  it('attaches the fallback field to the body without a focused element', async () => {
+    vi.stubGlobal('isSecureContext', false);
+    vi.stubGlobal('navigator', {});
+    (document.activeElement as HTMLElement | null)?.blur();
+    let parent: HTMLElement | null | undefined;
+    execCommand.mockImplementationOnce(() => {
+      parent = document.querySelector('textarea')?.parentElement;
+      return true;
+    });
+    const { copy } = copyToClipboard();
+
+    await copy(new Event('click'), 'hello');
+
+    expect(parent).toBe(document.body);
+  });
+
+  it('logs an error and restores focus when the fallback fails inside a dialog', async () => {
     vi.stubGlobal('isSecureContext', false);
     vi.stubGlobal('navigator', {});
     const dialog = document.createElement('dialog');
@@ -103,16 +151,14 @@ describe('copyToClipboard', () => {
     document.body.append(dialog);
     dialog.setAttribute('open', '');
     button.focus();
-    execCommand.mockImplementationOnce(() => {
-      expect(document.querySelector('textarea')?.parentElement).toBe(dialog);
-      return false;
-    });
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    execCommand.mockReturnValueOnce(false);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { copy, copied } = copyToClipboard();
 
     try {
       await copy(new Event('click'), 'hello');
 
+      expect(error).toHaveBeenCalledOnce();
       expect(get(copied)).toBe(false);
       expect(document.querySelector('textarea')).toBeNull();
       expect(document.activeElement).toBe(button);
