@@ -4,12 +4,14 @@
   import LiveRegion from '$lib/holocene/live-region.svelte';
   import type { I18nKey } from '$lib/i18n';
   import { translate } from '$lib/i18n/translate';
-  import { isWorkflowOpen } from '$lib/models/workflow-status';
   import { createWallClock } from '$lib/runes/wall-clock.svelte';
   import { createAnnouncer } from '$lib/stores/announcer';
   import { getValidTimeMs } from '$lib/utilities/format-time';
+  import { shortRunId } from '$lib/utilities/short-run-id';
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
+  import { isSameRange, type RunRange } from '../run-range';
+  import type { RunRangeSelection } from '../run-range-selection.svelte';
   import type { ChainEvent, ChainRun, DiscoveryStep } from '../types';
   import type { WorkflowExecutionChain } from '../workflow-execution-chain.svelte';
   import {
@@ -22,9 +24,10 @@
     layoutSegments,
     MIN_CARD_WIDTH,
     type RunSpan,
-    steppedLiveDuration,
+    steppedGrowingDuration,
     TRAILING_PADDING,
   } from './card-layout';
+  import { runRangeAnnouncement } from './run-range-labels';
 
   import JumpToLiveButton from './jump-to-live-button.svelte';
   import PreviousRunButton from './previous-run-button.svelte';
@@ -40,13 +43,11 @@
 
   interface Props {
     chain: WorkflowExecutionChain;
-    selectedRunId: string | null;
-    live: boolean;
-    onSelect: (runId: string) => void;
-    onJumpToLive: () => void;
+    selection: RunRangeSelection;
+    range: RunRange;
   }
 
-  let { chain, selectedRunId, live, onSelect, onJumpToLive }: Props = $props();
+  let { chain, selection, range }: Props = $props();
 
   const DISCOVERY_ERROR_MESSAGES: Readonly<Record<DiscoveryStep, I18nKey>> = {
     walkBack: 'workflows.older-run-load-failed',
@@ -65,15 +66,11 @@
   let newerArrivedForRunId = $state<string | null>(null);
 
   const runs = $derived(chain.runs);
-  const latestRun = $derived(
-    runs.find((run) => run.runId === chain.latestRunId),
-  );
-  const latestRunOpen = $derived(
-    Boolean(latestRun && isWorkflowOpen(latestRun.workflow)),
-  );
+  const endsAtLatestRun = $derived(selection.endsAtLatestRun);
+  const isLive = $derived(selection.isLive);
   const followingChain = $derived(chain.status === 'ready');
   const now = $derived(followingChain ? readWallClock() : Date.now());
-  const latestIsLive = $derived(
+  const latestRunIsGrowing = $derived(
     followingChain && runs.at(-1)?.runId === chain.latestRunId,
   );
 
@@ -89,7 +86,7 @@
         id: run.runId,
         startMs,
         endMs: Math.max(startMs, endMs),
-        live: latestIsLive && index === runs.length - 1,
+        isGrowing: latestRunIsGrowing && index === runs.length - 1,
       };
     }),
   );
@@ -103,8 +100,8 @@
   );
   const allocatedWidths = $derived(
     allocateCardWidths(
-      runSpans.map(({ startMs, endMs, live }) =>
-        live ? steppedLiveDuration(endMs - startMs) : endMs - startMs,
+      runSpans.map(({ startMs, endMs, isGrowing }) =>
+        isGrowing ? steppedGrowingDuration(endMs - startMs) : endMs - startMs,
       ),
       cardsViewportWidth,
     ),
@@ -146,10 +143,26 @@
   );
 
   const newerRunArrived = $derived(
-    !live &&
+    !endsAtLatestRun &&
       newerArrivedForRunId !== null &&
-      newerArrivedForRunId === selectedRunId,
+      newerArrivedForRunId === range.newestRunId,
   );
+
+  const announceRangeChange = (change: () => void) => {
+    const rangeBeforeChange = range;
+    change();
+    if (!isSameRange(rangeBeforeChange, range)) {
+      announcer.announce(runRangeAnnouncement(range));
+    }
+  };
+
+  const selectAndAnnounce = (runId: string, options: { extend: boolean }) => {
+    announceRangeChange(() => selection.select(runId, options));
+  };
+
+  const jumpToLiveAndAnnounce = () => {
+    announceRangeChange(() => selection.jumpToLive());
+  };
 
   const scrollToOldestEnd = () => {
     scroller?.scrollTo({ left: 0, behavior: preferredScrollBehavior() });
@@ -163,8 +176,8 @@
     );
   };
 
-  const freezeWidthsUnlessFollowingEnd = (followingEnd: boolean) => {
-    if (followingEnd) {
+  const freezeWidthsUnlessFollowingEnd = (isFollowingEnd: boolean) => {
+    if (isFollowingEnd) {
       frozenWidths = null;
       return;
     }
@@ -201,15 +214,15 @@
       announcer.announce(translate(DISCOVERY_ERROR_MESSAGES[event.step]));
       return;
     }
-    if (live) {
+    if (endsAtLatestRun) {
       announcer.announce(
-        translate('workflows.announce-latest-run', {
-          shortId: event.runId.slice(0, 8),
+        translate('workflows.announce-added-latest-run', {
+          shortId: shortRunId(event.runId),
         }),
       );
       return;
     }
-    newerArrivedForRunId = selectedRunId;
+    newerArrivedForRunId = range.newestRunId;
     announcer.announce(translate('workflows.newer-run-available'));
   };
 
@@ -235,8 +248,8 @@
       {@attach createRunStripFollowAttachment({
         getSegments: () => segments,
         getLayoutKey: () => layoutKey,
-        getSelectedRunId: () => selectedRunId,
-        isLive: () => live,
+        getNewestRunId: () => range.newestRunId,
+        isAtLatestRun: () => endsAtLatestRun,
         onMetricsChange: updateScrollMetrics,
         onFollowingEndChange: freezeWidthsUnlessFollowingEnd,
       })}
@@ -247,31 +260,30 @@
         class="group/strip relative w-max min-w-full"
         style:padding-right="{TRAILING_PADDING}px"
       >
-        <RunRuler {segments} {selectedRunId} {live} {nowX} />
+        <RunRuler {segments} {range} {endsAtLatestRun} {nowX} />
 
         <div class="flex items-stretch gap-1.5">
           <PreviousRunButton
             {chain}
-            {selectedRunId}
+            {range}
             contentScrolledUnder={scrollIndicators.scrolledFromStart}
             {loadOlderRuns}
-            {onSelect}
+            onSelect={selectAndAnnounce}
           />
           <RunCards
             {chain}
             {cardWidths}
             {now}
-            {selectedRunId}
-            {live}
-            {onSelect}
+            {range}
+            {isLive}
+            onSelect={selectAndAnnounce}
           />
           <JumpToLiveButton
-            {live}
-            {latestRunOpen}
+            {endsAtLatestRun}
             chainClosed={chain.status === 'closed'}
             {newerRunArrived}
             contentScrolledUnder={scrollIndicators.scrolledFromEnd}
-            {onJumpToLive}
+            onJumpToLive={jumpToLiveAndAnnounce}
           />
         </div>
       </div>

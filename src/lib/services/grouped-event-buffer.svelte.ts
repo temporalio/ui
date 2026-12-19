@@ -186,8 +186,3 @@ export class EventBufferView {
     },
   );
 }
-
-export type ExecutionHistory = Pick<
-  EventBufferView,
-  'events' | 'materializeGroup'
->;

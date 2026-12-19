@@ -14,8 +14,8 @@
     runId: string;
     runHref: string;
     tabIndex: 0 | -1;
-    canRetry: boolean;
-    onRetry: () => void;
+    canRetryHistory: boolean;
+    onRetryHistory: () => void;
     canRetryStatus: boolean;
     onRetryStatus: () => void;
   }
@@ -24,8 +24,8 @@
     runId,
     runHref,
     tabIndex,
-    canRetry,
-    onRetry,
+    canRetryHistory,
+    onRetryHistory,
     canRetryStatus,
     onRetryStatus,
   }: Props = $props();
@@ -80,7 +80,7 @@
     <IconArrowUpRight />
   </a>
 </div>
-{#if canRetry}
+{#if canRetryHistory}
   <button
     type="button"
     tabindex={tabIndex}
@@ -88,7 +88,7 @@
       actionClasses,
       'absolute bottom-2 right-2 h-6 w-auto px-1.5 text-xs text-danger underline',
     )}
-    onclick={onRetry}
+    onclick={onRetryHistory}
   >
     {translate('common.retry')}
   </button>

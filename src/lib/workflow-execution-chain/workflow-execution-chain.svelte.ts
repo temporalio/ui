@@ -1,3 +1,4 @@
+import type { TimelineRun } from '$lib/components/lines-and-dots/timeline-graph';
 import type { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte';
 import type { HistoryEvent } from '$lib/types/events';
 import type { ValidTime } from '$lib/utilities/format-time';
@@ -130,6 +131,11 @@ export class WorkflowExecutionChain {
     return this._cards.closeEventOf(runId);
   }
 
+  /** The Run's history for the timeline, once the Run is stored. */
+  timelineRunOf(runId: string): TimelineRun | undefined {
+    return this._cards.timelineRunOf(runId);
+  }
+
   sdkInfoOf(runId: string): RunCardSummary['sdkInfo'] | undefined {
     return this._cards.sdkInfoOf(runId);
   }
@@ -178,8 +184,9 @@ export class WorkflowExecutionChain {
     return this._window.loadOlder(onRunAdded);
   }
 
-  prioritizeRun(runId: string | null): void {
-    this._cards.prioritizeRun(runId);
+  /** `runIds` is the Run range in chain order, oldest first. */
+  prioritizeRange(runIds: readonly string[]): void {
+    this._cards.prioritizeRange(runIds);
   }
 
   cardLoadOf(runId: string): CardLoad {

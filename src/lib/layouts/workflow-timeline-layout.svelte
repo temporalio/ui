@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { beforeNavigate, goto } from '$app/navigation';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
   import ActivityCommands from '$lib/components/activity/activity-commands.svelte';
-  import EventGroupControls from '$lib/components/lines-and-dots/event-group-filter/event-group-controls.svelte';
+  import {
+    createControllerTimelineRun,
+    type TimelineRun,
+  } from '$lib/components/lines-and-dots/timeline-graph';
   import WorkflowError from '$lib/components/lines-and-dots/workflow-error.svelte';
   import WorkflowTimeline from '$lib/components/lines-and-dots/workflow-timeline.svelte';
   import DownloadEventHistoryModal from '$lib/components/workflow/download-event-history-modal.svelte';
@@ -28,6 +31,7 @@
     WorkflowTaskFailedEvent,
     WorkflowTaskTimedOutEvent,
   } from '$lib/types/events';
+  import type { WorkflowExecution } from '$lib/types/workflows';
   import {
     parseEventFilterParams,
     updateEventFilterParams,
@@ -37,6 +41,16 @@
 
   const namespace = $derived(page.params.namespace);
   const workflow = $derived($workflowRun.workflow);
+
+  // WorkflowRunLayout renders this page only once the workflow has loaded.
+  const initialWorkflow = $workflowRun.workflow as WorkflowExecution;
+  const timelineRuns: TimelineRun[] = [
+    createControllerTimelineRun({
+      identity: historyController.workflowExecutionIdentity,
+      getController: () => historyController,
+      getWorkflow: () => workflow ?? initialWorkflow,
+    }),
+  ];
 
   const urlParams = $derived(parseEventFilterParams(page.url));
   $effect(() => {
@@ -75,17 +89,8 @@
     );
   };
 
-  const hasTimelineEventGroups = $derived(
-    historyController.history.hasTimelineEventGroups,
-  );
-  const eventGroupsVisible = $derived(
-    $showTimelineEventGroups ??
-      historyController.history.hasUserDefinedEventGroups,
-  );
-
-  const onEventGroupsToggle = () => {
-    activeGroupId = undefined;
-    void showTimelineEventGroups.save(!eventGroupsVisible);
+  const onEventGroupsVisibleChange = (eventGroupsVisible: boolean) => {
+    void showTimelineEventGroups.save(eventGroupsVisible);
   };
 
   const workflowTaskFailedError = $derived.by(() => {
@@ -99,12 +104,6 @@
   const isNotPending = $derived(
     Boolean(workflow && !workflow?.isRunning && !workflow?.isPaused),
   );
-
-  let activeGroupId = $state<string>();
-
-  beforeNavigate(() => {
-    activeGroupId = undefined;
-  });
 
   let showDownloadPrompt = $state(false);
 </script>
@@ -122,8 +121,7 @@
 {#if workflow}
   <RunTimelineHeading {namespace} {workflow} />
   <WorkflowTimeline
-    {namespace}
-    {workflow}
+    runs={timelineRuns}
     sort={$eventFilterSort}
     {onSortChange}
     collapseIdleTime={$collapseIdleTime === 'on'}
@@ -132,35 +130,10 @@
     failedOrPendingOnly={$eventStatusFilter}
     {onEventTypeFilterChange}
     eventGroupKeys={urlParams.eventGroups}
-    {eventGroupsVisible}
-    bind:activeGroupId
+    eventGroupsVisiblePreference={$showTimelineEventGroups}
+    {onEventGroupsVisibleChange}
   >
     {#snippet controls()}
-      <ToggleButtons
-        class={hasTimelineEventGroups
-          ? 'empty:hidden [&>:last-child_.menu-button-anchor>button]:rounded-r'
-          : 'empty:hidden [&_.menu-button-anchor>button]:rounded [&_.menu-button-anchor>button]:border-l'}
-      >
-        <EventGroupControls
-          options={historyController.history.eventGroupOptions}
-        >
-          {#snippet toggle()}
-            {#if hasTimelineEventGroups}
-              <ToggleButton
-                data-testid="toggle-event-groups"
-                size="sm"
-                variant="tertiary"
-                class="rounded-l [&:not(:last-child)]:border-r"
-                onclick={onEventGroupsToggle}
-              >
-                {eventGroupsVisible
-                  ? translate('workflows.hide-event-groups')
-                  : translate('workflows.show-event-groups')}
-              </ToggleButton>
-            {/if}
-          {/snippet}
-        </EventGroupControls>
-      </ToggleButtons>
       <ToggleButtons>
         <ToggleButton
           disabled={isNotPending}
@@ -204,6 +177,6 @@
     bind:open={showDownloadPrompt}
     {namespace}
     workflowId={workflow.id}
-    runId={workflow.runId}
+    runIds={[workflow.runId]}
   />
 {/if}

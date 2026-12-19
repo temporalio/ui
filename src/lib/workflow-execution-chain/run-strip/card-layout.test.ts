@@ -7,8 +7,19 @@ import {
   freezeWidths,
   layoutSegments,
   MIN_CARD_WIDTH,
-  steppedLiveDuration,
+  type RunSegment,
+  steppedGrowingDuration,
 } from './card-layout';
+
+const segment = (overrides: Partial<RunSegment> = {}): RunSegment => ({
+  id: 'run-a',
+  x: 0,
+  width: 600,
+  startMs: 0,
+  endMs: 60_000,
+  isGrowing: false,
+  ...overrides,
+});
 
 const totalWidth = (widths: number[]) =>
   widths.reduce((sum, width) => sum + width, 0);
@@ -67,42 +78,41 @@ describe('layoutSegments', () => {
     const segments = layoutSegments(
       [100, 200],
       [
-        { id: 'run-a', startMs: 0, endMs: 10, live: false },
-        { id: 'run-b', startMs: 10, endMs: 10, live: false },
+        { id: 'run-a', startMs: 0, endMs: 10, isGrowing: false },
+        { id: 'run-b', startMs: 10, endMs: 10, isGrowing: false },
       ],
       42,
     );
 
     expect(segments).toEqual([
-      { id: 'run-a', x: 42, width: 100, startMs: 0, endMs: 10, live: false },
-      {
+      segment({ x: 42, width: 100, endMs: 10 }),
+      segment({
         id: 'run-b',
         x: 42 + 100 + CARD_GAP,
         width: 200,
         startMs: 10,
         endMs: 11,
-        live: false,
-      },
+      }),
     ]);
   });
 });
 
-describe('steppedLiveDuration', () => {
+describe('steppedGrowingDuration', () => {
   it('is zero under a second', () => {
-    expect(steppedLiveDuration(999)).toBe(0);
+    expect(steppedGrowingDuration(999)).toBe(0);
   });
 
   it('rounds down to the last doubling', () => {
-    expect(steppedLiveDuration(1_000)).toBe(1_000);
-    expect(steppedLiveDuration(7_999)).toBe(4_000);
-    expect(steppedLiveDuration(8_000)).toBe(8_000);
-    expect(steppedLiveDuration(179_000)).toBe(128_000);
+    expect(steppedGrowingDuration(1_000)).toBe(1_000);
+    expect(steppedGrowingDuration(7_999)).toBe(4_000);
+    expect(steppedGrowingDuration(8_000)).toBe(8_000);
+    expect(steppedGrowingDuration(179_000)).toBe(128_000);
   });
 
-  it('keeps every width fixed until the live Run doubles', () => {
-    const widthsAt = (liveMs: number) =>
+  it('keeps every width fixed until the growing Run doubles', () => {
+    const widthsAt = (growingMs: number) =>
       allocateCardWidths(
-        [10_000, 20_000, 30_000, steppedLiveDuration(liveMs)],
+        [10_000, 20_000, 30_000, steppedGrowingDuration(growingMs)],
         1000,
       );
 

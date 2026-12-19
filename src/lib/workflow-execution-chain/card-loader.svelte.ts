@@ -1,3 +1,7 @@
+import {
+  createControllerTimelineRun,
+  type TimelineRun,
+} from '$lib/components/lines-and-dots/timeline-graph';
 import { countRunGroups } from '$lib/models/event-history/run-counts';
 import type { WorkflowHistoryController } from '$lib/services/workflow-history-controller.svelte';
 import type { HistoryEvent } from '$lib/types/events';
@@ -6,12 +10,19 @@ import { isNotFound } from '$lib/utilities/handle-error';
 import { toError } from '$lib/utilities/to-error';
 
 import { LoadQueue } from './load-queue';
-import type { CardLoad, ChainError, RunCardSummary, RunLookup } from './types';
+import type {
+  CardLoad,
+  ChainError,
+  ChainRun,
+  RunCardSummary,
+  RunLookup,
+} from './types';
 
 import type { ChainContext } from './chain-context.svelte';
 import type { RunCard, RunRecord } from './run-record.svelte';
 
 const BACKGROUND_CARD_LOAD_CONCURRENCY = 1;
+const FOREGROUND_CARD_LOAD_CONCURRENCY = 2;
 const CLOSED_RUN_HISTORY_LIMIT = 10;
 
 const summarizeHistory = (
@@ -30,15 +41,13 @@ const summarizeHistory = (
 };
 
 /**
- * Loads each Run card's history through its own controller. The foreground
- * Run (the pinned Run, or else the Latest Run) loads at once, outside the
- * queue; every other card waits in a background queue that stays held until
- * the foreground card has something to show.
+ * The Latest Run loads at once. The rest of the Run range loads newest first
+ * in the foreground queue. Other cards wait in a background queue, held until
+ * every foreground Run shows something.
  *
- * Only the `CLOSED_RUN_HISTORY_LIMIT` most recently pinned closed Runs, or
- * else those nearest the Latest Run, keep their history, besides the pinned
- * and Latest Runs. The rest keep a summary and load their history again if
- * pinned.
+ * The range and the Latest Run keep their history, as do the
+ * `CLOSED_RUN_HISTORY_LIMIT` most recently used other closed Runs. The rest
+ * keep only a summary and reload when they enter the range.
  */
 export class CardLoader {
   readonly controllers = this._createRunLookup((card) => card.controller);
@@ -46,8 +55,12 @@ export class CardLoader {
   readonly summaries = this._createRunLookup((card) => card.summary);
 
   private _latestRunId: string | null = null;
-  private _pinnedRunId: string | null = null;
+  private _rangeRunIds: readonly string[] = [];
   private _recentlyUsedRunIds: string[] = [];
+  private readonly _foregroundQueue = new LoadQueue({
+    concurrency: FOREGROUND_CARD_LOAD_CONCURRENCY,
+    start: (runId) => this._loadCard(runId),
+  });
   private readonly _backgroundQueue = new LoadQueue({
     concurrency: BACKGROUND_CARD_LOAD_CONCURRENCY,
     start: (runId) => this._loadCard(runId),
@@ -59,10 +72,19 @@ export class CardLoader {
       runId: string,
       closeEvent: HistoryEvent,
     ) => void,
-  ) {}
+  ) {
+    this._foregroundQueue.release();
+  }
 
-  private get _foregroundRunId(): string | null {
-    return this._pinnedRunId ?? this._latestRunId;
+  private get _foregroundRunIds(): readonly string[] {
+    if (this._rangeRunIds.length > 0) {
+      return this._rangeRunIds;
+    }
+    return this._latestRunId ? [this._latestRunId] : [];
+  }
+
+  private _isInRange(runId: string): boolean {
+    return this._rangeRunIds.includes(runId);
   }
 
   cardLoadOf(runId: string): CardLoad {
@@ -72,6 +94,30 @@ export class CardLoader {
   closeEventOf(runId: string): HistoryEvent | null | undefined {
     const card = this._context.records.get(runId)?.card;
     return card?.controller?.closeEvent ?? card?.summary?.closeEvent;
+  }
+
+  timelineRunOf(runId: string): TimelineRun | undefined {
+    const record = this._context.records.get(runId);
+    if (!record?.run) {
+      return undefined;
+    }
+    record.card.timelineRun ??= this._createTimelineRun(record, record.run);
+    return record.card.timelineRun;
+  }
+
+  private _createTimelineRun(
+    record: RunRecord,
+    storedRun: ChainRun,
+  ): TimelineRun {
+    const { namespace, workflowId } = this._context.identity;
+    const { card } = record;
+    return createControllerTimelineRun({
+      identity: { namespace, workflowId, runId: record.runId },
+      getController: () => card.controller,
+      getWorkflow: () => (record.run ?? storedRun).workflow,
+      getLoadError: () =>
+        card.loadState?.status === 'error' ? card.loadState.error : undefined,
+    });
   }
 
   sdkInfoOf(runId: string): RunCardSummary['sdkInfo'] | undefined {
@@ -98,24 +144,31 @@ export class CardLoader {
       return;
     }
     card.loadState = { status: 'queued' };
-    if (runId === this._pinnedRunId) {
-      this._startCardNow(runId);
+    if (this._isInRange(runId)) {
+      this._queueRangeLoads();
       return;
     }
     this._backgroundQueue.push(runId);
   }
 
-  prioritizeRun(runId: string | null): void {
-    const previousPinnedRunId = this._pinnedRunId;
-    this._pinnedRunId = runId;
-    const card = runId ? this._context.records.get(runId)?.card : undefined;
-    const isReleased = card?.summary !== undefined && !card.controller;
-    if (runId && (card?.loadState?.status === 'queued' || isReleased)) {
-      this._startCardNow(runId);
+  prioritizeRange(runIds: readonly string[]): void {
+    const previousRangeRunIds = this._rangeRunIds;
+    this._rangeRunIds = [...runIds];
+    for (const runId of this._foregroundQueue.pending) {
+      if (this._isInRange(runId)) {
+        continue;
+      }
+      this._foregroundQueue.remove(runId);
+      if (this.cardLoadOf(runId).status === 'queued') {
+        this._backgroundQueue.push(runId);
+      }
     }
+    this._queueRangeLoads();
     this._holdBackgroundLoadsUntilForegroundShows();
-    if (previousPinnedRunId) {
-      this._markUsed(previousPinnedRunId);
+    for (const runId of previousRangeRunIds) {
+      if (!this._isInRange(runId)) {
+        this._markUsed(runId);
+      }
     }
     this._releaseLeastRecentlyUsedHistories();
   }
@@ -130,8 +183,12 @@ export class CardLoader {
       return;
     }
     card.loadState = { status: 'queued' };
-    if (runId === this._latestRunId || runId === this._foregroundRunId) {
+    if (runId === this._latestRunId) {
       this._startCardNow(runId);
+      return;
+    }
+    if (this._isInRange(runId)) {
+      this._foregroundQueue.prioritize(runId);
       return;
     }
     this._backgroundQueue.prioritize(runId);
@@ -143,6 +200,7 @@ export class CardLoader {
 
   dispose(): void {
     this._backgroundQueue.dispose();
+    this._foregroundQueue.dispose();
     for (const record of this._context.records.values()) {
       record.card.controller?.dispose();
     }
@@ -159,12 +217,10 @@ export class CardLoader {
   }
 
   private _holdBackgroundLoadsUntilForegroundShows(): void {
-    const runId = this._foregroundRunId;
-    const card = runId ? this._context.records.get(runId)?.card : undefined;
-    const status = card?.loadState?.status;
+    const foregroundRunIds = this._foregroundRunIds;
     if (
-      card &&
-      (card.firstEventSeen || status === 'loaded' || status === 'error')
+      foregroundRunIds.length > 0 &&
+      foregroundRunIds.every((runId) => this._hasShownSomething(runId))
     ) {
       this._backgroundQueue.release();
       return;
@@ -172,8 +228,41 @@ export class CardLoader {
     this._backgroundQueue.hold();
   }
 
+  private _hasShownSomething(runId: string): boolean {
+    const card = this._context.records.get(runId)?.card;
+    const status = card?.loadState?.status;
+    return Boolean(
+      card?.controller &&
+      (card.firstEventSeen || status === 'loaded' || status === 'error'),
+    );
+  }
+
+  /** Requeues the range's waiting or released Runs, newest first. */
+  private _queueRangeLoads(): void {
+    const waitingRunIds = this._rangeRunIds.filter(
+      (runId) => runId !== this._latestRunId && this._needsLoad(runId),
+    );
+    for (const runId of waitingRunIds) {
+      this._backgroundQueue.remove(runId);
+      this._foregroundQueue.remove(runId);
+    }
+    for (const runId of [...waitingRunIds].reverse()) {
+      this._foregroundQueue.push(runId);
+    }
+  }
+
+  private _needsLoad(runId: string): boolean {
+    const card = this._context.records.get(runId)?.card;
+    if (!card) {
+      return false;
+    }
+    const isReleased = card.summary !== undefined && !card.controller;
+    return card.loadState?.status === 'queued' || isReleased;
+  }
+
   private _startCardNow(runId: string): void {
     this._backgroundQueue.remove(runId);
+    this._foregroundQueue.remove(runId);
     void this._loadCard(runId);
   }
 
@@ -224,7 +313,7 @@ export class CardLoader {
   /**
    * Cards load from the Latest Run backwards, so a load counts as the least
    * recent use: otherwise the Runs nearest the Latest would be released
-   * first. Being pinned or Latest is what makes a Run recently used.
+   * first. Being in the range or Latest is what makes a Run recently used.
    */
   private _markLoaded(runId: string): void {
     if (this._recentlyUsedRunIds.includes(runId)) {
@@ -250,7 +339,7 @@ export class CardLoader {
   }
 
   private _canReleaseHistory(runId: string): boolean {
-    if (runId === this._pinnedRunId || runId === this._latestRunId) {
+    if (this._isInRange(runId) || runId === this._latestRunId) {
       return false;
     }
     const controller = this._context.records.get(runId)?.card.controller;
@@ -265,6 +354,7 @@ export class CardLoader {
     }
     card.summary = summarizeHistory(controller);
     card.controller = undefined;
+    card.firstEventSeen = false;
     controller.dispose();
     this._recentlyUsedRunIds = this._recentlyUsedRunIds.filter(
       (usedRunId) => usedRunId !== runId,

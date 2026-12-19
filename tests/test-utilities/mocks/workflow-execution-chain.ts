@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import {
   makeActivityCompleted,
@@ -33,6 +33,8 @@ export type MockRun = {
   predecessorRunId?: string;
   successorRunId?: string;
   activity: string;
+  activityCloseTime?: string;
+  activityEventGroup?: string;
   startTime: string;
   closeTime?: string;
   currentTime?: string;
@@ -87,11 +89,11 @@ const workflowTaskCompleted = (): HistoryEvent => {
   } as HistoryEvent;
 };
 
-const closeEvent = (run: MockRun): HistoryEvent =>
+const closeEvent = (run: MockRun, eventId: string): HistoryEvent =>
   atTime(
     (run.successorRunId
       ? {
-          eventId: '8',
+          eventId,
           eventType: 'WorkflowExecutionContinuedAsNew',
           version: '0',
           taskId: '80',
@@ -103,7 +105,7 @@ const closeEvent = (run: MockRun): HistoryEvent =>
           },
         }
       : {
-          eventId: '8',
+          eventId,
           eventType: 'WorkflowExecutionCompleted',
           version: '0',
           taskId: '80',
@@ -113,20 +115,33 @@ const closeEvent = (run: MockRun): HistoryEvent =>
     run.closeTime ?? run.startTime,
   );
 
+const activityScheduled = (run: MockRun): HistoryEvent => {
+  const event = makeActivityScheduled(5, run.activity);
+  return run.activityEventGroup
+    ? ({
+        ...event,
+        eventGroupMarkers: [{ label: { id: run.activityEventGroup } }],
+      } as HistoryEvent)
+    : event;
+};
+
 const openEvents = (run: MockRun): HistoryEvent[] => [
   startedEvent(run),
   atTime(makeWorkflowTaskScheduled(2), run.startTime),
   atTime(makeWorkflowTaskStarted(3, 2), run.startTime),
   atTime(workflowTaskCompleted(), run.startTime),
-  atTime(makeActivityScheduled(5, run.activity), run.startTime),
+  atTime(activityScheduled(run), run.startTime),
   atTime(makeActivityStarted(6, 5), run.startTime),
-  atTime(makeActivityCompleted(7, 5, 6), run.startTime),
+  atTime(
+    makeActivityCompleted(7, 5, 6),
+    run.activityCloseTime ?? run.startTime,
+  ),
 ];
 
-const closedEvents = (run: MockRun): HistoryEvent[] => [
-  ...openEvents(run),
-  closeEvent(run),
-];
+const closedEvents = (run: MockRun): HistoryEvent[] => {
+  const events = openEvents(run);
+  return [...events, closeEvent(run, String(events.length + 1))];
+};
 
 const describeResponse = (run: MockRun): WorkflowExecutionAPIResponse => {
   const closed = !run.open;
@@ -136,13 +151,16 @@ const describeResponse = (run: MockRun): WorkflowExecutionAPIResponse => {
       ...mockWorkflow.workflowExecutionInfo,
       execution: { workflowId, runId: run.runId },
       startTime: run.startTime,
+      executionTime: run.startTime,
       closeTime: closed ? (run.closeTime ?? run.startTime) : '',
       status: closed
         ? run.successorRunId
           ? 'ContinuedAsNew'
           : 'Completed'
         : 'Running',
-      historyLength: closed ? '8' : '7',
+      historyLength: String(
+        (closed ? closedEvents(run) : openEvents(run)).length,
+      ),
       firstRunId: run.firstRunId,
     },
     pendingActivities: [],
@@ -221,7 +239,7 @@ export const mockChain = async (page: Page, chain: ChainMock) => {
     }
     await run.release;
     run.open = false;
-    return route.fulfill({ json: historyPage([closeEvent(run)]) });
+    return route.fulfill({ json: historyPage(closedEvents(run).slice(-1)) });
   });
 
   await page.route(EVENT_HISTORY_API_REVERSE, (route) => {
@@ -275,24 +293,55 @@ export const closedChain = (): MockRun[] => [
   },
 ];
 
+export const runIdAt = (index: number) =>
+  `run-${String(index + 1).padStart(2, '0')}`;
+
 export const linearChain = (
   count: number,
   { open = false }: { open?: boolean } = {},
 ): MockRun[] =>
   Array.from({ length: count }, (_, index) => {
-    const runId = `run-${String(index + 1).padStart(2, '0')}`;
     const isLatest = index === count - 1;
     return {
-      runId,
-      firstRunId: 'run-01',
-      predecessorRunId:
-        index > 0 ? `run-${String(index).padStart(2, '0')}` : undefined,
-      successorRunId: isLatest
-        ? undefined
-        : `run-${String(index + 2).padStart(2, '0')}`,
+      runId: runIdAt(index),
+      firstRunId: runIdAt(0),
+      predecessorRunId: index > 0 ? runIdAt(index - 1) : undefined,
+      successorRunId: isLatest ? undefined : runIdAt(index + 1),
       activity: `Work${index + 1}`,
       startTime: new Date(Date.UTC(2024, 0, 1, index)).toISOString(),
       closeTime: new Date(Date.UTC(2024, 0, 1, index + 1)).toISOString(),
       open: isLatest && open,
     };
   });
+
+/**
+ * A chain that starts with only its first Run open and hands off to the next
+ * Run each time `handOff` is called.
+ */
+export const mockLiveChain = async (page: Page, count: number) => {
+  const releases = Array.from({ length: count - 1 }, () => deferred());
+  const runs: MockRun[] = Array.from({ length: count }, (_, index) => ({
+    runId: runIdAt(index),
+    firstRunId: runIdAt(0),
+    predecessorRunId: index > 0 ? runIdAt(index - 1) : undefined,
+    successorRunId: index < count - 1 ? runIdAt(index + 1) : undefined,
+    activity: `Work${index + 1}`,
+    startTime: new Date(Date.UTC(2024, 0, 1, index)).toISOString(),
+    open: true,
+    release: releases[index]?.promise,
+  }));
+  let latestIndex = 0;
+  await mockChain(page, { runs, current: () => runIdAt(latestIndex) });
+
+  const handOff = async () => {
+    latestIndex += 1;
+    releases[latestIndex - 1].resolve();
+    await expect(
+      detailValue(page, 'Latest run').getByRole('link', {
+        name: runIdAt(latestIndex),
+      }),
+    ).toBeVisible();
+  };
+
+  return { handOff };
+};

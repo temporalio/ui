@@ -1,0 +1,91 @@
+/** Inclusive. Functions here take the window's Run IDs oldest first. */
+export type RunRange = { oldestRunId: string; newestRunId: string };
+
+/** A Live range keeps at most 10 closed Runs plus the Latest Run. */
+const LIVE_RANGE_RUN_LIMIT = 11;
+
+export const selectRun = (runId: string): RunRange => ({
+  oldestRunId: runId,
+  newestRunId: runId,
+});
+
+export const isSameRange = (first: RunRange, second: RunRange): boolean =>
+  first.oldestRunId === second.oldestRunId &&
+  first.newestRunId === second.newestRunId;
+
+export function runIdsInRange(
+  range: RunRange,
+  runIds: readonly string[],
+): string[] {
+  const oldestIndex = runIds.indexOf(range.oldestRunId);
+  const newestIndex = runIds.indexOf(range.newestRunId);
+  if (oldestIndex === -1 || newestIndex === -1) {
+    return [];
+  }
+  return runIds.slice(oldestIndex, newestIndex + 1);
+}
+
+/**
+ * Moves the end nearest `runId`, counted in Runs: outward to extend the
+ * range, inward to shrink it. A tie moves the oldest end, so it never ends a
+ * Live range.
+ */
+export function extendRange(
+  range: RunRange,
+  runIds: readonly string[],
+  runId: string,
+): RunRange {
+  const oldestIndex = runIds.indexOf(range.oldestRunId);
+  const newestIndex = runIds.indexOf(range.newestRunId);
+  const clickedIndex = runIds.indexOf(runId);
+  if (oldestIndex === -1 || newestIndex === -1 || clickedIndex === -1) {
+    return range;
+  }
+  if (clickedIndex > newestIndex) {
+    return { ...range, newestRunId: runId };
+  }
+  const distanceToOldest = Math.abs(clickedIndex - oldestIndex);
+  const distanceToNewest = newestIndex - clickedIndex;
+  if (distanceToOldest <= distanceToNewest) {
+    return { ...range, oldestRunId: runId };
+  }
+  return { ...range, newestRunId: runId };
+}
+
+/**
+ * A Live range follows the successor, dropping its oldest Run past
+ * `LIVE_RANGE_RUN_LIMIT`. A pinned range stays put. `runIds` includes the
+ * successor. No range yet means the opening one: Live at the predecessor.
+ */
+export function handOff(
+  range: RunRange | undefined,
+  runIds: readonly string[],
+  successorRunId: string,
+): RunRange | undefined {
+  const successorIndex = runIds.indexOf(successorRunId);
+  const predecessorRunId =
+    successorIndex > 0 ? runIds[successorIndex - 1] : undefined;
+  if (!predecessorRunId) {
+    return range;
+  }
+  const liveRange = range ?? selectRun(predecessorRunId);
+  if (liveRange.newestRunId !== predecessorRunId) {
+    return range;
+  }
+  const oldestIndex = runIds.indexOf(liveRange.oldestRunId);
+  const runCount = successorIndex - oldestIndex + 1;
+  const oldestRunId =
+    runCount > LIVE_RANGE_RUN_LIMIT
+      ? runIds[oldestIndex + 1]
+      : liveRange.oldestRunId;
+  return { oldestRunId, newestRunId: successorRunId };
+}
+
+/** `undefined` at the window's oldest Run: load older Runs first. */
+export function getPreviousRunId(
+  range: RunRange,
+  runIds: readonly string[],
+): string | undefined {
+  const oldestIndex = runIds.indexOf(range.oldestRunId);
+  return oldestIndex > 0 ? runIds[oldestIndex - 1] : undefined;
+}

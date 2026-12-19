@@ -48,7 +48,7 @@ export const buildRulerTicks = (
     if (segment.width <= 0 || spanMs <= 0) {
       continue;
     }
-    if (segment.live) {
+    if (segment.isGrowing) {
       ticks.push({
         segmentId: segment.id,
         time: segment.startMs,

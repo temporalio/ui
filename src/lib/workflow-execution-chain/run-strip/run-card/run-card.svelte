@@ -38,12 +38,12 @@
     now: number;
     selected: boolean;
     isLatest: boolean;
-    live: boolean;
+    isLive: boolean;
     stale: boolean;
     tabIndex: 0 | -1;
     buttonElement?: HTMLButtonElement | null;
-    onSelect: () => void;
-    onRetry: () => void;
+    onSelect: (options: { extend: boolean }) => void;
+    onRetryHistory: () => void;
     onRetryStatus: () => void;
   }
 
@@ -58,12 +58,12 @@
     now,
     selected,
     isLatest,
-    live,
+    isLive,
     stale,
     tabIndex,
     buttonElement = $bindable(),
     onSelect,
-    onRetry,
+    onRetryHistory,
     onRetryStatus,
   }: Props = $props();
 
@@ -71,8 +71,8 @@
 
   const workflow = $derived(run.workflow);
   const open = $derived(isWorkflowOpen(workflow));
-  const showsLive = $derived(
-    isLatest && live && open && !stale && cardLoad.status !== 'error',
+  const showsLiveBadge = $derived(
+    isLatest && isLive && open && !stale && cardLoad.status !== 'error',
   );
   const mode = $derived.by((): RunCardMode | null => {
     if (stale) {
@@ -81,7 +81,7 @@
     if (!isLatest) {
       return null;
     }
-    return showsLive ? 'live' : 'latest';
+    return showsLiveBadge ? 'live' : 'latest';
   });
   const duration = $derived(
     formatDistanceAbbreviated({
@@ -133,8 +133,22 @@
     }),
   );
   const accessibleDescription = $derived(
-    runCardDescription({ runId: run.runId, counts, loadState, transition }),
+    runCardDescription({
+      runId: run.runId,
+      counts,
+      loadState,
+      transition,
+      isSelected: selected,
+    }),
   );
+
+  const selectOnShiftActivate = (event: KeyboardEvent) => {
+    if (!event.shiftKey || (event.key !== 'Enter' && event.key !== ' ')) {
+      return;
+    }
+    event.preventDefault();
+    onSelect({ extend: true });
+  };
 
   const runHref = $derived(
     routeForWorkflow({ namespace, workflow: workflow.id, run: run.runId }),
@@ -151,10 +165,10 @@
     bind:this={buttonElement}
     type="button"
     tabindex={tabIndex}
-    aria-current={selected ? 'true' : undefined}
     aria-label={accessibleName}
     aria-describedby={descriptionId}
-    onclick={onSelect}
+    onclick={(event) => onSelect({ extend: event.shiftKey })}
+    onkeydown={selectOnShiftActivate}
     class={twMerge(
       'flex w-full flex-col gap-2 overflow-hidden rounded-md border border-secondary bg-surface-secondary p-2 text-left shadow-sm transition-shadow hover:shadow-md',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-interactive-primary-press',
@@ -167,7 +181,7 @@
       {duration}
       status={workflow.status}
       {open}
-      live={showsLive}
+      {showsLiveBadge}
       {stale}
     />
 
@@ -195,8 +209,8 @@
     runId={run.runId}
     {runHref}
     {tabIndex}
-    canRetry={cardLoad.status === 'error' && cardLoad.retryable}
-    {onRetry}
+    canRetryHistory={cardLoad.status === 'error' && cardLoad.retryable}
+    {onRetryHistory}
     canRetryStatus={stale}
     {onRetryStatus}
   />

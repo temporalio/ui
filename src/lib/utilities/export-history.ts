@@ -30,49 +30,46 @@ const decodePayloads = async (
 
 type DecodedHistoryEvent = Awaited<ReturnType<typeof decodePayloads>>;
 
-function download(
-  events: DecodedHistoryEvent[],
-  fileName: string,
-  contentType: string,
-) {
-  const content = stringifyWithBigInt({ events }, undefined, 2);
-  const a = document.createElement('a');
-  const file = new Blob([content], { type: contentType });
-  a.href = URL.createObjectURL(file);
-  a.download = fileName;
-  a.click();
-}
-
-export const exportHistory = async ({
-  namespace,
-  workflowId,
-  runId,
-  decodeSetting,
-}: {
+type ExportRunParameters = {
   namespace: string;
   workflowId: string;
   runId: string;
   decodeSetting: DownloadEventHistorySetting;
-}) => {
-  try {
-    const rawEvents = await fetchRawEvents({
-      namespace,
-      workflowId,
-      runId,
-      sort: 'ascending',
-    });
+};
 
-    if (decodeSetting === 'encoded') {
-      download(rawEvents, `${runId}/events.json`, 'text/plain');
-    } else {
-      const decodedEvents: DecodedHistoryEvent[] = [];
-      for (const event of rawEvents) {
-        const decodedEvent = await decodePayloads(event, decodeSetting);
-        decodedEvents.push(decodedEvent);
-      }
-      download(decodedEvents, `${runId}/events.json`, 'text/plain');
-    }
-  } catch {
-    console.error('Could not download event history');
+export const fetchEventsForExport = async ({
+  namespace,
+  workflowId,
+  runId,
+  decodeSetting,
+}: ExportRunParameters): Promise<DecodedHistoryEvent[]> => {
+  const rawEvents = await fetchRawEvents({
+    namespace,
+    workflowId,
+    runId,
+    sort: 'ascending',
+  });
+
+  if (decodeSetting === 'encoded') {
+    return rawEvents;
   }
+
+  const decodedEvents: DecodedHistoryEvent[] = [];
+  for (const event of rawEvents) {
+    decodedEvents.push(await decodePayloads(event, decodeSetting));
+  }
+  return decodedEvents;
+};
+
+export const eventsFileContent = (events: DecodedHistoryEvent[]): string =>
+  stringifyWithBigInt({ events }, undefined, 2);
+
+export const downloadBlob = (file: Blob, fileName: string) => {
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(file);
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  // Some browsers start the download after click() returns, so revoking the URL right away can cancel it.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };

@@ -5,6 +5,7 @@
   import { translate } from '$lib/i18n/translate';
   import { hourFormat, timeFormat } from '$lib/stores/time-format';
 
+  import type { RunRange } from '../run-range';
   import type { RunSegment } from './card-layout';
   import {
     buildRulerTicks,
@@ -15,12 +16,12 @@
 
   interface Props {
     segments: RunSegment[];
-    selectedRunId: string | null;
-    live: boolean;
+    range: RunRange;
+    endsAtLatestRun: boolean;
     nowX: number | undefined;
   }
 
-  let { segments, selectedRunId, live, nowX }: Props = $props();
+  let { segments, range, endsAtLatestRun, nowX }: Props = $props();
 
   const FIRST_LABEL_WIDTH = 128;
   const RUN_LABEL_WIDTH = 80;
@@ -31,10 +32,21 @@
   const MARKER_GAP = 4;
 
   const ticks = $derived(buildRulerTicks(segments));
-  const selectedSegment = $derived(
-    segments.find((segment) => segment.id === selectedRunId),
+  const oldestSegment = $derived(
+    segments.find((segment) => segment.id === range.oldestRunId),
   );
-  const pinnedX = $derived(live ? undefined : selectedSegment?.x);
+  const newestSegment = $derived(
+    segments.find((segment) => segment.id === range.newestRunId),
+  );
+  const band = $derived(
+    oldestSegment && newestSegment
+      ? {
+          x: oldestSegment.x,
+          width: newestSegment.x + newestSegment.width - oldestSegment.x,
+        }
+      : undefined,
+  );
+  const pinnedX = $derived(endsAtLatestRun ? undefined : oldestSegment?.x);
   const firstSegment = $derived(segments[0]);
 
   const formatTickLabel = (
@@ -128,11 +140,11 @@
 </script>
 
 <div class="relative h-[34px]" aria-hidden="true" data-testid="run-ruler">
-  {#if selectedSegment}
+  {#if band}
     <span
       class="absolute left-0 top-0 h-1 rounded-b-full bg-surface-overlay-brand transition-[translate,width] duration-300 motion-reduce:transition-none"
-      style:translate="{selectedSegment.x}px"
-      style:width="{Math.max(2, selectedSegment.width)}px"
+      style:translate="{band.x}px"
+      style:width="{Math.max(2, band.width)}px"
       data-testid="run-ruler-band"
     ></span>
   {/if}
@@ -160,7 +172,7 @@
     >
   {/each}
   {#if nowX !== undefined}
-    {#if live}
+    {#if endsAtLatestRun}
       <span
         class="absolute left-0 top-3 -translate-x-full whitespace-nowrap rounded-full bg-interactive-primary px-2 py-0.5 text-[10px] font-medium uppercase leading-none tracking-wide text-white transition-[translate] motion-reduce:transition-none"
         style:translate="{nowX}px"
@@ -173,13 +185,13 @@
       >
     {/if}
   {/if}
-  {#if pinnedX !== undefined && selectedSegment}
+  {#if pinnedX !== undefined && oldestSegment}
     <span
       class="absolute left-0 top-3 whitespace-nowrap rounded-full bg-interactive-primary px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums leading-none text-white"
       style:translate="{pinnedX}px"
-      title={$timestamp(new Date(selectedSegment.startMs))}
+      title={$timestamp(new Date(oldestSegment.startMs))}
       data-testid="run-ruler-pinned"
-      >{formatTickLabel(selectedSegment.startMs, { withSeconds: true })}</span
+      >{formatTickLabel(oldestSegment.startMs, { withSeconds: true })}</span
     >
   {/if}
 </div>

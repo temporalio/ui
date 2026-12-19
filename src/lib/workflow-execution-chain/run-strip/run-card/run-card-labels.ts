@@ -3,6 +3,7 @@ import type { I18nKey } from '$lib/i18n';
 import { translate } from '$lib/i18n/translate';
 import type { RunCounts } from '$lib/models/event-history/run-counts';
 import type { WorkflowStatus } from '$lib/types/workflows';
+import { shortRunId } from '$lib/utilities/short-run-id';
 
 import type { Transition } from '../transitions';
 
@@ -54,7 +55,7 @@ export const runCardName = ({
   mode: RunCardMode | null;
   duration: string;
 }): string => {
-  const shortId = runId.slice(0, 8);
+  const shortId = shortRunId(runId);
   const statusLabel = status ? translate(STATUS_LABELS[status]) : '';
   if (!mode) {
     return translate('workflows.run-card-name', {
@@ -76,14 +77,19 @@ export const runCardDescription = ({
   counts,
   loadState,
   transition,
+  isSelected,
 }: {
   runId: string;
   counts: RunCounts;
   loadState: RunCardLoadState;
   transition: Transition | null;
+  isSelected: boolean;
 }): string => {
   const suffix = partialSuffix(loadState);
   const descriptionParts = [runId];
+  if (isSelected) {
+    descriptionParts.push(translate('workflows.run-card-selected'));
+  }
   for (const { key, label } of nonZeroCountDisplays(counts)) {
     descriptionParts.push(translate(label, { count: counts[key], suffix }));
   }

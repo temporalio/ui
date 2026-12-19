@@ -5,8 +5,7 @@
   import EndCap from './end-cap.svelte';
 
   interface Props {
-    live: boolean;
-    latestRunOpen: boolean;
+    endsAtLatestRun: boolean;
     chainClosed: boolean;
     newerRunArrived: boolean;
     contentScrolledUnder: boolean;
@@ -14,8 +13,7 @@
   }
 
   let {
-    live,
-    latestRunOpen,
+    endsAtLatestRun,
     chainClosed,
     newerRunArrived,
     contentScrolledUnder,
@@ -23,21 +21,21 @@
   }: Props = $props();
 
   const label = $derived(
-    latestRunOpen || !chainClosed
-      ? translate('workflows.jump-to-live')
-      : translate('workflows.view-latest-run'),
+    chainClosed
+      ? translate('workflows.view-latest-run')
+      : translate('workflows.jump-to-live'),
   );
   const tooltip = $derived.by(() => {
-    if (!live) {
+    if (!endsAtLatestRun) {
       return label;
     }
-    return latestRunOpen
-      ? translate('workflows.viewing-live')
-      : translate('workflows.viewing-latest-run');
+    return chainClosed
+      ? translate('workflows.viewing-latest-run')
+      : translate('workflows.viewing-live');
   });
 
   const jumpToLive = () => {
-    if (live) {
+    if (endsAtLatestRun) {
       return;
     }
     onJumpToLive();
@@ -49,7 +47,7 @@
   {contentScrolledUnder}
   {tooltip}
   {label}
-  disabled={live}
+  disabled={endsAtLatestRun}
   onclick={jumpToLive}
 >
   <IconArrowRightToLine />

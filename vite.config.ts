@@ -17,7 +17,7 @@ export default defineConfig({
     uiServerPlugin(),
   ],
   optimizeDeps: {
-    include: ['date-fns', 'date-fns-tz'],
+    include: ['date-fns', 'date-fns-tz', 'fflate'],
   },
   build: {
     // Keep JS transforms aligned with package.json browserslist; Vite 8 defaults to newer browsers.

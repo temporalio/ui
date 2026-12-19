@@ -9,11 +9,12 @@
     duration: string;
     status: WorkflowStatus;
     open: boolean;
-    live: boolean;
+    showsLiveBadge: boolean;
     stale: boolean;
   }
 
-  let { runId, duration, status, open, live, stale }: Props = $props();
+  let { runId, duration, status, open, showsLiveBadge, stale }: Props =
+    $props();
 
   const SUCCESS_STATUSES: WorkflowStatus[] = ['Completed', 'ContinuedAsNew'];
 
@@ -21,7 +22,7 @@
     if (stale) {
       return { text: translate('workflows.stale'), colorScheme: 'warning' };
     }
-    if (live) {
+    if (showsLiveBadge) {
       return { text: translate('workflows.live'), colorScheme: 'success' };
     }
     return { text: translate('workflows.latest'), colorScheme: 'neutral' };

@@ -66,9 +66,9 @@
     toggleModal(open, modalElement);
   });
 
-  // Escape, backdrop, the close icon, the cancel button and the parent flipping
-  // `open` all end up here via the dialog's native close event.
-  const handleClose = () => {
+  // Escape, backdrop, the close icon and the cancel button set `open` here at
+  // once. The native close event arrives later and only clears the error.
+  const closeModal = () => {
     error = '';
     if (!open) return; // the parent already closed us, the user did not cancel
     open = false;
@@ -77,10 +77,6 @@
 
   const confirmModal = () => {
     onConfirmModal?.();
-  };
-
-  const closeModal = () => {
-    modalElement?.close();
   };
 
   const handleClick = (event: MouseEvent) => {
@@ -98,7 +94,8 @@
 
 <dialog
   {id}
-  onclose={handleClose}
+  oncancel={closeModal}
+  onclose={closeModal}
   bind:this={modalElement}
   class={merge(
     'body',

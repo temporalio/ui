@@ -22,9 +22,13 @@ import {
   runPostResponse,
   runPreRequest,
 } from '$lib/utilities/core-provider';
+import { handleUnauthorizedOrForbiddenError } from '$lib/utilities/handle-error';
 import { isSortOrder } from '$lib/utilities/is';
 import { paginated } from '$lib/utilities/paginated';
-import { requestFromAPI } from '$lib/utilities/request-from-api';
+import {
+  type APIErrorResponse,
+  requestFromAPI,
+} from '$lib/utilities/request-from-api';
 import { routeForApi } from '$lib/utilities/route-for-api';
 
 type PaginatedHistoryResponse = Replace<
@@ -119,23 +123,23 @@ export const fetchRawEvents = async ({
   workflowId,
   runId,
   sort,
-  onStart,
-  onUpdate,
-  onComplete,
 }: FetchEventsParameters): Promise<HistoryEvent[]> => {
   const endpoint = getEndpointForSortOrder(sort);
   const route = routeForApi(endpoint, { namespace, workflowId });
   const response = await paginated<PaginatedHistoryResponse>(
-    async (token?: NextPageToken) => {
-      return (
-        (await requestFromAPI<PaginatedHistoryResponse>(route, {
-          token: token as string,
-          request: fetch,
-          params: { 'execution.runId': runId },
-        })) ?? { history: { events: [] } }
-      );
+    (token?: NextPageToken) =>
+      requestFromAPI<PaginatedHistoryResponse>(route, {
+        token: token as string,
+        request: fetch,
+        params: { 'execution.runId': runId },
+        notifyOnError: false,
+      }),
+    {
+      onError: (error) => {
+        handleUnauthorizedOrForbiddenError(error as APIErrorResponse);
+        throw error;
+      },
     },
-    { onStart, onUpdate, onComplete },
   );
 
   return response?.history?.events ?? [];

@@ -10,14 +10,14 @@ export type RunSegment = {
   width: number;
   startMs: number;
   endMs: number;
-  live: boolean;
+  isGrowing: boolean;
 };
 
 export type RunSpan = {
   id: string;
   startMs: number;
   endMs: number;
-  live: boolean;
+  isGrowing: boolean;
 };
 
 const sumOf = (values: readonly number[]): number =>
@@ -26,21 +26,21 @@ const sumOf = (values: readonly number[]): number =>
 const fittedWidthFor = (visibleCount: number, viewportWidth: number): number =>
   viewportWidth - CARD_GAP * (visibleCount - 1);
 
-const LIVE_RESIZE_FACTOR = 2;
+const GROWTH_RESIZE_FACTOR = 2;
 
 /**
- * The live Run's duration, rounded down to a power of `LIVE_RESIZE_FACTOR`
+ * The growing Run's duration, rounded down to a power of `GROWTH_RESIZE_FACTOR`
  * seconds, so its card resizes each time it grows that much rather than on
  * every tick.
  */
-export const steppedLiveDuration = (durationMs: number): number => {
+export const steppedGrowingDuration = (durationMs: number): number => {
   if (durationMs < 1000) {
     return 0;
   }
   const steps = Math.floor(
-    Math.log(durationMs / 1000) / Math.log(LIVE_RESIZE_FACTOR),
+    Math.log(durationMs / 1000) / Math.log(GROWTH_RESIZE_FACTOR),
   );
-  return LIVE_RESIZE_FACTOR ** steps * 1000;
+  return GROWTH_RESIZE_FACTOR ** steps * 1000;
 };
 
 export const allocateCardWidths = (
@@ -114,14 +114,14 @@ export const layoutSegments = (
 ): RunSegment[] => {
   let x = offset;
   return widths.map((width, index) => {
-    const { id, startMs, endMs, live } = spans[index];
+    const { id, startMs, endMs, isGrowing } = spans[index];
     const segment = {
       id,
       x,
       width,
       startMs,
       endMs: Math.max(endMs, startMs + 1),
-      live,
+      isGrowing,
     };
     x += width + CARD_GAP;
     return segment;

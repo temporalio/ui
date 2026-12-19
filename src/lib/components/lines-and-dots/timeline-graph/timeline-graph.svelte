@@ -6,133 +6,82 @@
     dotColors,
     getStatusStrokeColor,
   } from '$lib/components/lines-and-dots/colors';
-  import PayloadSummary from '$lib/components/payload/payload-summary.svelte';
   import { timestamp } from '$lib/components/timestamp.svelte';
-  import type { I18nKey } from '$lib/i18n';
   import { translate } from '$lib/i18n/translate';
-  import { Badge, type BadgeColorScheme } from '$lib/io/badge';
-  import { Button } from '$lib/io/button';
-  import { IconClock, IconClose } from '$lib/io/icon';
-  import type { EventGroup } from '$lib/models/event-groups/event-groups';
-  import {
-    isTimelineEventGroup,
-    summarizeLifecycleGroups,
-    type TimelineEventGroup,
-  } from '$lib/models/event-history/timeline-event-groups';
-  import {
-    type LazyGroup,
-    materializeGroup,
-  } from '$lib/services/grouped-event-buffer';
-  import type { ExecutionHistory } from '$lib/services/grouped-event-buffer.svelte';
+  import { IconWarning } from '$lib/io/icon';
+  import { materializeGroup } from '$lib/services/grouped-event-buffer';
   import type { PendingActivity } from '$lib/types/events';
-  import type {
-    WorkflowExecution,
-    WorkflowExecutionIdentity,
-  } from '$lib/types/workflows';
-  import { isWorkflowDelayed } from '$lib/utilities/delayed-workflows';
-  import {
-    formatDistanceAbbreviated,
-    type ValidTime,
-    validTimeToDate,
-  } from '$lib/utilities/format-time';
-  import { isFailedOrPendingGroup } from '$lib/utilities/get-failed-or-pending';
+  import { type ValidTime, validTimeToDate } from '$lib/utilities/format-time';
   import { getWorkflowLatestTime } from '$lib/utilities/workflow-time-skipping';
 
   import EndTimeInterval from '../end-time-interval.svelte';
   import {
-    EVENT_GROUP_BORDER_WIDTH,
-    EVENT_GROUP_FOOTER_SPACING,
     EVENT_GROUP_HEADER_MIN_HEIGHT,
-    EVENT_GROUP_HEADER_SPACING,
     EVENT_GROUP_INSET,
-    EVENT_GROUP_ROW_OVERFLOW,
     GUTTER,
     RADIUS,
     ROW_HEIGHT,
   } from './constants';
-  import {
-    getDescStart,
-    getPendingBlockY,
-    getRowY,
-    getTotalForY,
-    removePanelGapFromBand,
-  } from './timeline-positioning';
+  import { TimelineLayout } from './layout/timeline-layout';
   import {
     assignTimelineRowPool,
     type TimelineRowSlot,
-  } from './timeline-row-pool';
+  } from './layout/timeline-row-pool';
+  import {
+    createVisibleBandAttachment,
+    type VisibleBand,
+  } from './layout/visible-band-attachment';
+  import { getRunHeaders } from './run-headers/run-headers';
+  import type { RowId, TimelineRow } from './source/timeline-row';
+  import type { SelectedEventGroup } from './source/timeline-rows';
 
-  import GroupDetailsRow from './group-details-row.svelte';
-  import TimelineAxis from './timeline-axis.svelte';
-  import TimelineCollapsedLayer from './timeline-collapsed-layer.svelte';
-  import TimelineGraphRow from './timeline-graph-row.svelte';
+  import TimelineAxis from './axis/timeline-axis.svelte';
+  import TimelineCollapsedLayer from './axis/timeline-collapsed-layer.svelte';
+  import GroupDetailsRow from './details/group-details-row.svelte';
+  import EventGroupHeader from './rows/event-group-header.svelte';
+  import TimelineGraphRow from './rows/timeline-graph-row.svelte';
+  import RunHeaderRow from './run-headers/run-header-row.svelte';
+  import { TimelineScale } from './scale/timeline-scale.svelte';
+  import { Timeline } from './scale/timeline.svelte';
+  import type { TimelineSource } from './source/timeline-source.svelte';
   import TimelineIconDefs from './timeline-icon-defs.svelte';
-  import { TimelineScale } from './timeline-scale.svelte';
-  import { Timeline } from './timeline.svelte';
-  import { Viewport } from './viewport.svelte';
-  import WorkflowRow from './workflow-row.svelte';
 
   interface Props {
-    namespace: string;
-    workflow: WorkflowExecution;
-    history: ExecutionHistory;
+    source: TimelineSource;
     collapseIdleTime?: boolean;
-    failedOrPendingOnly?: boolean;
     activityActions?: Snippet<[PendingActivity]>;
-    // Filtering, sorting and segment layout need no EventGroup, so only the
-    // pooled rows below materialize one.
-    lazyGroups: LazyGroup[];
-    latestEventTimeMs?: number;
-    scaleGroups?: LazyGroup[];
-    selectedEventGroup?: TimelineEventGroup<LazyGroup>;
-    onSelectEventGroup?: (group: TimelineEventGroup) => void;
-    onCloseEventGroup?: () => void;
     readOnly?: boolean;
-    error?: boolean;
-    reverseSort?: boolean;
-    loading?: boolean;
-    showLoadingRows?: boolean;
-    totalExpectedEvents?: number;
-    descMinId?: number;
-    panelHeight?: number;
-    activeGroupId?: string;
+    activeRowId?: RowId;
+    eventGroupSelection?: SelectedEventGroup;
     onTimelineInit?: (timeline: Timeline) => void;
   }
 
   let {
-    namespace,
-    workflow,
-    history,
+    source,
     collapseIdleTime = false,
-    failedOrPendingOnly = false,
     activityActions,
-    lazyGroups,
-    latestEventTimeMs,
-    scaleGroups,
-    selectedEventGroup,
-    onSelectEventGroup,
-    onCloseEventGroup,
     readOnly = false,
-    error = false,
-    reverseSort = false,
-    loading = false,
-    showLoadingRows = true,
-    totalExpectedEvents = 0,
-    descMinId = 0,
-    panelHeight = $bindable(0),
-    activeGroupId = $bindable(),
+    activeRowId = $bindable(),
+    eventGroupSelection = $bindable(),
     onTimelineInit,
   }: Props = $props();
 
-  const workflowExecutionIdentity: WorkflowExecutionIdentity = $derived({
-    namespace,
-    workflowId: workflow.id,
-    runId: workflow.runId,
-  });
+  // Filtering, sorting and segment layout need no EventGroup, so only the
+  // pooled rows below materialize one.
+  const rows = $derived(source.rows);
+  const selectedEventGroup = $derived(source.selectedEventGroup);
+  const loading = $derived(source.loading);
+  const latestEventTimeMs = $derived(
+    source.newestRun.history.latestEventTimeMs,
+  );
+  const newestWorkflow = $derived(source.newestRun.workflow);
+  const showsRunRange = $derived(source.runs.length > 1);
+
+  let panelHeight = $state(0);
 
   const closeGroup = () => {
     panelHeight = 0;
-    activeGroupId = undefined;
+    activeRowId = undefined;
   };
 
   const DOT_STROKE = 2; // dot border
@@ -183,28 +132,23 @@
 
   let currentTime = $state(
     untrack(() =>
-      getWorkflowLatestTime(workflow, Date.now(), latestEventTimeMs),
+      getWorkflowLatestTime(newestWorkflow, Date.now(), latestEventTimeMs),
     ),
   );
 
   const timeline = new Timeline({
-    getFullEventHistory: () => history.events,
-    getWorkflow: () => workflow,
-    getLazyGroups: () => scaleGroups ?? lazyGroups,
+    getSource: () => source,
     getCurrentTimeMs: () => currentTime,
-    getLoading: () => loading,
     getShouldCollapseByDefault: () => collapseIdleTime,
   });
 
-  const viewport = new Viewport({ startTimeMs: 0, endTimeMs: 0 });
-  const scale = new TimelineScale({ timeline, viewport });
-
-  $effect(() => {
-    onTimelineInit?.(timeline);
+  const scale = new TimelineScale({
+    timeline,
+    getWidthPx: () => timelineWidth,
   });
 
   $effect(() => {
-    viewport.setSize(timelineWidth, 0);
+    onTimelineInit?.(timeline);
   });
 
   const projectX = (time: ValidTime | undefined | null): number => {
@@ -221,137 +165,21 @@
     }
   };
 
-  const filteredLazyGroups = $derived(
-    failedOrPendingOnly
-      ? lazyGroups.filter(
-          (group) =>
-            isTimelineEventGroup(group) || isFailedOrPendingGroup(group),
-        )
-      : lazyGroups,
-  );
-
-  // Unfetched skeleton rows. totalExpectedEvents is already a density-adjusted
-  // group count, so subtracting the loaded count is correct.
-  const pendingGroupCount = $derived.by(() => {
-    if (!loading || !showLoadingRows) return 0;
-    if (!totalExpectedEvents) {
-      return filteredLazyGroups.length === 0 ? 50 : 0;
-    }
-    return Math.max(0, totalExpectedEvents - filteredLazyGroups.length);
-  });
-
   // Rows mounted beyond the viewport, so edge rows survive small scrolls and
   // direction reversals and are ready ahead of a fast fling.
   const OVERSCAN = 12;
 
-  // Closed-form inverse of getRowY (both cursor segments are linear) → the
-  // [start, end) row-index range to mount for a given visible band.
-  // Called once per window recompute (~once per frame), not per row — the object
-  // param is free here and keeps the many args readable at the call site.
-  function getWindowBounds({
-    bandTop,
-    bandHeight,
-    total,
-    overscan,
-    reverseSort,
-    descStart,
-    pendingCount,
-    totalForY,
-  }: {
-    bandTop: number;
-    bandHeight: number;
-    total: number;
-    overscan: number;
-    reverseSort: boolean;
-    descStart: number;
-    pendingCount: number;
-    totalForY: number;
-  }): [number, number] {
-    if (total === 0 || !bandHeight) {
-      const cap = Math.min(total, 100);
-      return reverseSort ? [Math.max(0, total - cap), total] : [0, cap];
-    }
-    const yMin = bandTop - overscan * ROW_HEIGHT;
-    const yMax = bandTop + bandHeight + overscan * ROW_HEIGHT;
-    let start = total;
-    let end = 0;
-    if (!reverseSort) {
-      // Segment 1 [0, descStart): y = (i+2)*ROW_HEIGHT
-      const seg1Start = Math.max(0, Math.ceil(yMin / ROW_HEIGHT - 2));
-      const seg1End = Math.min(
-        descStart,
-        Math.floor(yMax / ROW_HEIGHT - 2) + 1,
-      );
-      if (seg1Start < seg1End) {
-        start = Math.min(start, seg1Start);
-        end = Math.max(end, seg1End);
-      }
-      // Segment 2 [descStart, N): y = (i+2+pendingCount)*ROW_HEIGHT
-      const seg2Start = Math.max(
-        descStart,
-        Math.ceil(yMin / ROW_HEIGHT - 2 - pendingCount),
-      );
-      const seg2End = Math.min(
-        total,
-        Math.floor(yMax / ROW_HEIGHT - 2 - pendingCount) + 1,
-      );
-      if (seg2Start < seg2End) {
-        start = Math.min(start, seg2Start);
-        end = Math.max(end, seg2End);
-      }
-    } else {
-      // Segment 1 [0, descStart): i = totalForY+1 - y/ROW_HEIGHT
-      const seg1Start = Math.max(
-        0,
-        Math.ceil(totalForY + 1 - yMax / ROW_HEIGHT),
-      );
-      const seg1End = Math.min(
-        descStart,
-        Math.floor(totalForY + 1 - yMin / ROW_HEIGHT) + 1,
-      );
-      if (seg1Start < seg1End) {
-        start = Math.min(start, seg1Start);
-        end = Math.max(end, seg1End);
-      }
-      // Segment 2 [descStart, N): i = totalForY+1-pendingCount - y/ROW_HEIGHT
-      const seg2Start = Math.max(
-        descStart,
-        Math.ceil(totalForY + 1 - pendingCount - yMax / ROW_HEIGHT),
-      );
-      const seg2End = Math.min(
-        total,
-        Math.floor(totalForY + 1 - pendingCount - yMin / ROW_HEIGHT) + 1,
-      );
-      if (seg2Start < seg2End) {
-        start = Math.min(start, seg2Start);
-        end = Math.max(end, seg2End);
-      }
-    }
-    return start >= end ? [0, 0] : [start, end];
-  }
-
-  const firstStartTime = $derived.by(() => {
-    const firstEventTime = history.events[0]?.eventTime;
-
-    if (!firstEventTime) {
-      return workflow.executionTime;
-    }
-
-    return firstEventTime < workflow.executionTime
-      ? firstEventTime
-      : workflow.executionTime;
-  });
-
-  const startTime = $derived(
-    (!isWorkflowDelayed(workflow) && firstStartTime) || workflow.startTime,
-  );
-
-  const groupIndexMap = $derived(
-    new Map(filteredLazyGroups.map((g, i) => [g.id, i])),
-  );
+  const startTime = $derived(new Date(timeline.startTimeMs).toISOString());
 
   const activeIdx = $derived(
-    activeGroupId ? (groupIndexMap.get(activeGroupId) ?? -1) : -1,
+    activeRowId ? rows.findIndex((row) => row.id === activeRowId) : -1,
+  );
+
+  const runEndTimeOf = (row: TimelineRow | undefined) =>
+    (row && source.runOf(row)?.workflow.endTime) || undefined;
+
+  const activeRun = $derived(
+    activeIdx >= 0 ? source.runOf(rows[activeIdx]) : undefined,
   );
 
   // Materialized here rather than inline in the template: a GroupRecord keeps
@@ -359,8 +187,8 @@
   // alone never invalidates and the open panel would keep the EventGroup it was
   // built with, missing later pending-metadata changes.
   const activeGroup = $derived(
-    activeIdx >= 0 && filteredLazyGroups[activeIdx]
-      ? history.materializeGroup(filteredLazyGroups[activeIdx])
+    activeIdx >= 0 && rows[activeIdx]
+      ? source.materializeGroup(rows[activeIdx])
       : undefined,
   );
 
@@ -368,226 +196,55 @@
     if (activeIdx < 0) closeGroup();
   });
 
-  // Open detail panel pushes rows below the active one down by panelHeight.
-  // reverseSort flips "below" to i < activeIdx.
-  function shiftFor(i: number): number {
-    if (activeIdx < 0 || panelHeight === 0) return 0;
-    const shifted = reverseSort ? i < activeIdx : i > activeIdx;
-    return shifted ? panelHeight : 0;
-  }
-
-  let eventGroupHeaderEl = $state<HTMLDivElement | null>(null);
+  let eventGroupHeader = $state<EventGroupHeader>();
   let eventGroupHeaderHeight = $state(EVENT_GROUP_HEADER_MIN_HEIGHT);
 
-  const hasSelectedEventGroup = $derived(Boolean(selectedEventGroup));
-
-  $effect(() => {
-    if (!hasSelectedEventGroup || !eventGroupHeaderEl) {
-      eventGroupHeaderHeight = EVENT_GROUP_HEADER_MIN_HEIGHT;
-      return;
-    }
-
-    const observer = new ResizeObserver(([entry]) => {
-      eventGroupHeaderHeight = Math.max(
-        EVENT_GROUP_HEADER_MIN_HEIGHT,
-        Math.ceil(entry.contentRect.height),
-      );
-    });
-    observer.observe(eventGroupHeaderEl);
-    return () => observer.disconnect();
-  });
-
-  const eventGroupHeaderIndex = $derived(
-    selectedEventGroup ? (groupIndexMap.get(selectedEventGroup.id) ?? -1) : -1,
+  const layout = $derived(
+    new TimelineLayout({
+      rowCount: rows.length,
+      runSections: source.runSections,
+      showRunHeadings: showsRunRange,
+      panel:
+        activeIdx >= 0
+          ? { rowIndex: activeIdx, height: panelHeight }
+          : undefined,
+      eventGroup: source.selectedEventGroupRows
+        ? {
+            ...source.selectedEventGroupRows,
+            headerHeight: eventGroupHeaderHeight,
+          }
+        : undefined,
+    }),
   );
 
-  const eventGroupBottomIndex = $derived.by(() => {
-    if (!selectedEventGroup || eventGroupHeaderIndex < 0) return -1;
-    let bottomIndex = eventGroupHeaderIndex;
-    for (const lifecycleGroup of selectedEventGroup.lifecycleGroups) {
-      const index = groupIndexMap.get(lifecycleGroup.id);
-      if (index === undefined) continue;
-      if (reverseSort ? index < bottomIndex : index > bottomIndex) {
-        bottomIndex = index;
-      }
-    }
-    return bottomIndex;
-  });
-
-  const eventGroupExpansionHeight = $derived(
-    eventGroupHeaderIndex >= 0
-      ? EVENT_GROUP_ROW_OVERFLOW +
-          eventGroupHeaderHeight +
-          EVENT_GROUP_HEADER_SPACING
-      : 0,
+  const runHeaders = $derived(
+    getRunHeaders(
+      source.runs,
+      layout.runHeaderPlacements,
+      scale,
+      timelineWidth,
+    ),
   );
 
-  const windowOverscan = $derived(
-    OVERSCAN +
-      (eventGroupHeaderIndex >= 0
-        ? Math.ceil(
-            (eventGroupExpansionHeight + EVENT_GROUP_FOOTER_SPACING) /
-              ROW_HEIGHT,
-          )
-        : 0),
-  );
-
-  const isBelow = (i: number, index: number): boolean =>
-    index >= 0 && (reverseSort ? i < index : i > index);
-
-  function eventGroupShiftFor(i: number): number {
-    return (
-      (isBelow(i, eventGroupHeaderIndex) ? eventGroupExpansionHeight : 0) +
-      (isBelow(i, eventGroupBottomIndex) ? EVENT_GROUP_FOOTER_SPACING : 0)
-    );
-  }
-
-  function rowShiftFor(i: number): number {
-    return shiftFor(i) + eventGroupShiftFor(i);
-  }
-
-  const descStart = $derived(
-    getDescStart(filteredLazyGroups, descMinId, loading, pendingGroupCount),
-  );
-
-  const totalForY = $derived(
-    getTotalForY(filteredLazyGroups.length, pendingGroupCount, descStart),
-  );
-
-  const activePanelY = $derived(
-    activeIdx >= 0
-      ? getRowY(activeIdx, {
-          descStart,
-          pendingGroupCount,
-          totalForY,
-          reverseSort,
-        }) +
-          eventGroupShiftFor(activeIdx) +
-          1.33 * RADIUS
-      : null,
-  );
-
-  // Full drawn height (rows + axis + detail panel). The container is this tall and
-  // scrolls with the page.
-  const timelineHeight = $derived(
-    Math.max(
-      ROW_HEIGHT * (filteredLazyGroups.length + pendingGroupCount + 2),
-      120,
-    ) +
-      panelHeight +
-      (eventGroupHeaderIndex >= 0
-        ? eventGroupExpansionHeight + EVENT_GROUP_FOOTER_SPACING
-        : 0),
-  );
+  const timelineHeight = $derived(layout.totalHeight);
   const AXIS_LABEL_ZONE = 150;
   const svgHeight = $derived(timelineHeight + AXIS_LABEL_ZONE);
 
-  // ── Scroll-driven virtualization ────────────────────────────────────────────
-  // Each frame we read the container's offset within its scroll parent to get the
-  // visible pixel band, which getWindowBounds turns into a row range. Not
-  // IntersectionObserver: the browser drops IO callbacks during fast scroll, so
-  // the window trailed the viewport and rows blanked until it settled.
-  let visibleBand = $state.raw<[number, number] | null>(null);
+  // Rows mount only near the visible band, so the canvas can be tens of
+  // thousands of pixels tall.
+  let visibleBand = $state.raw<VisibleBand | null>(null);
 
-  // Visible pixel band, used to window full-height overlays (the collapsed-idle
-  // zigzag) so they don't rasterize the entire tens-of-thousands-px canvas.
-  const layerBandTop = $derived(visibleBand ? visibleBand[0] : 0);
-  const layerBandHeight = $derived(
-    visibleBand ? visibleBand[1] - visibleBand[0] : timelineHeight,
-  );
-
-  const rowWindowBand = $derived.by(() => {
-    const band = visibleBand;
-    return removePanelGapFromBand({
-      bandTop: band ? band[0] : 0,
-      bandHeight: band ? band[1] - band[0] : Math.min(svgHeight, 1000),
-      panelHeight,
-      panelTop: activePanelY,
-    });
-  });
-
-  let scroller: HTMLElement | null = null;
-  let bandRafId: ReturnType<typeof requestAnimationFrame> | undefined;
-  let lastTop = NaN;
-  let lastHeight = NaN;
-  let stableFrames = 0;
-  const STABLE_FRAMES = 8; // still frames before the sampling loop idles out
-
-  // Self-driven rAF loop, not a per-scroll-event measure: a wheel fling fires
-  // `wheel` but coalesces `scroll`, so an event-driven measure goes stale mid-fling.
-  function sampleBand() {
-    bandRafId = undefined;
-    if (!containerEl) return;
-    const elTop = containerEl.getBoundingClientRect().top;
-    const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
-    const viewHeight = scroller ? scroller.clientHeight : window.innerHeight;
-    const top = viewTop - elTop; // container-local top of the visible area
-
-    if (top !== lastTop || viewHeight !== lastHeight) {
-      lastTop = top;
-      lastHeight = viewHeight;
-      stableFrames = 0;
-      visibleBand = [top, top + viewHeight];
-    } else {
-      stableFrames++;
-    }
-
-    // Loop while moving; idle out once still. pokeSampler restarts it on activity.
-    if (stableFrames < STABLE_FRAMES) {
-      bandRafId = requestAnimationFrame(sampleBand);
-    }
-  }
-
-  function pokeSampler() {
-    stableFrames = 0;
-    if (bandRafId === undefined) {
-      bandRafId = requestAnimationFrame(sampleBand);
-    }
-  }
-
-  function findScrollParent(node: HTMLElement): HTMLElement | null {
-    let el = node.parentElement;
-    while (el) {
-      const overflowY = getComputedStyle(el).overflowY;
-      if (overflowY === 'auto' || overflowY === 'scroll') return el;
-      el = el.parentElement;
-    }
-    return null;
-  }
-
-  $effect(() => {
-    if (!containerEl) return;
-    scroller = findScrollParent(containerEl);
-    lastTop = NaN;
-    lastHeight = NaN;
-    stableFrames = 0;
-    sampleBand();
-    const target: HTMLElement | Window = scroller ?? window;
-    const opts = { passive: true };
-    // wheel/touchmove cover flings where `scroll` events are throttled.
-    target.addEventListener('scroll', pokeSampler, opts);
-    target.addEventListener('wheel', pokeSampler, opts);
-    target.addEventListener('touchmove', pokeSampler, opts);
-    window.addEventListener('resize', pokeSampler, opts);
-    return () => {
-      target.removeEventListener('scroll', pokeSampler);
-      target.removeEventListener('wheel', pokeSampler);
-      target.removeEventListener('touchmove', pokeSampler);
-      window.removeEventListener('resize', pokeSampler);
-      if (bandRafId !== undefined) cancelAnimationFrame(bandRafId);
-    };
+  const rowWindowBand = $derived({
+    bandTop: visibleBand ? visibleBand[0] : 0,
+    bandHeight: visibleBand
+      ? visibleBand[1] - visibleBand[0]
+      : Math.min(svgHeight, 1000),
   });
 
   const [windowStart, windowEnd] = $derived.by(() => {
-    return getWindowBounds({
-      bandTop: rowWindowBand.bandTop,
-      bandHeight: rowWindowBand.bandHeight,
-      total: filteredLazyGroups.length,
-      overscan: windowOverscan,
-      reverseSort,
-      descStart,
-      pendingCount: pendingGroupCount,
-      totalForY,
+    return layout.getWindowBounds({
+      ...rowWindowBand,
+      overscan: OVERSCAN,
     });
   });
 
@@ -599,7 +256,7 @@
   const poolSize = $derived.by(() => {
     return (
       Math.ceil(rowWindowBand.bandHeight / ROW_HEIGHT) +
-      2 * windowOverscan +
+      2 * OVERSCAN +
       POOL_SLACK
     );
   });
@@ -607,10 +264,10 @@
   // Reuse the prior slot object when nothing changed, or every row re-renders.
   // Version counts as changed: a lazy group's identity is stable for the whole
   // run, so identity alone would miss a group that gained an event.
-  let prevSlots: (TimelineRowSlot<LazyGroup> | null)[] = [];
+  let prevSlots: (TimelineRowSlot<TimelineRow> | null)[] = [];
   const pool = $derived.by(() => {
     const slots = assignTimelineRowPool({
-      groups: filteredLazyGroups,
+      groups: rows,
       poolSize,
       previousSlots: prevSlots,
       windowEnd,
@@ -620,137 +277,34 @@
     return slots;
   });
 
-  const getY = $derived.by(
-    () =>
-      (i: number): number =>
-        getRowY(i, {
-          descStart,
-          pendingGroupCount,
-          totalForY,
-          reverseSort,
-        }),
-  );
-
-  const eventGroupBounds = $derived.by(() => {
-    if (!selectedEventGroup || eventGroupHeaderIndex < 0) return undefined;
-
-    const headerTop =
-      getY(eventGroupHeaderIndex) +
-      shiftFor(eventGroupHeaderIndex) +
-      ROW_HEIGHT / 2 +
-      EVENT_GROUP_ROW_OVERFLOW;
-    let bottom = headerTop + eventGroupHeaderHeight;
-    if (eventGroupBottomIndex !== eventGroupHeaderIndex) {
-      bottom = Math.max(
-        bottom,
-        getY(eventGroupBottomIndex) +
-          rowShiftFor(eventGroupBottomIndex) +
-          ROW_HEIGHT / 2 +
-          4,
-      );
-    }
-    if (
-      activePanelY !== null &&
-      panelHeight > 0 &&
-      isBelow(activeIdx, eventGroupHeaderIndex) &&
-      !isBelow(activeIdx, eventGroupBottomIndex)
-    ) {
-      bottom = Math.max(bottom, activePanelY + panelHeight + 4);
-    }
-
-    return {
-      headerTop,
-      outlineTop: headerTop + eventGroupHeaderHeight,
-      outlineHeight: Math.max(0, bottom - headerTop - eventGroupHeaderHeight),
-    };
-  });
-
-  const selectGroup = async (group: EventGroup) => {
-    if (!isTimelineEventGroup(group)) {
+  const selectRow = async (row: TimelineRow) => {
+    if (row.kind === 'group') {
       panelHeight = 0;
-      activeGroupId = activeGroupId === group.id ? undefined : group.id;
+      activeRowId = activeRowId === row.id ? undefined : row.id;
       return;
     }
     closeGroup();
-    onSelectEventGroup?.(group);
+    eventGroupSelection =
+      selectedEventGroup === row.group
+        ? undefined
+        : { runId: row.runId, key: row.group.key };
     await tick();
-    if (selectedEventGroup?.id === group.id) {
-      eventGroupHeaderEl?.querySelector('button')?.focus();
+    if (selectedEventGroup === row.group) {
+      eventGroupHeader?.focusCloseButton();
     }
   };
 
   const closeEventGroup = async () => {
-    const groupId = selectedEventGroup?.id;
+    const headerIndex = source.selectedEventGroupRows?.headerIndex;
+    const headerRowId =
+      headerIndex === undefined ? undefined : rows[headerIndex].id;
     closeGroup();
-    onCloseEventGroup?.();
+    eventGroupSelection = undefined;
     await tick();
-    if (groupId) document.getElementById(groupId)?.focus();
+    if (headerRowId) {
+      document.getElementById(headerRowId)?.focus();
+    }
   };
-
-  type EventGroupStatusBadge = {
-    key: string;
-    label: string;
-    colorScheme: BadgeColorScheme;
-  };
-
-  const eventGroupStatusBadges = $derived.by(() => {
-    if (!selectedEventGroup) return [];
-    const summary = summarizeLifecycleGroups(
-      selectedEventGroup.lifecycleGroups.map(materializeGroup),
-    );
-
-    const badges: EventGroupStatusBadge[] = [];
-    const addBadge = (
-      key: string,
-      labelKey: I18nKey,
-      count: number,
-      colorScheme: BadgeColorScheme,
-    ) => {
-      if (!count) return;
-      badges.push({
-        key,
-        label: translate(labelKey, { count }),
-        colorScheme,
-      });
-    };
-    addBadge(
-      'failed',
-      'workflows.event-group-failed-count',
-      summary.failed,
-      'danger',
-    );
-    addBadge(
-      'timed-out',
-      'workflows.event-group-timed-out-count',
-      summary.timedOut,
-      'warning',
-    );
-    addBadge(
-      'retry',
-      'workflows.event-group-retry-count',
-      summary.retries,
-      'warning',
-    );
-    addBadge(
-      'terminated',
-      'workflows.event-group-terminated-count',
-      summary.terminated,
-      'danger',
-    );
-    addBadge(
-      'canceled',
-      'workflows.event-group-canceled-count',
-      summary.canceled,
-      'neutral',
-    );
-    addBadge(
-      'paused',
-      'workflows.event-group-paused-count',
-      summary.paused,
-      'warning',
-    );
-    return badges;
-  });
 
   // Border rails span the full timeline height so they meet the bottom axis.
   const lineTop = 0;
@@ -761,12 +315,22 @@
   id="event-history-timeline-graph"
   class={twMerge(
     'relative isolate overflow-hidden rounded-lg border border-primary bg-surface-primary',
-    error && 'bg-surface-danger',
+    source.hasWorkflowTaskFailedError && 'bg-surface-danger',
   )}
   style:height="{svgHeight}px"
   bind:this={containerEl}
+  {@attach createVisibleBandAttachment({
+    onVisibleBandChange: (band) => {
+      visibleBand = band;
+    },
+  })}
 >
-  <EndTimeInterval {workflow} {startTime} {latestEventTimeMs} bind:currentTime>
+  <EndTimeInterval
+    workflow={newestWorkflow}
+    {startTime}
+    {latestEventTimeMs}
+    bind:currentTime
+  >
     {#snippet children({ endTime })}
       <div
         class="pointer-events-none sticky top-[120px]"
@@ -816,32 +380,35 @@
           x2={canvasWidth - GUTTER + RADIUS / 4}
           gutter={GUTTER}
           {timelineHeight}
-          {startTime}
+          originMs={timeline.startTimeMs}
           {scale}
         />
-        <WorkflowRow {workflow} y={ROW_HEIGHT} length={canvasWidth} />
+        {#each runHeaders as runHeader (runHeader.runId)}
+          <RunHeaderRow {runHeader} />
+        {/each}
         {#if !loading}
           <!-- Anchor's left provides the gutter offset for the layer's 0-based coords. -->
           <div class="absolute top-0" style:left="{GUTTER}px">
             <TimelineCollapsedLayer
               {scale}
               {timelineHeight}
-              bandTop={layerBandTop}
-              bandHeight={layerBandHeight}
+              {runHeaders}
+              bandTop={rowWindowBand.bandTop}
+              bandHeight={rowWindowBand.bandHeight}
               {readOnly}
-              onToggle={toggleSegment}
+              onSegmentToggle={toggleSegment}
             />
           </div>
         {/if}
 
-        {#if eventGroupBounds?.outlineHeight}
+        {#if layout.eventGroupBounds?.outlineHeight}
           <div
             data-testid="event-group-row-backdrop"
             class="pointer-events-none absolute rounded-b-lg border-x-2 border-b-2 border-brand bg-alpha-indigo-30"
             style:left="{eventGroupLeft}px"
-            style:top="{eventGroupBounds.outlineTop}px"
+            style:top="{layout.eventGroupBounds.outlineTop}px"
             style:width="{eventGroupWidth}px"
-            style:height="{eventGroupBounds.outlineHeight}px"
+            style:height="{layout.eventGroupBounds.outlineHeight}px"
           ></div>
         {/if}
 
@@ -857,114 +424,79 @@
               style:height="{ROW_HEIGHT}px"
               style:contain="layout"
               style:transform={slot
-                ? `translateY(${getY(slot.index) - ROW_HEIGHT / 2 + rowShiftFor(slot.index)}px)`
+                ? `translateY(${layout.getRowY(slot.index) - ROW_HEIGHT / 2}px)`
                 : undefined}
             >
               {#if slot}
                 <TimelineGraphRow
-                  group={materializeGroup(slot.lazy)}
-                  eventCount={slot.lazy.eventCount}
+                  id={slot.lazy.id}
+                  group={materializeGroup(slot.lazy.group)}
+                  eventCount={slot.lazy.group.eventCount}
+                  runEndTime={runEndTimeOf(slot.lazy)}
                   {canvasWidth}
                   project={projectX}
                   {readOnly}
-                  expanded={slot.lazy.id === selectedEventGroup?.id}
-                  onSelect={selectGroup}
+                  expanded={slot.lazy.kind === 'eventGroup' &&
+                    slot.lazy.group === selectedEventGroup}
+                  onSelect={() => selectRow(slot.lazy)}
                 />
               {/if}
             </li>
           {/each}
         </ul>
 
-        {#if selectedEventGroup && eventGroupBounds}
-          {@const eventGroupDuration = formatDistanceAbbreviated({
-            start: selectedEventGroup.initialEvent.eventTime,
-            end: selectedEventGroup.isPending
-              ? endTime
-              : selectedEventGroup.lastEvent.eventTime,
-            includeMilliseconds: true,
-          })}
-          <div
-            data-testid="selected-event-group-header"
-            bind:this={eventGroupHeaderEl}
-            class="absolute z-10 box-content flex min-w-0 items-start justify-between rounded-t-lg border-2 border-b-0 border-brand bg-surface-secondary text-sm"
-            style:left="{eventGroupLeft}px"
-            style:top="{eventGroupBounds.headerTop}px"
-            style:width="{eventGroupWidth - 2 * EVENT_GROUP_BORDER_WIDTH}px"
-            style:min-height="{EVENT_GROUP_HEADER_MIN_HEIGHT}px"
-          >
+        {#if selectedEventGroup && layout.eventGroupBounds}
+          <EventGroupHeader
+            bind:this={eventGroupHeader}
+            group={selectedEventGroup}
+            left={eventGroupLeft}
+            top={layout.eventGroupBounds.headerTop}
+            width={eventGroupWidth}
+            pendingEndTime={(source.selectedEventGroupRows &&
+              runEndTimeOf(rows[source.selectedEventGroupRows.headerIndex])) ??
+              endTime}
+            onHeightChange={(height) => {
+              eventGroupHeaderHeight = height;
+            }}
+            onClose={closeEventGroup}
+          />
+        {/if}
+
+        {#each layout.gapBlocks as gapBlock (gapBlock.runId)}
+          {#if gapBlock.kind === 'loading'}
             <div
-              class="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-2 py-1"
+              class="absolute animate-pulse rounded bg-surface-tertiary"
+              style:left="{GUTTER}px"
+              style:top="{gapBlock.top}px"
+              style:width="{canvasWidth - GUTTER * 2}px"
+              style:height="{gapBlock.height}px"
+            ></div>
+          {:else}
+            <div
+              class="absolute flex items-center gap-1 px-2 text-sm text-danger"
+              style:left="{GUTTER}px"
+              style:top="{gapBlock.top}px"
+              style:width="{canvasWidth - GUTTER * 2}px"
+              style:height="{gapBlock.height}px"
+              data-testid="timeline-run-load-error"
             >
-              <PayloadSummary
-                value={selectedEventGroup.eventGroupLabel.label}
-                fallback={selectedEventGroup.displayName}
-                class="min-w-0 max-w-full whitespace-normal break-words"
-              />
-              {#if eventGroupDuration}
-                <span
-                  data-testid="selected-event-group-duration"
-                  class="flex shrink-0 items-center gap-1"
-                >
-                  <IconClock />
-                  {eventGroupDuration}
-                </span>
-              {/if}
-              {#each eventGroupStatusBadges as badge (badge.key)}
-                <Badge
-                  text={badge.label}
-                  colorScheme={badge.colorScheme}
-                  class="shrink-0"
-                />
-              {/each}
-              <span class="shrink-0 text-secondary">
-                {translate('workflows.event-group-event-count', {
-                  count: selectedEventGroup.eventCount,
-                })}
-              </span>
+              <IconWarning />{translate('workflows.couldnt-load-events')}
             </div>
-            <Button
-              data-testid="close-event-group"
-              colorScheme="ghost"
-              size="xs"
-              class="m-1"
-              TrailingIcon={IconClose}
-              onclick={closeEventGroup}
-            >
-              {translate('common.close')}
-            </Button>
-          </div>
-        {/if}
+          {/if}
+        {/each}
 
-        {#if loading && pendingGroupCount > 0}
-          {@const rectY = getPendingBlockY({
-            descStart,
-            filteredGroupsLength: filteredLazyGroups.length,
-            reverseSort,
-          })}
-          {@const rectH = pendingGroupCount * ROW_HEIGHT + RADIUS}
-          <div
-            class="absolute animate-pulse rounded bg-surface-tertiary"
-            style:left="{GUTTER}px"
-            style:top="{rectY}px"
-            style:width="{canvasWidth - GUTTER * 2}px"
-            style:height="{rectH}px"
-          ></div>
-        {/if}
-
-        <!-- Last child so it paints above rows; onHeight feeds shiftFor. -->
-        {#if !readOnly && activeGroup}
-          {@const panelY =
-            getY(activeIdx) + eventGroupShiftFor(activeIdx) + 1.33 * RADIUS}
+        <!-- Last child so it paints above rows. -->
+        {#if !readOnly && activeGroup && activeRun && layout.panelTop !== null}
           <GroupDetailsRow
-            y={panelY}
+            y={layout.panelTop}
             group={activeGroup}
             {canvasWidth}
-            {workflowExecutionIdentity}
-            {workflow}
+            workflowExecutionIdentity={activeRun.identity}
+            workflow={activeRun.workflow}
             {activityActions}
             onClose={closeGroup}
-            {endTime}
-            onHeight={(height) => {
+            endTime={activeRun.workflow.endTime || endTime}
+            onHeightChange={(height) => {
               panelHeight = height;
             }}
           />

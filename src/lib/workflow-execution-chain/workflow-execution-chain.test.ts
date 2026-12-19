@@ -76,6 +76,9 @@ class FakeController {
 
   private _loadHistory(): Promise<void> {
     this.error = null;
+    if (this._server.firstEventOnLoad) {
+      this._callbacks.onFirstEvent();
+    }
     if (!this._server.holdLoads) {
       this._settle(this._server.loadErrors.get(this.identity.runId));
       return Promise.resolve();
@@ -176,6 +179,7 @@ class FakeServer {
   currentRunId = '';
   controllers = new Map<string, FakeController>();
   holdLoads = false;
+  firstEventOnLoad = false;
   loadErrors = new Map<string, unknown>();
   closeEvents = new Map<string, HistoryEvent>();
 
@@ -792,38 +796,6 @@ describe('WorkflowExecutionChain', () => {
       expect(controllerIds()).toEqual(['run-3', 'run-2']);
     });
 
-    it('prioritizeRun starts a queued Run at once and gates the queue on it', async () => {
-      server.holdLoads = true;
-      server.addChain(runIds(4));
-      const chain = track(await loadChain(server));
-      server.controllers.get('run-4')!.firstEvent();
-      await settle();
-
-      chain.prioritizeRun('run-1');
-      await settle();
-      expect(controllerIds()).toEqual(['run-4', 'run-3', 'run-1']);
-
-      await finishLoad('run-3');
-      expect(server.controllers.has('run-2')).toBe(false);
-
-      server.controllers.get('run-1')!.firstEvent();
-      await settle();
-      expect(server.controllers.has('run-2')).toBe(true);
-    });
-
-    it('starts a prioritized Run as soon as the walk reaches it', async () => {
-      server.holdLoads = true;
-      server.addChain(runIds(3));
-      const chain = createChain(server);
-      track(chain);
-      chain.prioritizeRun('run-1');
-      void chain.load();
-      await settle();
-
-      expect(controllerIds()).toEqual(['run-3', 'run-1']);
-      expect(chain.cardLoads.get('run-2')).toEqual({ status: 'queued' });
-    });
-
     it('never makes hops wait on the queue', async () => {
       server.holdLoads = true;
       server.addChain(runIds(4));
@@ -970,7 +942,114 @@ describe('WorkflowExecutionChain', () => {
       expect(chain.cardLoads.get('run-2')).toEqual({ status: 'loaded' });
     });
 
+    describe('range loading', () => {
+      it('loads range Runs newest first, two at a time, with the Latest Run outside the limit', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(8));
+        const chain = track(await loadChain(server));
+
+        chain.prioritizeRange(['run-4', 'run-5', 'run-6', 'run-7', 'run-8']);
+        await settle();
+        expect(controllerIds()).toEqual(['run-8', 'run-7', 'run-6']);
+
+        await finishLoad('run-7');
+        expect(controllerIds()).toEqual(['run-8', 'run-7', 'run-6', 'run-5']);
+
+        await finishLoad('run-6');
+        expect(controllerIds()).toEqual([
+          'run-8',
+          'run-7',
+          'run-6',
+          'run-5',
+          'run-4',
+        ]);
+        expect(chain.cardLoads.get('run-3')).toEqual({ status: 'queued' });
+      });
+
+      it('gives a queued range Run a loading timeline Run that reads its history once it loads', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(8));
+        const chain = track(await loadChain(server));
+
+        chain.prioritizeRange(['run-4', 'run-5', 'run-6', 'run-7', 'run-8']);
+        await settle();
+
+        const timelineRun = chain.timelineRunOf('run-4');
+        expect(chain.cardLoads.get('run-4')).toEqual({ status: 'queued' });
+        expect(timelineRun?.status.kind).toBe('loading');
+        expect(timelineRun?.history.lazyGroupsWithoutWorkflowTasks).toEqual([]);
+
+        await finishLoad('run-7');
+        await finishLoad('run-6');
+        await finishLoad('run-5');
+
+        expect(chain.cardLoads.get('run-4')).toEqual({ status: 'loading' });
+        expect(chain.timelineRunOf('run-4')).toBe(timelineRun);
+        expect(timelineRun?.history).toBe(
+          server.controllers.get('run-4')!.history,
+        );
+      });
+
+      it('holds the background until every range Run shows something', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(8));
+        const chain = track(await loadChain(server));
+
+        chain.prioritizeRange(['run-6', 'run-7', 'run-8']);
+        server.controllers.get('run-8')!.firstEvent();
+        server.controllers.get('run-7')!.firstEvent();
+        await settle();
+        expect(server.controllers.has('run-5')).toBe(false);
+
+        await finishLoad('run-6');
+        expect(server.controllers.has('run-5')).toBe(true);
+      });
+
+      it('moves a waiting Run back to the background when it leaves the range', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(8));
+        const chain = track(await loadChain(server));
+        chain.prioritizeRange(['run-3', 'run-4', 'run-5']);
+        await settle();
+        expect(controllerIds()).toEqual(['run-8', 'run-5', 'run-4']);
+
+        chain.prioritizeRange(['run-8']);
+        await finishLoad('run-5');
+
+        expect(server.controllers.has('run-3')).toBe(false);
+        expect(chain.cardLoads.get('run-3')).toEqual({ status: 'queued' });
+      });
+
+      it('gates the queue on the Latest Run again once the range returns to it', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(4));
+        const chain = track(await loadChain(server));
+        chain.prioritizeRange(['run-1']);
+        await settle();
+
+        chain.prioritizeRange(['run-4']);
+        server.controllers.get('run-4')!.firstEvent();
+        await settle();
+
+        expect(server.controllers.has('run-3')).toBe(true);
+      });
+
+      it('starts a range Run as soon as the walk reaches it', async () => {
+        server.holdLoads = true;
+        server.addChain(runIds(5));
+        const chain = createChain(server);
+        track(chain);
+        chain.prioritizeRange(['run-2', 'run-3']);
+        void chain.load();
+        await settle();
+
+        expect(controllerIds()).toEqual(['run-5', 'run-3', 'run-2']);
+        expect(chain.cardLoads.get('run-4')).toEqual({ status: 'queued' });
+      });
+    });
+
     describe('closed Run history', () => {
+      const CLOSED_RUN_HISTORY_LIMIT = 10;
       const closedRunIds = runIds(21);
       const releasedRunIds = () =>
         closedRunIds.filter(
@@ -1013,11 +1092,11 @@ describe('WorkflowExecutionChain', () => {
         );
       });
 
-      it('loads a released Run again when it is pinned', async () => {
+      it('loads a released Run again when it enters the range', async () => {
         const chain = await loadTwentyCards();
         const released = server.controllers.get('run-3')!;
 
-        chain.prioritizeRun('run-3');
+        chain.prioritizeRange(['run-3']);
         await settle();
 
         const reloaded = server.controllers.get('run-3')!;
@@ -1026,20 +1105,101 @@ describe('WorkflowExecutionChain', () => {
         expect(chain.controllers.has('run-3')).toBe(true);
       });
 
-      it('keeps a Run that was pinned over the least recently used', async () => {
+      it("reads a released Run's new history when it loads again", async () => {
+        const chain = await loadTwentyCards();
+        const timelineRun = chain.timelineRunOf('run-3');
+        expect(timelineRun?.status.kind).toBe('loading');
+        expect(timelineRun?.history.lazyGroupsWithoutWorkflowTasks).toEqual([]);
+
+        chain.prioritizeRange(['run-3']);
+        await settle();
+
+        expect(chain.timelineRunOf('run-3')).toBe(timelineRun);
+        expect(timelineRun?.history).toBe(
+          server.controllers.get('run-3')!.history,
+        );
+        expect(timelineRun?.workflow).toBe(
+          chain.runs.find((run) => run.runId === 'run-3')?.workflow,
+        );
+      });
+
+      it('holds the background while released range Runs wait to load', async () => {
+        const chain = await loadTwentyCards();
+        server.holdLoads = true;
+
+        chain.prioritizeRange(['run-3', 'run-4', 'run-5']);
+        await chain.loadOlder();
+        server.controllers.get('run-5')!.firstEvent();
+        server.controllers.get('run-4')!.firstEvent();
+        await settle();
+
+        expect(chain.controllers.has('run-3')).toBe(false);
+        expect(server.controllers.has('run-2')).toBe(false);
+      });
+
+      it('holds the background until a reloading Run shows its new history', async () => {
+        server.firstEventOnLoad = true;
+        const chain = await loadTwentyCards();
+        server.firstEventOnLoad = false;
+        server.holdLoads = true;
+
+        chain.prioritizeRange(['run-3']);
+        await chain.loadOlder();
+        await settle();
+        expect(server.controllers.has('run-2')).toBe(false);
+
+        server.controllers.get('run-3')!.firstEvent();
+        await settle();
+        expect(server.controllers.has('run-2')).toBe(true);
+      });
+
+      it('does not reload a released Run that leaves the range before it loads', async () => {
+        const chain = await loadTwentyCards();
+        const released = server.controllers.get('run-3')!;
+        server.holdLoads = true;
+
+        chain.prioritizeRange(['run-3', 'run-4', 'run-5']);
+        await settle();
+        chain.prioritizeRange(['run-22']);
+        await finishLoad('run-5');
+
+        expect(server.controllers.get('run-3')).toBe(released);
+        expect(chain.controllers.has('run-3')).toBe(false);
+        expect(chain.cardLoadOf('run-3')).toEqual({ status: 'loaded' });
+      });
+
+      it('keeps a Run that was in the range over the least recently used', async () => {
         const chain = await loadTwentyCards();
 
-        chain.prioritizeRun('run-3');
+        chain.prioritizeRange(['run-3']);
         await settle();
-        chain.prioritizeRun(null);
+        chain.prioritizeRange(['run-22']);
         await settle();
 
         expect(keptRunIds(chain)).toEqual(['run-3', ...runIds(21).slice(12)]);
       });
 
-      it('never releases the pinned or Latest Run, or an open Run', async () => {
+      it('keeps every Run of a range larger than the limit, reloading released ones', async () => {
+        const chain = await loadTwentyCards();
+        const rangeRunIds = closedRunIds.slice(2);
+
+        chain.prioritizeRange(rangeRunIds);
+        await settle();
+
+        expect(keptRunIds(chain)).toEqual(rangeRunIds);
+        for (const runId of rangeRunIds) {
+          expect(chain.cardLoadOf(runId)).toEqual({ status: 'loaded' });
+        }
+
+        chain.prioritizeRange(['run-22']);
+        await settle();
+
+        expect(keptRunIds(chain)).toHaveLength(CLOSED_RUN_HISTORY_LIMIT);
+      });
+
+      it('never releases a range Run or the Latest Run, or an open Run', async () => {
         const chain = await loadTwentyCards({ openLatest: true });
-        chain.prioritizeRun('run-3');
+        chain.prioritizeRange(['run-3']);
         await settle();
 
         expect(chain.controllers.has('run-3')).toBe(true);
@@ -1363,10 +1523,10 @@ describe('WorkflowExecutionChain', () => {
       expect(server.describeCalls('run-1')).toBe(initial + 1);
     });
 
-    it('keeps refreshing through running → paused → running while pinned elsewhere', async () => {
+    it('keeps refreshing through running → paused → running while the range is elsewhere', async () => {
       server.addChain(['run-1', 'run-2']);
       const chain = track(await loadChain(server));
-      chain.prioritizeRun('run-1');
+      chain.prioritizeRange(['run-1']);
       const controller = server.controllers.get('run-2')!;
 
       const paused = setLatestWorkflow('run-2', { isPaused: true });
@@ -1768,22 +1928,6 @@ describe('WorkflowExecutionChain', () => {
 
       expect(chain.pendingSuccessorRunId).toBeNull();
       expect(chain.failedSuccessorRunId).toBe('run-2');
-    });
-  });
-
-  describe('prioritizeRun(null)', () => {
-    it('gates the queue on the Latest Run again', async () => {
-      server.holdLoads = true;
-      server.addChain(runIds(4));
-      const chain = track(await loadChain(server));
-      chain.prioritizeRun('run-1');
-      await settle();
-
-      chain.prioritizeRun(null);
-      server.controllers.get('run-4')!.firstEvent();
-      await settle();
-
-      expect(server.controllers.has('run-3')).toBe(true);
     });
   });
 

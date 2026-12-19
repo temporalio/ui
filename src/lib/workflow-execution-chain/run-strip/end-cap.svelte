@@ -11,7 +11,7 @@
     label: string;
     disabled: boolean;
     busy?: boolean;
-    onclick: () => void;
+    onclick: (event: MouseEvent) => void;
     children: Snippet;
   }
 

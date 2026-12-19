@@ -27,7 +27,7 @@ type PaginatedOptions<T> = PaginationCallbacks<T> & {
  */
 
 export const paginated = async <T extends WithNextPageToken>(
-  fn: (token?: NextPageToken) => Promise<T>,
+  fn: (token?: NextPageToken) => Promise<T | undefined>,
   {
     onStart,
     onUpdate,
@@ -56,6 +56,7 @@ export const paginated = async <T extends WithNextPageToken>(
         onStart,
         onUpdate,
         onComplete,
+        onError,
         token: nextPageToken,
         previousProps: mergedProps,
       });

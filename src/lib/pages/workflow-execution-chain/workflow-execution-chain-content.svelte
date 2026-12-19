@@ -11,11 +11,11 @@
   import ToggleButtons from '$lib/holocene/toggle-button/toggle-buttons.svelte';
   import { translate } from '$lib/i18n/translate';
   import { IconDownload } from '$lib/io/icon';
-  import WorkflowHistoryProvider from '$lib/layouts/workflow-history-provider.svelte';
   import { allEventTypeOptions } from '$lib/models/event-history/get-event-categorization';
   import {
     collapseIdleTime,
     type EventSortOrder,
+    showTimelineEventGroups,
   } from '$lib/stores/event-view';
   import type { EventTypeFilterChange } from '$lib/types/events';
   import {
@@ -27,6 +27,7 @@
   import ChainHeader from '$lib/workflow-execution-chain/chain-header.svelte';
   import ChainMismatchWarning from '$lib/workflow-execution-chain/chain-mismatch-warning.svelte';
   import ChainSkeleton from '$lib/workflow-execution-chain/chain-skeleton.svelte';
+  import { RunRangeSelection } from '$lib/workflow-execution-chain/run-range-selection.svelte';
   import { RunStrip } from '$lib/workflow-execution-chain/run-strip';
   import WorkflowChainError from '$lib/workflow-execution-chain/workflow-chain-error.svelte';
   import { WorkflowExecutionChain } from '$lib/workflow-execution-chain/workflow-execution-chain.svelte';
@@ -45,6 +46,8 @@
     // do anything handling of identity change
     untrack(() => ({ namespace, workflowId, firstRunId })),
   );
+
+  const selection = new RunRangeSelection(chain);
 
   $effect(function loadChain() {
     let mounted = true;
@@ -69,6 +72,7 @@
 
     return function disposeChain() {
       mounted = false;
+      selection.dispose();
       chain.dispose();
     };
   });
@@ -97,29 +101,13 @@
     );
   };
 
-  let pinnedRunId = $state<string | null>(null);
-  const live = $derived(pinnedRunId === null);
-  const selectedRunId = $derived(pinnedRunId ?? chain.latestRunId);
-
-  const pin = (runId: string | null) => {
-    pinnedRunId = runId;
-    chain.prioritizeRun(runId);
-  };
-
-  const onSelect = (runId: string) => {
-    pin(runId === chain.latestRunId ? null : runId);
-  };
-
-  const onJumpToLive = () => {
-    pin(null);
-  };
-
-  const selectedRun = $derived(
-    chain.runs.find((run) => run.runId === selectedRunId),
+  const timelineRuns = $derived(
+    selection.runIds.flatMap((runId) => chain.timelineRunOf(runId) ?? []),
   );
-  const selectedController = $derived(
-    selectedRunId ? chain.controllers.get(selectedRunId) : undefined,
-  );
+
+  const onEventGroupsVisibleChange = (eventGroupsVisible: boolean) => {
+    void showTimelineEventGroups.save(eventGroupsVisible);
+  };
 
   let showDownloadPrompt = $state(false);
 </script>
@@ -138,14 +126,13 @@
     <ChainHeader {chain} />
     {#if chain.runs.length === 0}
       <ChainSkeleton />
-    {:else}
-      <RunStrip {chain} {selectedRunId} {live} {onSelect} {onJumpToLive} />
+    {:else if selection.range}
+      <RunStrip {chain} {selection} range={selection.range} />
     {/if}
-    {#if selectedRun && selectedController}
-      <WorkflowHistoryProvider controller={selectedController}>
+    {#if timelineRuns.length > 0}
+      {#key selection.generation}
         <WorkflowTimeline
-          {namespace}
-          workflow={selectedRun.workflow}
+          runs={timelineRuns}
           sort={filterParams.sort}
           {onSortChange}
           collapseIdleTime={$collapseIdleTime === 'on'}
@@ -153,6 +140,9 @@
           {eventTypes}
           failedOrPendingOnly={filterParams.statusFilter}
           {onEventTypeFilterChange}
+          eventGroupKeys={filterParams.eventGroups}
+          eventGroupsVisiblePreference={$showTimelineEventGroups}
+          {onEventGroupsVisibleChange}
         >
           {#snippet controls()}
             <ToggleButtons>
@@ -168,12 +158,12 @@
             </ToggleButtons>
           {/snippet}
         </WorkflowTimeline>
-      </WorkflowHistoryProvider>
+      {/key}
       <DownloadEventHistoryModal
         bind:open={showDownloadPrompt}
         {namespace}
         {workflowId}
-        runId={selectedRun.runId}
+        runIds={selection.runIds}
       />
     {:else if chain.runs.length > 0}
       <Skeleton class="h-96 rounded-lg" />
