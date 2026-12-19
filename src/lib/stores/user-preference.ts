@@ -7,6 +7,12 @@ import { persistStore } from './persist-store';
 export const USER_PREFERENCE_KEYS = [
   'showTimelineEventGroups',
   'expandWorkflowDetailsInputAndResultPayloads',
+  'workflowsTableColumns',
+  'schedulesTableColumns',
+  'activitiesTableColumns',
+  'deploymentsTableColumns',
+  'nexusOperationsTableColumns',
+  'namespacesTableColumns',
 ] as const satisfies readonly string[];
 
 export type UserPreferenceKey = (typeof USER_PREFERENCE_KEYS)[number];

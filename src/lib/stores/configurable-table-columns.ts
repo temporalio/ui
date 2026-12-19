@@ -1,10 +1,14 @@
-import { derived, type Readable, type Writable } from 'svelte/store';
+import { derived, type Readable } from 'svelte/store';
 
 import type { Settings } from '$lib/types/global';
 import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
 
-import { persistStore } from './persist-store';
 import { customSearchAttributes } from './search-attributes';
+import {
+  createUserPreference,
+  type UserPreference,
+  type UserPreferenceKey,
+} from './user-preference';
 
 export const WorkflowHeaderLabels = [
   'Status',
@@ -248,19 +252,24 @@ const DEFAULT_AVAILABLE_NAMESPACES_COLUMNS: ConfigurableTableHeader[] = [
   { label: 'ID' },
 ];
 
-export const persistedWorkflowTableColumns = persistStore<State>(
+const createTableColumnsPreference = (
+  key: UserPreferenceKey,
+  legacyKey: string,
+) => createUserPreference<State>(key, {}, { legacyKey });
+
+export const persistedWorkflowsTableColumns = createTableColumnsPreference(
+  'workflowsTableColumns',
   'namespace-workflow-table-columns',
-  {},
 );
 
-export const persistedSchedulesTableColumns = persistStore<State>(
+export const persistedSchedulesTableColumns = createTableColumnsPreference(
+  'schedulesTableColumns',
   'namespace-schedules-table-columns',
-  {},
 );
 
-export const persistedActivitiesTableColumns = persistStore<State>(
+export const persistedActivitiesTableColumns = createTableColumnsPreference(
+  'activitiesTableColumns',
   'namespace-activities-table-columns',
-  {},
 );
 
 export const migrateColumnLabels =
@@ -298,19 +307,20 @@ export const migrateColumnLabels =
     return didChange ? migrated : state;
   };
 
-export const persistedDeploymentsTableColumns = persistStore<State>(
+export const persistedDeploymentsTableColumns = createTableColumnsPreference(
+  'deploymentsTableColumns',
   'namespace-deployment-table-columns',
-  {},
 );
 
-export const persistedNexusOperationsTableColumns = persistStore<State>(
-  'namespace-nexus-operations-table-columns',
-  {},
-);
+export const persistedNexusOperationsTableColumns =
+  createTableColumnsPreference(
+    'nexusOperationsTableColumns',
+    'namespace-nexus-operations-table-columns',
+  );
 
-export const persistedNamespacesTableColumns = persistStore<State>(
+export const persistedNamespacesTableColumns = createTableColumnsPreference(
+  'namespacesTableColumns',
   'namespaces-table-columns',
-  {},
 );
 
 const columnsOrDefault = (
@@ -494,10 +504,12 @@ const reducer = (action: Action, state: State): State => {
   }
 };
 
-const getPersistedColumns = (table: ConfigurableTableType): Writable<State> => {
+const getPersistedColumns = (
+  table: ConfigurableTableType,
+): UserPreference<State> => {
   switch (table) {
     case TABLE_TYPE.WORKFLOWS:
-      return persistedWorkflowTableColumns;
+      return persistedWorkflowsTableColumns;
     case TABLE_TYPE.SCHEDULES:
       return persistedSchedulesTableColumns;
     case TABLE_TYPE.ACTIVITIES:
