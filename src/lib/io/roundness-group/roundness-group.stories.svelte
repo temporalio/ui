@@ -7,12 +7,11 @@
   import RoundnessGroup from './roundness-group.svelte';
 
   const { Story } = defineMeta({
-    title: 'IO/Components/Roundness Group',
+    title: 'Components/Roundness Group',
     tags: ['autodocs'],
     component: RoundnessGroup,
     args: {
       roundness: 'full',
-      roundnessTarget: 'children',
       innerBorderHandling: 'collapse',
     },
     argTypes: {
@@ -20,13 +19,9 @@
         control: 'select',
         options: ['none', 'sm', 'base', 'lg', 'full'],
       },
-      roundnessTarget: {
-        control: 'select',
-        options: ['children', 'wrapper'],
-      },
       innerBorderHandling: {
         control: 'select',
-        options: ['none', 'erase', 'collapse'],
+        options: ['none', 'collapse'],
       },
       children: {
         control: false,
@@ -35,6 +30,7 @@
     },
     parameters: {
       docs: {
+        group: 'Foundations',
         description: {
           component:
             'A layout primitive that coordinates the corners and borders of adjoining segments.',

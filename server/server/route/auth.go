@@ -46,9 +46,32 @@ import (
 
 // validateReturnURL checks that the returnURL is either a relative path, same-host,
 // or belongs to one of the configured CORS allowed origins.
+//
+// The check is on what a browser will do with the URL, which is not always
+// what url.Parse reports:
+//   - browsers read "\" as "/" in the scheme, host and path of http(s) URLs,
+//     so "/\evil.com" is "//evil.com" to them though url.Parse sees no host;
+//   - browsers treat any run of slashes after the scheme as "//", so
+//     "///evil.com" goes to evil.com though url.Parse reads it as a path;
+//   - browsers and Go trim spaces around a Location value, so " //evil.com"
+//     becomes "//evil.com";
+//   - a scheme with no "//" ("https:evil.com", "javascript:...") parses as
+//     an opaque URL with no host.
 func validateReturnURL(returnURL string, allowedOrigins []string, requestHost string) error {
 	if returnURL == "" {
 		return nil
+	}
+
+	if strings.TrimSpace(returnURL) != returnURL {
+		return errors.New("invalid returnUrl: leading or trailing space")
+	}
+
+	// A backslash only changes how the browser reads the URL before the query
+	// or fragment, and the frontend sends query strings that can contain one.
+	head, _, _ := strings.Cut(returnURL, "?")
+	head, _, _ = strings.Cut(head, "#")
+	if strings.Contains(head, `\`) {
+		return errors.New("invalid returnUrl: backslash not allowed")
 	}
 
 	u, err := url.Parse(returnURL)
@@ -56,8 +79,24 @@ func validateReturnURL(returnURL string, allowedOrigins []string, requestHost st
 		return fmt.Errorf("invalid returnUrl: %w", err)
 	}
 
-	// Allow relative URLs (no host) or same-host redirects
-	if u.Host == "" || u.Host == requestHost {
+	if u.Opaque != "" || u.User != nil {
+		return errors.New("invalid returnUrl")
+	}
+
+	// Allow relative paths, but not ones starting with "//": with two slashes
+	// url.Parse finds a host, and with three or more the browser does.
+	if u.Scheme == "" && u.Host == "" {
+		if strings.HasPrefix(returnURL, "//") {
+			return errors.New("invalid returnUrl")
+		}
+		return nil
+	}
+
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("invalid returnUrl scheme %q", u.Scheme)
+	}
+
+	if u.Host == requestHost {
 		return nil
 	}
 
@@ -70,6 +109,48 @@ func validateReturnURL(returnURL string, allowedOrigins []string, requestHost st
 	}
 
 	return fmt.Errorf("returnUrl host %s not in allowed origins", u.Host)
+}
+
+// callbackReturnURL is where the login callback sends the user. The return URL
+// comes back from the client in a callback cookie, which is not signed, so it is
+// validated again here, against the callback's own host and the allowed
+// origins only, and replaced with "/" when it fails.
+func callbackReturnURL(returnURL string, allowedOrigins []string, callbackHost string) string {
+	if returnURL == "" {
+		return "/"
+	}
+
+	if err := validateReturnURL(returnURL, allowedOrigins, callbackHost); err != nil {
+		log.Printf("[Auth] Ignoring returnUrl from callback cookie: %v", err)
+		return "/"
+	}
+
+	return returnURL
+}
+
+// sameHostReturnPath turns a return URL that points at this request's host
+// into a relative path. The login cookies are set on the host that serves the
+// callback, which can be another name for this server (such as 127.0.0.1 and
+// localhost), so the user should come back to the same path on that host.
+// Other return URLs are left as they are.
+func sameHostReturnPath(returnURL string, requestHost string) string {
+	u, err := url.Parse(returnURL)
+	if err != nil || u.Host == "" || u.Host != requestHost {
+		return returnURL
+	}
+
+	rel := (&url.URL{
+		Path:        u.Path,
+		RawPath:     u.RawPath,
+		RawQuery:    u.RawQuery,
+		Fragment:    u.Fragment,
+		RawFragment: u.RawFragment,
+	}).String()
+	if rel == "" || !strings.HasPrefix(rel, "/") || validateReturnURL(rel, nil, requestHost) != nil {
+		return "/"
+	}
+
+	return rel
 }
 
 // SetAuthRoutes sets routes used by auth
@@ -164,6 +245,7 @@ func authenticate(config *oauth2.Config, options map[string]interface{}, allowed
 		if err := validateReturnURL(returnURL, allowedOrigins, c.Request().Host); err != nil {
 			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}
+		returnURL = sameHostReturnPath(returnURL, c.Request().Host)
 		nonce, err := newNonce(returnURL)
 		if err != nil {
 			return echo.NewHTTPError(http.StatusInternalServerError, err)
@@ -405,12 +487,7 @@ func returnURLDigest(returnURL string) string {
 // none, it does not match the nonce, or it is not an allowed destination.
 // It must only be called once the nonce cookie has been checked against the ID token.
 func returnURLFromRequest(c echo.Context, allowedOrigins []string) string {
-	returnURL := boundReturnURL(c)
-	if returnURL == "" || validateReturnURL(returnURL, allowedOrigins, c.Request().Host) != nil {
-		return "/"
-	}
-
-	return returnURL
+	return callbackReturnURL(boundReturnURL(c), allowedOrigins, c.Request().Host)
 }
 
 // boundReturnURL reads the return URL covered by the nonce cookie. Logins started

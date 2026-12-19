@@ -220,6 +220,7 @@
 
 <ConfigurableTableHeadersDrawer
   {availableColumns}
+  {namespace}
   bind:open={customizationDrawerOpen}
   table={TABLE_TYPE.DEPLOYMENTS}
   title={translate('deployments.deployments')}

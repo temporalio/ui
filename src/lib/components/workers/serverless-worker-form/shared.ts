@@ -11,9 +11,11 @@ import {
   buildAgentCoreComputeConfig,
   buildGcpCloudRunComputeConfig,
   buildLambdaComputeConfig,
+  buildModalComputeConfig,
   decodeAgentCoreProviderDetails,
   decodeGcpCloudRunProviderDetails,
   decodeLambdaProviderDetails,
+  decodeModalProviderDetails,
   decodeScalerDetails,
 } from '$lib/services/deployments-service';
 import type {
@@ -22,9 +24,12 @@ import type {
 } from '$lib/types/deployments';
 
 import {
+  COMPUTE_PROVIDER_VALUES,
   COMPUTE_PROVIDERS,
+  computeProviderFromType,
   type ComputeProviderReleaseStage,
   type ComputeProviderValue,
+  unhandledProvider,
 } from './compute-providers';
 
 const scalingFields = {
@@ -76,7 +81,7 @@ const AGENT_CORE_ENDPOINT_ARN =
   /^arn:aws:bedrock-agentcore:[a-z0-9-]+:\d{12}:runtime\/[^/]+\/runtime-endpoint\/[^/]+$/;
 
 const providerFields = {
-  provider: z.enum(['lambda', 'agentcore', 'cloud-run']).default('lambda'),
+  provider: z.enum(COMPUTE_PROVIDER_VALUES),
   lambdaArn: z.string().default(''),
   agentCoreEndpointArn: z.string().default(''),
   iamRoleArn: z.string().default(''),
@@ -85,6 +90,11 @@ const providerFields = {
   gcpRegion: z.string().default(''),
   gcpWorkerPool: z.string().default(''),
   gcpServiceAccount: z.string().default(''),
+  modalAppName: z.string().default(''),
+  modalFunctionName: z.string().default(''),
+  modalEnvironment: z.string().default(''),
+  modalWorkspaceId: z.string().default(''),
+  modalAppVersion: z.string().default(''),
   minReplicas: z.number().int().min(0).max(2_147_483_647).default(0),
   maxReplicas: z.number().int().min(1).max(2_147_483_647).default(30),
   initialReplicas: z.number().int().min(0).max(2_147_483_647).default(0),
@@ -124,79 +134,141 @@ const validateProviderFields = (
   data: z.infer<z.ZodObject<typeof providerFields>>,
   ctx: z.RefinementCtx,
 ) => {
-  if (data.provider === 'agentcore') {
-    if (!data.agentCoreEndpointArn) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['agentCoreEndpointArn'],
-        message: 'Agent Runtime Endpoint ARN is required',
-      });
-    } else if (!AGENT_CORE_ENDPOINT_ARN.test(data.agentCoreEndpointArn)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['agentCoreEndpointArn'],
-        message: 'Invalid Agent Runtime Endpoint ARN format',
-      });
-    }
-    validateAwsAccessFields(data, ctx);
-  } else if (data.provider === 'lambda') {
-    if (!data.lambdaArn) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['lambdaArn'],
-        message: 'Lambda ARN is required',
-      });
-    } else if (
-      !/^arn:aws:lambda:[a-z0-9-]+:\d{12}:function:.+$/.test(data.lambdaArn)
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['lambdaArn'],
-        message: 'Invalid Lambda ARN format',
-      });
-    }
-    validateAwsAccessFields(data, ctx);
-  } else if (data.provider === 'cloud-run') {
-    if (!data.gcpProject)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['gcpProject'],
-        message: 'GCP Project ID is required',
-      });
-    if (!data.gcpRegion)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['gcpRegion'],
-        message: 'GCP Region is required',
-      });
-    if (!data.gcpWorkerPool)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['gcpWorkerPool'],
-        message: 'Worker Pool is required',
-      });
-    if (!data.gcpServiceAccount)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['gcpServiceAccount'],
-        message: 'Service Account is required',
-      });
-    if (data.minReplicas > data.maxReplicas)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['minReplicas'],
-        message: 'Min Replicas must be less than or equal to Max Replicas',
-      });
-    if (
-      data.initialReplicas < data.minReplicas ||
-      data.initialReplicas > data.maxReplicas
-    )
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['initialReplicas'],
-        message: 'Initial Replicas must be between Min and Max Replicas',
-      });
+  switch (data.provider) {
+    case 'agentcore':
+      validateAgentCoreFields(data, ctx);
+      return;
+    case 'lambda':
+      validateLambdaFields(data, ctx);
+      return;
+    case 'cloud-run':
+      validateCloudRunFields(data, ctx);
+      return;
+    case 'modal':
+      validateModalFields(data, ctx);
+      return;
+    default:
+      unhandledProvider(data.provider);
   }
+};
+
+type ProviderFieldValues = z.infer<z.ZodObject<typeof providerFields>>;
+
+const validateAgentCoreFields = (
+  data: ProviderFieldValues,
+  ctx: z.RefinementCtx,
+) => {
+  if (!data.agentCoreEndpointArn) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['agentCoreEndpointArn'],
+      message: 'Agent Runtime Endpoint ARN is required',
+    });
+  } else if (!AGENT_CORE_ENDPOINT_ARN.test(data.agentCoreEndpointArn)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['agentCoreEndpointArn'],
+      message: 'Invalid Agent Runtime Endpoint ARN format',
+    });
+  }
+  validateAwsAccessFields(data, ctx);
+};
+
+const validateLambdaFields = (
+  data: ProviderFieldValues,
+  ctx: z.RefinementCtx,
+) => {
+  if (!data.lambdaArn) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['lambdaArn'],
+      message: 'Lambda ARN is required',
+    });
+  } else if (
+    !/^arn:aws:lambda:[a-z0-9-]+:\d{12}:function:.+$/.test(data.lambdaArn)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['lambdaArn'],
+      message: 'Invalid Lambda ARN format',
+    });
+  }
+  validateAwsAccessFields(data, ctx);
+};
+
+const validateModalFields = (
+  data: ProviderFieldValues,
+  ctx: z.RefinementCtx,
+) => {
+  if (!data.modalAppName)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['modalAppName'],
+      message: 'App Name is required',
+    });
+  if (!data.modalFunctionName)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['modalFunctionName'],
+      message: 'Function Name is required',
+    });
+  if (!data.modalEnvironment)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['modalEnvironment'],
+      message: 'Environment is required',
+    });
+  if (data.modalAppVersion && !/^\d+$/.test(data.modalAppVersion))
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['modalAppVersion'],
+      message: 'Version must be a non-negative whole number',
+    });
+};
+
+const validateCloudRunFields = (
+  data: ProviderFieldValues,
+  ctx: z.RefinementCtx,
+) => {
+  if (!data.gcpProject)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['gcpProject'],
+      message: 'GCP Project ID is required',
+    });
+  if (!data.gcpRegion)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['gcpRegion'],
+      message: 'GCP Region is required',
+    });
+  if (!data.gcpWorkerPool)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['gcpWorkerPool'],
+      message: 'Worker Pool is required',
+    });
+  if (!data.gcpServiceAccount)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['gcpServiceAccount'],
+      message: 'Service Account is required',
+    });
+  if (data.minReplicas > data.maxReplicas)
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['minReplicas'],
+      message: 'Min Replicas must be less than or equal to Max Replicas',
+    });
+  if (
+    data.initialReplicas < data.minReplicas ||
+    data.initialReplicas > data.maxReplicas
+  )
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['initialReplicas'],
+      message: 'Initial Replicas must be between Min and Max Replicas',
+    });
 };
 
 const deploymentNameField = z
@@ -305,24 +377,6 @@ export const validateRegionValues = (
 export const buildComputeConfigFromForm = (
   data: ComputeFormValues,
 ): ComputeConfig => {
-  if (data.provider === 'cloud-run') {
-    return buildGcpCloudRunComputeConfig(
-      data.gcpProject,
-      data.gcpRegion,
-      data.gcpWorkerPool,
-      data.gcpServiceAccount,
-      {
-        minReplicas: data.minReplicas,
-        maxReplicas: data.maxReplicas,
-        initialReplicas: data.initialReplicas,
-        utilizationTarget: data.utilizationTarget,
-        scaleDownStabilizationMs: scaleDownStabilizationToMs(
-          data.scaleDownStabilization,
-        ),
-      },
-    );
-  }
-
   const invokeScaling = {
     roleExternalId: data.roleExternalId,
     scaleUpCooloffMs: data.scaleUpCooloffMs,
@@ -331,19 +385,47 @@ export const buildComputeConfigFromForm = (
     metricsPollIntervalMs: data.metricsPollIntervalMs,
   };
 
-  if (data.provider === 'agentcore') {
-    return buildAgentCoreComputeConfig(
-      data.agentCoreEndpointArn,
-      data.iamRoleArn,
-      invokeScaling,
-    );
+  switch (data.provider) {
+    case 'lambda':
+      return buildLambdaComputeConfig(
+        data.lambdaArn,
+        data.iamRoleArn,
+        invokeScaling,
+      );
+    case 'agentcore':
+      return buildAgentCoreComputeConfig(
+        data.agentCoreEndpointArn,
+        data.iamRoleArn,
+        invokeScaling,
+      );
+    case 'cloud-run':
+      return buildGcpCloudRunComputeConfig(
+        data.gcpProject,
+        data.gcpRegion,
+        data.gcpWorkerPool,
+        data.gcpServiceAccount,
+        {
+          minReplicas: data.minReplicas,
+          maxReplicas: data.maxReplicas,
+          initialReplicas: data.initialReplicas,
+          utilizationTarget: data.utilizationTarget,
+          scaleDownStabilizationMs: scaleDownStabilizationToMs(
+            data.scaleDownStabilization,
+          ),
+        },
+      );
+    case 'modal':
+      return buildModalComputeConfig(
+        data.modalAppName,
+        data.modalFunctionName,
+        data.modalEnvironment,
+        data.modalWorkspaceId,
+        data.modalAppVersion,
+        invokeScaling,
+      );
+    default:
+      return unhandledProvider(data.provider);
   }
-
-  return buildLambdaComputeConfig(
-    data.lambdaArn,
-    data.iamRoleArn,
-    invokeScaling,
-  );
 };
 
 /**
@@ -404,6 +486,7 @@ export const defaultReleaseStage: Record<
   lambda: COMPUTE_PROVIDERS.lambda.releaseStage,
   agentcore: COMPUTE_PROVIDERS.agentcore.releaseStage,
   'cloud-run': COMPUTE_PROVIDERS['cloud-run'].releaseStage,
+  modal: COMPUTE_PROVIDERS.modal.releaseStage,
 };
 
 interface InitialComputeProviderOptions {
@@ -411,84 +494,107 @@ interface InitialComputeProviderOptions {
   providers?: readonly ComputeProviderOption[];
 }
 
+const EVERY_PROVIDER: readonly ComputeProviderOption[] =
+  COMPUTE_PROVIDER_VALUES.map((value) => ({ value }));
+
+/**
+ * The provider a form starts on: the one asked for when it is offered, else
+ * the first one offered. Undefined when nothing is offered, so the page says
+ * so rather than showing a provider the Namespace cannot use.
+ */
 export const getInitialComputeProvider = ({
   provider,
-  providers,
-}: InitialComputeProviderOptions = {}): ComputeProviderValue => {
-  const configuredProvider = providers?.find(
-    (option) => option.value === provider,
-  );
-
-  if (
-    provider &&
-    (!providers || (configuredProvider && !configuredProvider.hidden))
-  ) {
-    return provider;
-  }
-
-  return (
-    providers?.find(({ disabled, hidden }) => !disabled && !hidden)?.value ??
-    'lambda'
-  );
+  providers = EVERY_PROVIDER,
+}: InitialComputeProviderOptions = {}): ComputeProviderValue | undefined => {
+  const requested = providers.find((option) => option.value === provider);
+  if (requested && !requested.hidden) return requested.value;
+  return providers.find(({ disabled, hidden }) => !disabled && !hidden)?.value;
 };
 
-interface TerraformTemplateValues {
-  externalId?: string;
-  lambdaArn?: string;
-  /** The Runtime Endpoint ARN, for the AgentCore module's list. */
-  agentCoreEndpointArn?: string;
-}
+export { interpolateTerraformTemplate } from './terraform-template';
 
-/** Rewrites a `key = [...]` list in an HCL snippet with the ARNs given. */
-const replaceArnList = (template: string, key: string, value?: string) => {
-  const arns = (value ?? '')
-    .split(',')
-    .map((arn) => arn.trim())
-    .filter(Boolean);
-
-  if (!arns.length) return template;
-
-  const entries = arns.map((arn) => `    "${arn}",`).join('\n');
-
-  return template.replace(
-    new RegExp(`(${key}\\s*=\\s*\\[)[^\\]]*(\\])`),
-    (_, open: string, close: string) => `${open}\n${entries}\n  ${close}`,
-  );
-};
-
-export const interpolateTerraformTemplate = (
-  template: string,
-  { externalId, lambdaArn, agentCoreEndpointArn }: TerraformTemplateValues,
-): string => {
-  let result = template;
-
-  if (externalId) {
-    result = result.replace(
-      /(external_id\s*=\s*)"[^"]*"/,
-      (_, assignment: string) => `${assignment}"${externalId}"`,
-    );
-  }
-
-  // Only one of these keys exists in a given snippet, so both run and the
-  // absent one is a no-op rather than the caller having to say which provider
-  // this template belongs to.
-  result = replaceArnList(result, 'lambda_function_arns', lambdaArn);
-  result = replaceArnList(result, 'agent_runtime_arns', agentCoreEndpointArn);
-
-  return result;
-};
-
-/** A form's starting values, as read from a saved scaling group. */
-export type ComputeInitialValues = {
-  provider?: ComputeProviderValue;
+/**
+ * The provider fields a compute form edits, as one object. Each consumer holds
+ * an object with these keys (a superforms store, or a per-region entry), and
+ * ComputeFields binds it with one `bind:values`.
+ */
+export type ComputeFieldValues = {
   lambdaArn: string;
-  agentCoreEndpointArn?: string;
+  agentCoreEndpointArn: string;
   iamRoleArn: string;
   roleExternalId: string;
+  gcpProject: string;
+  gcpRegion: string;
+  gcpWorkerPool: string;
+  gcpServiceAccount: string;
+  modalAppName: string;
+  modalFunctionName: string;
+  modalEnvironment: string;
+  modalWorkspaceId: string;
+  modalAppVersion: string;
+  minReplicas: number;
+  maxReplicas: number;
+  initialReplicas: number;
+  utilizationTarget: number;
+  scaleDownStabilization: string;
+  scaleUpCooloffMs?: number;
+  scaleUpBacklogThreshold?: number;
+  maxWorkerLifetimeMs?: number;
+  metricsPollIntervalMs?: number;
+};
+
+/** A read/write pair standing in for one field of a ComputeFieldValues. */
+export type FieldAccessor<T> = { get(): T; set(value: T): void };
+
+/**
+ * A values object that reads and writes `base`, except for the fields
+ * `overrides` names. The high availability form uses it: a replica's ARN is
+ * derived from the primary's until someone edits it, so a write must land on
+ * the override, not on the derived value.
+ */
+export const fieldValuesWith = (
+  base: ComputeFieldValues,
+  overrides: Partial<{
+    [K in keyof ComputeFieldValues]: FieldAccessor<ComputeFieldValues[K]>;
+  }>,
+): ComputeFieldValues => {
+  const target = {} as ComputeFieldValues;
+  const keys = Object.keys(base) as (keyof ComputeFieldValues)[];
+  const named = Object.keys(overrides) as (keyof ComputeFieldValues)[];
+  const record = base as Record<string, unknown>;
+  for (const key of new Set([...keys, ...named])) {
+    // Narrowed to one accessor: the mapped type makes `set` take the
+    // intersection of every field's type, which is never.
+    const override = overrides[key] as FieldAccessor<unknown> | undefined;
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get: () => (override ? override.get() : record[key]),
+      set: (value: unknown) => {
+        if (override) override.set(value);
+        else record[key] = value;
+      },
+    });
+  }
+  return target;
+};
+
+export type ComputeInitialValues = {
+  provider?: ComputeProviderValue;
+  // Every field is optional: a provider supplies only its own, so a saved
+  // Modal group carries no Lambda ARN and no role.
+  lambdaArn?: string;
+  agentCoreEndpointArn?: string;
+  iamRoleArn?: string;
+  roleExternalId?: string;
   gcpProject?: string;
   gcpRegion?: string;
   gcpWorkerPool?: string;
   gcpServiceAccount?: string;
+  modalAppName?: string;
+  modalFunctionName?: string;
+  modalEnvironment?: string;
+  modalWorkspaceId?: string;
+  modalAppVersion?: string;
   minReplicas?: number;
   maxReplicas?: number;
   initialReplicas?: number;
@@ -500,30 +606,110 @@ export type ComputeInitialValues = {
   metricsPollIntervalMs?: number;
 };
 
+type SavedProviderFields = Pick<
+  ComputeInitialValues,
+  | 'lambdaArn'
+  | 'agentCoreEndpointArn'
+  | 'iamRoleArn'
+  | 'roleExternalId'
+  | 'gcpProject'
+  | 'gcpRegion'
+  | 'gcpWorkerPool'
+  | 'gcpServiceAccount'
+  | 'modalAppName'
+  | 'modalFunctionName'
+  | 'modalEnvironment'
+  | 'modalWorkspaceId'
+  | 'modalAppVersion'
+>;
+
+const NO_PROVIDER_FIELDS: SavedProviderFields = {
+  lambdaArn: '',
+  agentCoreEndpointArn: '',
+  iamRoleArn: '',
+  roleExternalId: '',
+};
+
+/**
+ * The provider fields a saved group holds. The decoders read the API's
+ * provider type, so the group is given that type first: a group saved with
+ * the short name reads the same as one saved with the API name.
+ */
+const savedProviderFields = (
+  provider: ComputeProviderValue | undefined,
+  group: ComputeConfigScalingGroup | undefined,
+): SavedProviderFields => {
+  if (!provider || !group) return NO_PROVIDER_FIELDS;
+  const providerType = COMPUTE_PROVIDERS[provider].providerType;
+  const config: ComputeConfig = {
+    scalingGroups: {
+      group: {
+        ...group,
+        providerType,
+        provider: group.provider && { ...group.provider, type: providerType },
+      },
+    },
+  };
+  switch (provider) {
+    case 'lambda': {
+      const lambda = decodeLambdaProviderDetails(config);
+      return {
+        ...NO_PROVIDER_FIELDS,
+        lambdaArn: lambda.lambdaArn ?? '',
+        iamRoleArn: lambda.iamRoleArn ?? '',
+        roleExternalId: lambda.roleExternalId ?? '',
+      };
+    }
+    case 'agentcore': {
+      const agentCore = decodeAgentCoreProviderDetails(config);
+      return {
+        ...NO_PROVIDER_FIELDS,
+        agentCoreEndpointArn: agentCore.agentCoreEndpointArn ?? '',
+        iamRoleArn: agentCore.iamRoleArn ?? '',
+        roleExternalId: agentCore.roleExternalId ?? '',
+      };
+    }
+    case 'cloud-run': {
+      const gcp = decodeGcpCloudRunProviderDetails(config);
+      return {
+        ...NO_PROVIDER_FIELDS,
+        gcpProject: gcp.gcpProject,
+        gcpRegion: gcp.gcpRegion,
+        gcpWorkerPool: gcp.gcpWorkerPool,
+        gcpServiceAccount: gcp.gcpServiceAccount,
+      };
+    }
+    case 'modal': {
+      const modal = decodeModalProviderDetails(config);
+      return {
+        ...NO_PROVIDER_FIELDS,
+        modalAppName: modal.modalAppName ?? '',
+        modalFunctionName: modal.modalFunctionName ?? '',
+        modalEnvironment: modal.modalEnvironment ?? '',
+        modalWorkspaceId: modal.modalWorkspaceId ?? '',
+        modalAppVersion: modal.modalAppVersion ?? '',
+      };
+    }
+    default:
+      return unhandledProvider(provider);
+  }
+};
+
 /** Reads one saved scaling group back into a form's values. */
 export const formValuesFromGroup = (
   group: ComputeConfigScalingGroup | undefined,
 ): ComputeInitialValues => {
-  const config: ComputeConfig = { scalingGroups: group ? { group } : {} };
-  const lambda = decodeLambdaProviderDetails(config);
-  const agentCore = decodeAgentCoreProviderDetails(config);
-  const gcp = decodeGcpCloudRunProviderDetails(config);
-  const scaler = decodeScalerDetails(config);
+  // The group names its provider. With no group, or a provider this UI does
+  // not know, there is none: a page must not show another provider's fields.
+  const provider = computeProviderFromType(
+    group?.providerType ?? group?.provider?.type,
+  );
+  const scaler = decodeScalerDetails({
+    scalingGroups: group ? { group } : {},
+  });
   return {
-    // A saved provider decides which fields it filled.
-    provider: agentCore.agentCoreEndpointArn
-      ? 'agentcore'
-      : gcp.gcpWorkerPool
-        ? 'cloud-run'
-        : 'lambda',
-    lambdaArn: lambda.lambdaArn ?? '',
-    agentCoreEndpointArn: agentCore.agentCoreEndpointArn ?? '',
-    iamRoleArn: lambda.iamRoleArn ?? agentCore.iamRoleArn ?? '',
-    roleExternalId: lambda.roleExternalId ?? agentCore.roleExternalId ?? '',
-    gcpProject: gcp.gcpProject,
-    gcpRegion: gcp.gcpRegion,
-    gcpWorkerPool: gcp.gcpWorkerPool,
-    gcpServiceAccount: gcp.gcpServiceAccount,
+    provider,
+    ...savedProviderFields(provider, group),
     scaleUpCooloffMs: scaler.scaleUpCooloffMs,
     scaleUpBacklogThreshold: scaler.scaleUpBacklogThreshold,
     maxWorkerLifetimeMs: scaler.maxWorkerLifetimeMs,
@@ -537,4 +723,22 @@ export const formValuesFromGroup = (
         ? undefined
         : msToScaleDownStabilization(scaler.scaleDownStabilizationMs),
   };
+};
+
+/**
+ * The one provider every saved group of a Version uses. Undefined when there
+ * is no group, when a group's provider is one this UI does not know, or when
+ * the groups use different providers: a page cannot edit such a Version
+ * without saving one provider over another.
+ */
+export const savedComputeProvider = (
+  config: ComputeConfig | undefined,
+): ComputeProviderValue | undefined => {
+  const providers = Object.values(config?.scalingGroups ?? {}).map((group) =>
+    computeProviderFromType(group.providerType ?? group.provider?.type),
+  );
+  const [first] = providers;
+  return first && providers.every((provider) => provider === first)
+    ? first
+    : undefined;
 };

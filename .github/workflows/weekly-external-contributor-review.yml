@@ -60,7 +60,7 @@ jobs:
 
       - name: Upload external-contributor audit evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.artifact.outputs.name }}
           if-no-files-found: warn
@@ -83,7 +83,7 @@ jobs:
 
       - name: Download contributor audit evidence when available
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.audit.outputs.artifact_name }}
           path: evidence
@@ -122,7 +122,7 @@ jobs:
       - name: Post external-contributor digest
         # An unset value means the digest did not run, which is itself worth posting.
         if: steps.payload.outputs.actionable != 'false'
-        uses: slackapi/slack-github-action@45a88b9581bfab2566dc881e2cd66d334e621e2c # v3.0.3
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           method: chat.postMessage
           errors: true

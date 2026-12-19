@@ -69,6 +69,8 @@
     maxHeight?: string;
     class?: ClassNameValue;
     usePortal?: boolean;
+    closeOnScroll?: boolean;
+    keepMounted?: boolean;
     scrollContainer?: string;
   }
 
@@ -80,6 +82,8 @@
     menuElement = $bindable(null),
     maxHeight = 'max-h-[20rem]',
     usePortal = false,
+    closeOnScroll = false,
+    keepMounted = false,
     scrollContainer,
     children,
     ...rest
@@ -105,11 +109,17 @@
     $menuElementCtx = menuElement;
   });
 
+  const findAnchorElement = (menuId: string): HTMLElement | null =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>('[data-menu-anchor]'),
+    ).find((element) => element.dataset.menuAnchor === menuId) ?? null;
+
   $effect(function getAnchorElement() {
-    if (usePortal && id) {
-      anchorElement = document.querySelector<HTMLElement>(
-        `[data-menu-anchor="${id}"]`,
-      );
+    if (!usePortal || !id) return;
+    // Look the anchor up again on each open: a MenuButton inside a {#key}
+    // block is replaced, and the earlier anchor is no longer in the page.
+    if ($open || !anchorElement?.isConnected) {
+      anchorElement = findAnchorElement(id);
     }
   });
 
@@ -156,13 +166,15 @@
   </ul>
 {/snippet}
 
-{#if usePortal && anchorElement}
+{#if usePortal && (anchorElement || keepMounted)}
   <Portal
     anchor={anchorElement}
     open={$open}
+    {keepMounted}
     position={portalPosition}
     offset={{ y: 4 }}
     {scrollContainer}
+    onAncestorScroll={closeOnScroll ? () => ($open = false) : undefined}
   >
     {@render menu({
       _class: merge(sharedMenuStyles, textSize, maxHeight, className),

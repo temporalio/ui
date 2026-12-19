@@ -1,6 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-
   import PayloadCodeBlock, {
     type PayloadDownloadFilenameData,
   } from '$lib/components/payload/payload-code-block.svelte';
@@ -15,7 +13,6 @@
     title: string;
     maxHeight?: number;
     disableMaximize?: boolean;
-    titleSnippet?: Snippet;
     content?: Payloads | CompletionEventAttributes | Payload;
     isPending?: boolean;
     decoded?: DecodedPayloadState;
@@ -25,7 +22,6 @@
     title,
     maxHeight = 300,
     disableMaximize = false,
-    titleSnippet = defaultTitleSnippet,
     content,
     isPending = false,
     decoded,
@@ -37,14 +33,7 @@
   );
 </script>
 
-{#snippet defaultTitleSnippet()}
-  <h3 class="flex items-center gap-2 text-xs text-secondary">
-    {title}
-  </h3>
-{/snippet}
-
 <div class="flex w-full grow flex-col gap-2">
-  {@render titleSnippet()}
   {#if content && NexusInputRenderer}
     <NexusInputRenderer
       payload={content as Payload}

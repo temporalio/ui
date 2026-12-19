@@ -1,8 +1,6 @@
 <script lang="ts">
   import type { Readable } from 'svelte/store';
 
-  import { page } from '$app/state';
-
   import ConfigurableTableHeadersDrawer from '$lib/holocene/table/configurable-table-headers-drawer.svelte';
   import type { ConfigurableTableHeadersModel } from '$lib/holocene/table/configurable-table-headers-model';
   import { translate } from '$lib/i18n/translate';
@@ -11,29 +9,30 @@
     availableCustomSearchAttributeColumns,
     configurableTableColumns,
     type ConfigurableTableHeader,
-    type ConfigurableTableType,
     moveColumn,
+    type NamespaceScopedTableType,
     removeColumn,
     TABLE_TYPE,
   } from '$lib/stores/configurable-table-columns';
 
   interface Props {
     availableColumns: Readable<ConfigurableTableHeader[]>;
+    namespace: string;
     open: boolean;
-    table?: ConfigurableTableType;
+    table?: NamespaceScopedTableType;
     type?: string;
     title: string;
   }
 
   let {
     availableColumns,
+    namespace,
     open = $bindable(),
     table = TABLE_TYPE.WORKFLOWS,
     type,
     title,
   }: Props = $props();
 
-  const namespace = $derived(page.params.namespace);
   const columnsInUse = $derived(
     $configurableTableColumns?.[namespace]?.[table] ?? [],
   );

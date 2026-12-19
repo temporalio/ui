@@ -33,10 +33,6 @@ export const Strings = {
   'validation-name-required': 'Attribute name is required',
   'validation-names-unique': 'Attribute names must be unique',
 
-  // Development messages
-  'crud-not-implemented':
-    'CRUD operations will be implemented when SDK team adds endpoints',
-
   // Type labels
   'type-keyword': 'Keyword',
   'type-text': 'Text',

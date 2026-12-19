@@ -4,8 +4,9 @@
     createDecodedPayload,
     type DecodedPayloadState,
   } from '$lib/runes/decoded-payload.svelte';
-  import { fullEventHistory } from '$lib/stores/events';
+  import { expandWorkflowDetailsInputAndResultPayloads } from '$lib/stores/event-view';
   import { workflowRun } from '$lib/stores/workflow-run';
+  import type { WorkflowEvents } from '$lib/types/events';
   import { isParsedPayload } from '$lib/utilities/decode-payload';
   import {
     getWorkflowStartedCompletedAndTaskFailedEvents,
@@ -16,8 +17,10 @@
   import InputAndResultsPayload from './input-and-results-payload.svelte';
   import PayloadPreview from './payload-preview.svelte';
 
+  let { events }: { events: WorkflowEvents } = $props();
+
   const workflowEvents = $derived(
-    getWorkflowStartedCompletedAndTaskFailedEvents($fullEventHistory),
+    getWorkflowStartedCompletedAndTaskFailedEvents(events),
   );
   const isPending = $derived(
     $workflowRun.workflow?.isRunning ||
@@ -30,6 +33,12 @@
     workflowId: $workflowRun.workflow?.id ?? '',
     runId: $workflowRun.workflow?.runId ?? '',
   });
+
+  function toggleExpanded() {
+    void expandWorkflowDetailsInputAndResultPayloads.save(
+      !$expandWorkflowDetailsInputAndResultPayloads,
+    );
+  }
 </script>
 
 {#snippet previewContent(
@@ -60,7 +69,11 @@
   class="grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 lg:grid-cols-2"
   data-testid="input-and-result"
 >
-  <PayloadPreview title={translate('workflows.input')}>
+  <PayloadPreview
+    title={translate('workflows.input')}
+    expanded={$expandWorkflowDetailsInputAndResultPayloads}
+    onToggleExpanded={toggleExpanded}
+  >
     {#snippet preview()}{@render previewContent(
         workflowEvents.input,
         decodedInput.current,
@@ -79,7 +92,11 @@
       />
     {/snippet}
   </PayloadPreview>
-  <PayloadPreview title={translate('workflows.result')}>
+  <PayloadPreview
+    title={translate('workflows.result')}
+    expanded={$expandWorkflowDetailsInputAndResultPayloads}
+    onToggleExpanded={toggleExpanded}
+  >
     {#snippet preview()}{@render previewContent(
         workflowEvents.results,
         decodedResults.current,

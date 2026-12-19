@@ -277,6 +277,20 @@ export const routeForStandaloneNexusOperationMetadata = (
   return `${routeForStandaloneNexusOperationBase(parameters)}/metadata`;
 };
 
+export const routeForStandaloneNexusOperationCallbacks = ({
+  queryParams,
+  ...parameters
+}: NamespaceParameter & {
+  operationId: string;
+  runId: string;
+  queryParams?: Record<string, string>;
+}): ResolvedPathname => {
+  return toURL(
+    `${routeForStandaloneNexusOperationBase(parameters)}/callbacks`,
+    queryParams,
+  );
+};
+
 type StartWorkflowParameters = NamespaceParameter &
   Partial<{
     workflowId: string;
@@ -440,6 +454,18 @@ export const routeForWorkflow = ({
     ...parameters,
     ...(hasParams && { queryParams: params }),
   });
+};
+
+export const routeForWorkflowExecutionChain = ({
+  namespace,
+  workflow,
+  firstRunId,
+}: NamespaceParameter & {
+  workflow: string;
+  firstRunId: string;
+}): ResolvedPathname => {
+  const id = encodeURIForSvelte(workflow);
+  return `${routeForWorkflows({ namespace })}/${id}/chains/${firstRunId}`;
 };
 
 export const routeForWorkers = (

@@ -63,6 +63,7 @@
     const config = providerConfigFor(namespace);
     return {
       computeProviders: config.providers,
+      initialProvider: 'lambda' as const,
       gcpRegions: deployRegionsFor(config, 'cloud-run'),
       regions: computeRegionsFor(configuredRegions(config), 'lambda'),
     };

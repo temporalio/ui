@@ -2,7 +2,7 @@ import type { BrowserCatalogArtifact } from './types';
 
 export const catalogArtifact: BrowserCatalogArtifact = {
   sourceHash:
-    '86b8003beee09d3769829774e8b06e4140d05405e90e30bf3fbe06a28fa4b543',
+    'a202a8eba51f371e37307172b2192f697c50549522837db312c4a1104138e7bb',
   workspaces: [{ id: 'shared-workflows', controls: ['crash'] }],
   descriptors: [
     {
@@ -42,6 +42,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -88,6 +102,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -129,6 +157,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -184,6 +226,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -218,6 +274,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -231,6 +301,112 @@ export const catalogArtifact: BrowserCatalogArtifact = {
         namespace: 'default',
         taskQueue: 'ui-catalog',
         workflowType: 'childWorkflowTest',
+      },
+      source: { id: 'oss', label: 'OSS' },
+    },
+    {
+      id: 'execution-chain',
+      title: 'Execution chain',
+      description:
+        'Builds a Workflow Execution Chain of 14 Runs linked by continue-as-new and workflow retry, for testing the chain page.',
+      capabilityTags: [
+        'continue-as-new',
+        'retries',
+        'child-workflows',
+        'timers',
+      ],
+      expectedEvidence: [
+        'Fifteen Runs with the same Workflow ID using the defaults: 14 linked by continue-as-new, plus one retry of the Run at index 3.',
+        'Each Run has a retried activity, a failed activity, a timer and a child workflow.',
+        'Run lengths vary widely: each Run’s timer is the base timer times 1, 12, 3, 30, 1, 6, 20, repeating, so with the defaults the Run at index 3 waits 30 seconds and the Run at index 4 waits 1.',
+        'The Run at index 6 schedules about 300 extra activities.',
+        'The Run at index 9 schedules about 8,000 extra activities in batches of 1,000, for a history of about 24,000 events.',
+        'Sending the `proceed` signal ends the current Run’s signal wait early and adds a signal to it.',
+      ],
+      setupMarkdown:
+        'Run indexes count from 0 and are kept across retries, so a retried Run does not count twice toward the total. A Run listed in `runIndexesThatFailOnce` fails on its first attempt only; the default Retry Policy (`maximumAttempts: 2`) starts its retry.\n\nThese paths are manual only:\n\n- **Off-path Run**: reset a Run from its run page.\n- **Older chain**: start this example again with the same Workflow ID after the chain closes.\n- **Past retention**: walking back past the namespace retention period can’t be reproduced locally.',
+      input: {
+        defaultValue: {
+          totalRuns: 14,
+          baseTimerSeconds: 1,
+          runIndexesThatFailOnce: [3],
+          runIndexesWith300Activities: [6],
+          runIndexesWith8000Activities: [9],
+        },
+        schema: {
+          type: 'object',
+          properties: {
+            totalRuns: {
+              description: 'Number of Runs in the chain, not counting retries.',
+              type: 'integer',
+              minimum: 1,
+              maximum: 25,
+            },
+            baseTimerSeconds: {
+              description:
+                'Each Run sleeps this long times 1, 12, 3, 30, 1, 6, 20, repeating.',
+              type: 'integer',
+              minimum: 1,
+              maximum: 30,
+            },
+            runIndexesThatFailOnce: {
+              description:
+                'Indexes of Runs that fail on their first attempt and are retried.',
+              type: 'array',
+              items: { type: 'integer', minimum: 0, maximum: 24 },
+              uniqueItems: true,
+            },
+            runIndexesWith300Activities: {
+              description:
+                'Indexes of Runs that schedule about 300 extra activities.',
+              type: 'array',
+              items: { type: 'integer', minimum: 0, maximum: 24 },
+              uniqueItems: true,
+            },
+            runIndexesWith8000Activities: {
+              description:
+                'Indexes of Runs that schedule about 8,000 extra activities, for about 24,000 events.',
+              type: 'array',
+              items: { type: 'integer', minimum: 0, maximum: 24 },
+              uniqueItems: true,
+            },
+          },
+          additionalProperties: false,
+        },
+      },
+      startOptions: {
+        defaultValue: { retryPolicy: { maximumAttempts: 2 } },
+        schema: {
+          type: 'object',
+          properties: {
+            details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
+            searchAttributes: { type: 'object' },
+            summary: { type: 'string' },
+            workflowStartDelay: { type: 'string' },
+            workflowId: { type: 'string', minLength: 1 },
+          },
+        },
+      },
+      execution: {
+        kind: 'workflow',
+        workspaceId: 'shared-workflows',
+        namespace: 'default',
+        taskQueue: 'ui-catalog',
+        workflowType: 'executionChain',
       },
       source: { id: 'oss', label: 'OSS' },
     },
@@ -257,6 +433,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -310,6 +500,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -366,6 +570,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -379,6 +597,411 @@ export const catalogArtifact: BrowserCatalogArtifact = {
         namespace: 'default',
         taskQueue: 'ui-catalog',
         workflowType: 'largeHistory',
+      },
+      source: { id: 'oss', label: 'OSS' },
+    },
+    {
+      id: 'large-payloads',
+      title: 'Large payloads',
+      description:
+        'Starts with a large order document as input and returns a large fulfillment report, for checking how the UI displays big workflow inputs and results.',
+      capabilityTags: ['terminal-outcome'],
+      expectedEvidence: [
+        'A completed workflow whose input is an order with many line items.',
+        'A result containing one fulfillment record per requested record count.',
+      ],
+      setupMarkdown:
+        'Raise **Result record count** to grow the result. Each record is roughly 400 bytes, so 2,000 records is about 800 KB, under the default 2 MB payload limit.',
+      input: {
+        defaultValue: [
+          {
+            orderId: 'order-large-payload-0001',
+            customer: {
+              id: 'customer-8675309',
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              shippingAddress: {
+                line1: '12 Analytical Engine Way',
+                city: 'London',
+                postalCode: 'NW1 6XE',
+                country: 'GB',
+              },
+            },
+            lineItems: [
+              {
+                sku: 'SKU-00001',
+                description:
+                  'Catalog item 1 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 999,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00002',
+                description:
+                  'Catalog item 2 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 1124,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00003',
+                description:
+                  'Catalog item 3 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 1249,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00004',
+                description:
+                  'Catalog item 4 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 1374,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00005',
+                description:
+                  'Catalog item 5 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 1499,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00006',
+                description:
+                  'Catalog item 6 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 1624,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00007',
+                description:
+                  'Catalog item 7 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 1749,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00008',
+                description:
+                  'Catalog item 8 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 1874,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00009',
+                description:
+                  'Catalog item 9 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 1999,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00010',
+                description:
+                  'Catalog item 10 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 2124,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00011',
+                description:
+                  'Catalog item 11 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 2249,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00012',
+                description:
+                  'Catalog item 12 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 2374,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00013',
+                description:
+                  'Catalog item 13 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 2499,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00014',
+                description:
+                  'Catalog item 14 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 2624,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00015',
+                description:
+                  'Catalog item 15 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 2749,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00016',
+                description:
+                  'Catalog item 16 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 2874,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00017',
+                description:
+                  'Catalog item 17 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 2999,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00018',
+                description:
+                  'Catalog item 18 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 3124,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00019',
+                description:
+                  'Catalog item 19 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 3249,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00020',
+                description:
+                  'Catalog item 20 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 3374,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00021',
+                description:
+                  'Catalog item 21 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 3499,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00022',
+                description:
+                  'Catalog item 22 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 3624,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00023',
+                description:
+                  'Catalog item 23 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 3749,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00024',
+                description:
+                  'Catalog item 24 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 3874,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00025',
+                description:
+                  'Catalog item 25 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 3999,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00026',
+                description:
+                  'Catalog item 26 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 4124,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00027',
+                description:
+                  'Catalog item 27 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 4249,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00028',
+                description:
+                  'Catalog item 28 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 4374,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00029',
+                description:
+                  'Catalog item 29 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 4499,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00030',
+                description:
+                  'Catalog item 30 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 4624,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00031',
+                description:
+                  'Catalog item 31 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 4749,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00032',
+                description:
+                  'Catalog item 32 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 4874,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00033',
+                description:
+                  'Catalog item 33 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 4999,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00034',
+                description:
+                  'Catalog item 34 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 5124,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00035',
+                description:
+                  'Catalog item 35 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 5249,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00036',
+                description:
+                  'Catalog item 36 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 5374,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00037',
+                description:
+                  'Catalog item 37 with a deliberately long description so the payload preview truncates',
+                quantity: 1,
+                unitPriceCents: 5499,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+              {
+                sku: 'SKU-00038',
+                description:
+                  'Catalog item 38 with a deliberately long description so the payload preview truncates',
+                quantity: 2,
+                unitPriceCents: 5624,
+                tags: ['fragile', 'gift-wrap', 'batch-1'],
+              },
+              {
+                sku: 'SKU-00039',
+                description:
+                  'Catalog item 39 with a deliberately long description so the payload preview truncates',
+                quantity: 3,
+                unitPriceCents: 5749,
+                tags: ['fragile', 'gift-wrap', 'batch-2'],
+              },
+              {
+                sku: 'SKU-00040',
+                description:
+                  'Catalog item 40 with a deliberately long description so the payload preview truncates',
+                quantity: 4,
+                unitPriceCents: 5874,
+                tags: ['fragile', 'gift-wrap', 'batch-0'],
+              },
+            ],
+            notes:
+              'Leave at the front desk.\nCall before delivery.\nThis note spans several lines to exercise multiline strings.',
+          },
+          200,
+        ],
+        schema: {
+          type: 'array',
+          prefixItems: [
+            { title: 'Order', type: 'object' },
+            {
+              title: 'Result record count',
+              type: 'integer',
+              minimum: 1,
+              maximum: 2000,
+            },
+          ],
+          items: false,
+          maxItems: 2,
+        },
+      },
+      startOptions: {
+        defaultValue: {},
+        schema: {
+          type: 'object',
+          properties: {
+            details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
+            searchAttributes: { type: 'object' },
+            summary: { type: 'string' },
+            workflowStartDelay: { type: 'string' },
+            workflowId: { type: 'string', minLength: 1 },
+          },
+        },
+      },
+      execution: {
+        kind: 'workflow',
+        workspaceId: 'shared-workflows',
+        namespace: 'default',
+        taskQueue: 'ui-catalog',
+        workflowType: 'largePayloads',
       },
       source: { id: 'oss', label: 'OSS' },
     },
@@ -405,6 +1028,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -451,6 +1088,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -491,6 +1142,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -533,6 +1198,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -588,6 +1267,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -638,6 +1331,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -680,6 +1387,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -769,6 +1490,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -808,6 +1543,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -857,6 +1606,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -905,6 +1668,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -952,6 +1729,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -1000,6 +1791,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -1050,6 +1855,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -1096,6 +1915,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -1222,6 +2055,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -1270,6 +2117,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -1330,6 +2191,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },
@@ -1370,6 +2245,20 @@ export const catalogArtifact: BrowserCatalogArtifact = {
           type: 'object',
           properties: {
             details: { type: 'string' },
+            retryPolicy: {
+              type: 'object',
+              properties: {
+                initialInterval: { type: 'string' },
+                backoffCoefficient: { type: 'number', minimum: 1 },
+                maximumInterval: { type: 'string' },
+                maximumAttempts: { type: 'integer', minimum: 0 },
+                nonRetryableErrorTypes: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              additionalProperties: false,
+            },
             searchAttributes: { type: 'object' },
             summary: { type: 'string' },
             workflowStartDelay: { type: 'string' },

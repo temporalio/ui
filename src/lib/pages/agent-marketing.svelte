@@ -232,7 +232,7 @@
   ];
 
   const harnessPrompt =
-    'Follow the installation instructions at https://github.com/temporal-community/temporal-agent-harness to clone the project on the latest stable release and help me get all of the examples up and running.';
+    'Follow the installation instructions at https://github.com/temporalio-labs/temporal-agent-kit to clone the project on the latest stable release and help me get all of the examples up and running.';
   const mcpPrompt =
     'Follow the Get started instructions at https://github.com/temporalio/temporal-mcp to install temporal-mcp, connect it to my current agent over stdio, and check its connection to a local Temporal dev server.';
   const skillsPrompt =
@@ -316,7 +316,7 @@
         <FeatureCardBackground stage="experimental" />
         <div class={featureContentClasses}>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 id="harness-heading">Agent Harness</h2>
+            <h2 id="harness-heading">Agent Kit</h2>
             <Badge colorScheme="warning" text="EXPERIMENTAL"></Badge>
           </div>
           <p class="mt-1 text-base text-secondary">
@@ -339,7 +339,7 @@
               preload="metadata"
               playsinline
               controls={agentHarnessDemoStarted}
-              aria-label="Agent Harness session UI demo showing agent events and execution state"
+              aria-label="Agent Kit session UI demo showing agent events and execution state"
               onplay={() => (agentHarnessDemoStarted = true)}
               onended={resetAgentHarnessDemo}
             >
@@ -354,26 +354,26 @@
                 aria-controls="agent-harness-demo"
                 LeadingIcon={IconPlay}
               >
-                Watch Demo <span class="sr-only">of the Agent Harness</span>
+                Watch Demo <span class="sr-only">of the Agent Kit</span>
               </Button>
             {/if}
           </div>
         </figure>
         <div class={featureActionsClasses}>
           <CopyPromptButton
-            label="Install harness with your agent"
-            title="Copy harness prompt"
+            label="Install Agent Kit with your agent"
+            title="Copy Agent Kit prompt"
             prompt={harnessPrompt}
           />
           <span class="inline-flex shrink-0 rounded bg-surface-primary">
             <Button
-              href="https://github.com/temporal-community/temporal-agent-harness"
+              href="https://github.com/temporalio-labs/temporal-agent-kit"
               target="_blank"
               variant="tertiary"
               LeadingIcon={IconGithub}
               size="sm"
             >
-              GitHub <span class="sr-only">repository for Agent Harness</span>
+              GitHub <span class="sr-only">repository for Agent Kit</span>
             </Button>
           </span>
         </div>

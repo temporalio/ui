@@ -23,7 +23,6 @@
   import { translate } from '$lib/i18n/translate';
   import type { EventGroup } from '$lib/models/event-groups/event-groups';
   import { isTimelineEventGroup } from '$lib/models/event-history/timeline-event-groups';
-  import { setActiveGroup } from '$lib/stores/active-events';
   import { resolveSystemNexusEvent } from '$lib/system-nexus-endpoints';
   import {
     decodeLocalActivity,
@@ -71,6 +70,8 @@
     onSelect,
     eventCount = 0,
   }: Props = $props();
+
+  const MAX_SUMMARY_LENGTH = 120;
 
   const timelineWidth = $derived(canvasWidth - 2 * GUTTER);
   const eventGroup = $derived(isTimelineEventGroup(group) ? group : undefined);
@@ -153,11 +154,7 @@
 
   const onClick = () => {
     if (readOnly) return;
-    if (onSelect) {
-      onSelect(group);
-    } else {
-      setActiveGroup(group);
-    }
+    onSelect?.(group);
   };
 
   // Only activity groups carry an ActivityTaskStarted event; guard so other
@@ -236,6 +233,7 @@
       fill={false}
       fitContent
       inline
+      maxLength={MAX_SUMMARY_LENGTH}
       minHeight={0}
       overrideTheme="primary"
       title={translate('workflows.summary')}

@@ -12,6 +12,7 @@
   } from '$lib/io/icon';
   import { colorScales } from '$lib/theme/io/themes';
 
+  import { COMPUTE_PROVIDERS } from './compute-providers';
   import { motion } from './motion';
   import {
     type PreviewRegion,
@@ -62,18 +63,23 @@
   const primaryRegion = $derived(regions[0]?.label ?? '');
   const shortNamespace = $derived(namespace.replace(/\.[a-z0-9]{5}$/i, ''));
 
-  const resourceLabel = $derived(
-    {
-      lambda: translate('workers.preview-resource-lambda'),
-      agentcore: translate('workers.preview-resource-agentcore'),
-      'cloud-run': translate('workers.preview-resource-cloud-run'),
-    }[provider],
-  );
-  const accessLabel = $derived(
-    provider === 'cloud-run'
-      ? translate('workers.preview-access-cloud-run')
-      : translate('workers.preview-access-aws'),
-  );
+  const resourceLabels: Record<ComputeProviderValue, string> = $derived({
+    lambda: translate('workers.preview-resource-lambda'),
+    agentcore: translate('workers.preview-resource-agentcore'),
+    'cloud-run': translate('workers.preview-resource-cloud-run'),
+    modal: translate('workers.preview-resource-modal'),
+  });
+  const accessLabels: Record<ComputeProviderValue, string> = $derived({
+    lambda: translate('workers.preview-access-aws'),
+    agentcore: translate('workers.preview-access-aws'),
+    'cloud-run': translate('workers.preview-access-cloud-run'),
+    modal: '',
+  });
+  const resourceLabel = $derived(resourceLabels[provider]);
+  const accessLabel = $derived(accessLabels[provider]);
+  // Modal collects no credentials, so an access row would read "Not set"
+  // and claim a Role was missing when none is wanted.
+  const hasAccess = $derived(!!COMPUTE_PROVIDERS[provider].fields.access);
 
   const isReady = (region: PreviewRegion): boolean =>
     region.serverless && region.resource.state !== 'missing';
@@ -457,8 +463,10 @@
                 })}
               {:else}
                 {@render field(resourceLabel, region.resource)}
-                <div class="my-1 border-t border-primary"></div>
-                {@render field(accessLabel, region.access)}
+                {#if hasAccess}
+                  <div class="my-1 border-t border-primary"></div>
+                  {@render field(accessLabel, region.access)}
+                {/if}
               {/if}
             </div>
           </div>

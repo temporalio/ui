@@ -34,6 +34,7 @@
     truncateValue,
   } from '$lib/utilities/truncate-value';
   import { isWorkflowTaskFailure } from '$lib/utilities/workflow-task-failures';
+  import { isWorkflowTimeSkippingEnabled } from '$lib/utilities/workflow-time-skipping';
 
   import {
     isArchivalUnfilterable,
@@ -118,6 +119,7 @@
       status={workflow.status}
       delayed={isWorkflowDelayed(workflow)}
       taskFailure={isWorkflowTaskFailure(workflow)}
+      timeSkippingEnabled={isWorkflowTimeSkippingEnabled(workflow)}
     />
   {:else if label === 'Start' || label === 'End' || label === 'Execution Time' || label === 'Scheduled Start Time'}
     <Timestamp dateTime={displayValue} />

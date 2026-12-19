@@ -66,7 +66,7 @@
     routeForWorkers,
     routeForWorkflows,
   } from '$lib/utilities/route-for';
-  import { minimumVersionRequired } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   import type { DescribeNamespaceResponse as Namespace } from '$types';
 
@@ -89,8 +89,8 @@
     page.params?.namespace ?? $lastUsedNamespace,
   );
   let namespaceNames = $derived(
-    isCloud
-      ? [page.params.namespace]
+    isCloud || (!$namespacesLoading && !$namespaces.length)
+      ? [page.params.namespace].filter(Boolean)
       : $namespaces.map(
           (namespace: Namespace) => namespace?.namespaceInfo?.name as string,
         ),
@@ -110,9 +110,11 @@
   );
 
   const nexusOperationsLinkHidden = $derived.by(() => {
-    const namespace = $namespaces.find(
-      (namespace) => namespace.namespaceInfo?.name === activeNamespaceName,
-    );
+    const namespace: Namespace | undefined =
+      page.data?.namespace ??
+      $namespaces.find(
+        (namespace) => namespace.namespaceInfo?.name === activeNamespaceName,
+      );
     const capabilityState = namespaceCapabilityState(
       namespace?.namespaceInfo?.capabilities ?? undefined,
       'standaloneNexusOperation',
@@ -200,7 +202,7 @@
         testId: 'activity-button',
         label: translate('standalone-activities.standalone-activities'),
         isActive: (path) => path.includes(standaloneActivitiesRoute),
-        hidden: !minimumVersionRequired('1.30.0', $temporalVersion),
+        hidden: !serverMeetsMinimumVersion('1.30.0', $temporalVersion),
       },
       {
         href: standaloneNexusOperationsRoute,

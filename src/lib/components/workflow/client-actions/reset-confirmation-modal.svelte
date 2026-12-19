@@ -9,23 +9,28 @@
   import { translate } from '$lib/i18n/translate';
   import { Action } from '$lib/models/workflow-actions';
   import { resetWorkflow } from '$lib/services/workflow-service';
-  import { isCloud } from '$lib/stores/advanced-visibility';
-  import { resetEvents } from '$lib/stores/events';
   import { resetWorkflows } from '$lib/stores/reset-workflows';
   import { temporalVersion } from '$lib/stores/versions';
   import { triggerRefresh } from '$lib/stores/workflow-run';
+  import type { WorkflowEvents } from '$lib/types/events';
   import type { WorkflowExecution } from '$lib/types/workflows';
   import { getIdentity } from '$lib/utilities/core-context';
   import { isNetworkError } from '$lib/utilities/is-network-error';
-  import { minimumVersionRequired } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   interface Props {
     open: boolean;
     workflow: WorkflowExecution;
+    resetEvents: WorkflowEvents;
     namespace: string;
   }
 
-  let { open = $bindable(), workflow, namespace }: Props = $props();
+  let {
+    open = $bindable(),
+    workflow,
+    resetEvents,
+    namespace,
+  }: Props = $props();
 
   let error = $state('');
   let loading = $state(false);
@@ -44,6 +49,16 @@
     excludeUpdates = false;
     $eventId = '';
     reason = '';
+  };
+
+  const getResetErrorMessage = (err: unknown): string => {
+    if (!isNetworkError(err) || !err.message) {
+      return translate('common.unknown-error');
+    }
+    if (err.message.includes('must be at the boundary')) {
+      return translate('workflows.reset-event-not-at-boundary');
+    }
+    return err.message;
   };
 
   const reset = async () => {
@@ -70,9 +85,7 @@
       triggerRefresh(Action.Reset);
       hideResetModal();
     } catch (err) {
-      error = isNetworkError(err)
-        ? (err.message ?? translate('common.unknown-error'))
-        : translate('common.unknown-error');
+      error = getResetErrorMessage(err);
     } finally {
       loading = false;
     }
@@ -104,11 +117,11 @@
         id="reset-event-id"
         required
       >
-        {#each $resetEvents as event (event.eventId)}
+        {#each resetEvents as event (event.eventId)}
           <Option value={event.id}>{event.id} - {event.eventType}</Option>
         {/each}
       </Select>
-      {#if $isCloud || minimumVersionRequired('1.24.0', $temporalVersion)}
+      {#if serverMeetsMinimumVersion('1.24.0', $temporalVersion)}
         <Checkbox
           id="reset-exclude-signals-checkbox"
           data-testid="reset-exclude-signals-checkbox"

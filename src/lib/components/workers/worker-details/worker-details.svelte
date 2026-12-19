@@ -71,14 +71,6 @@
     if (total === 0) return '0';
     return ((totalStickyCacheHit / total) * 100).toFixed(0);
   });
-  const taskFailureRate = $derived.by(() => {
-    if (!heartbeat?.workflowTaskSlotsInfo?.totalProcessedTasks) return '0';
-    const failureCount = heartbeat.workflowTaskSlotsInfo.totalFailedTasks ?? 0;
-    return (
-      (failureCount / heartbeat.workflowTaskSlotsInfo.totalProcessedTasks) *
-      100
-    ).toFixed(1);
-  });
 
   let autoRefresh = $state(true);
   let lastRefresh = $state(new Date());
@@ -179,17 +171,16 @@
       {@const buildId = heartbeat?.deploymentVersion?.buildId}
       {#if buildId}
         <DetailListLabel>{translate('deployments.build-id')}</DetailListLabel>
-        <span class="max-w-72">
-          <DetailListLinkValue
-            copyable
-            text={buildId}
-            href={routeForWorkersWithQuery({
-              namespace,
-              query: `BuildId="${buildId}"`,
-            }) ?? ''}
-            Icon={IconFilter}
-          />
-        </span>
+        <DetailListLinkValue
+          class="max-w-72"
+          copyable
+          text={buildId}
+          href={routeForWorkersWithQuery({
+            namespace,
+            query: `BuildId="${buildId}"`,
+          }) ?? ''}
+          Icon={IconFilter}
+        />
       {/if}
       {@const deploymentName = heartbeat?.deploymentVersion?.deploymentName}
       {#if deploymentName}
@@ -267,21 +258,29 @@
         translate('common.workflows-plural', { count: 1 }),
         heartbeat?.workflowTaskSlotsInfo,
         heartbeat?.workflowPollerInfo,
+        heartbeat?.workflowStickyPollerInfo,
+        4,
       )}
       {@render taskSlotCard(
         translate('workers.nexus-tasks'),
         heartbeat?.nexusTaskSlotsInfo,
         heartbeat?.nexusPollerInfo,
+        null,
+        4,
       )}
       {@render taskSlotCard(
         translate('common.activities-plural', { count: 1 }),
         heartbeat?.activityTaskSlotsInfo,
         heartbeat?.activityPollerInfo,
+        null,
+        3,
       )}
       {@render taskSlotCard(
         translate('workers.local-activities'),
         heartbeat?.localActivitySlotsInfo,
         null,
+        null,
+        3,
       )}
     </section>
 
@@ -291,8 +290,6 @@
         <hr class="my-4 border-primary" />
         {@render workflowCache()}
       </Card>
-      <!-- TODO: Add back task failure rate. -->
-      <!-- {@render diagnostics()} -->
     </aside>
   </div>
 </section>
@@ -301,14 +298,21 @@
   title: string,
   slots: WorkerSlotsInfo | null | undefined,
   poller: WorkerPollerInfo | null | undefined,
+  stickyPoller: WorkerPollerInfo | null | undefined,
+  sideBySideColumns: 3 | 4,
 )}
   {@const noSlotsConfigured =
     !slots?.currentUsedSlots && !slots?.currentAvailableSlots}
   <Card class="flex flex-col gap-2">
     <h5 class="mb-2">{title}</h5>
-    <dl class="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:grid-rows-1">
-      <div>
-        <dt id="slots-{title}" class="mb-1 h-6 text-sm text-secondary">
+    <dl
+      class={merge(
+        'grid grid-cols-1 gap-4 lg:grid-cols-4 lg:grid-rows-[auto_1fr] lg:gap-y-0',
+        sideBySideColumns === 3 && '2xl:grid-cols-3',
+      )}
+    >
+      <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+        <dt id="slots-{title}" class="mb-1 text-sm text-secondary">
           {translate('workers.slots-used')}
         </dt>
         <dd>
@@ -341,8 +345,9 @@
           {/if}
         </dd>
       </div>
-      <div>
-        <dt class="mb-1 flex h-6 items-center text-sm text-secondary">
+
+      <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+        <dt class="mb-1 text-sm text-secondary">
           {translate('workers.tasks-processed')}
         </dt>
         <dd class="font-mono text-2xl">
@@ -354,8 +359,8 @@
 
       {#if poller}
         {@const hasCurrentPollers = poller.currentPollers !== undefined}
-        <div>
-          <dt class="mb-1 h-6 text-sm text-secondary">
+        <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+          <dt class="mb-1 text-sm text-secondary">
             {translate('workers.poller-count')}
           </dt>
           <dd>
@@ -378,6 +383,19 @@
                 class={merge('mt-1', !hasCurrentPollers && 'invisible')}
               />
             </Tooltip>
+          </dd>
+        </div>
+      {/if}
+
+      {#if stickyPoller}
+        <div class="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+          <dt class="mb-1 text-sm text-secondary">
+            {translate('workers.sticky-poller-count')}
+          </dt>
+          <dd class="font-mono text-2xl">
+            {stickyPoller.currentPollers !== undefined
+              ? (stickyPoller.currentPollers ?? 0)
+              : '-'}
           </dd>
         </div>
       {/if}
@@ -504,20 +522,4 @@
       {translate('workers.workflow-cache-link')}
     </Link>
   </div>
-{/snippet}
-
-{#snippet diagnostics()}
-  <Card>
-    <h5 class="mb-4">
-      {translate('workers.diagnostics')}
-    </h5>
-    <dl>
-      <dt class="text-sm text-secondary">
-        {translate('workers.task-failure-rate')}
-      </dt>
-      <dd class="font-mono text-2xl text-brand">
-        {taskFailureRate}%
-      </dd>
-    </dl>
-  </Card>
 {/snippet}

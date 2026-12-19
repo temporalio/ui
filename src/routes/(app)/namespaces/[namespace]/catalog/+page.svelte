@@ -35,8 +35,11 @@
   );
 
   const syncFiltersToUrl = (filters: CatalogFilters) => {
-    const url = catalogFiltersUrl(page.url, filters);
-    if (url.search === page.url.search) return;
+    const currentUrl = new URL(window.location.href);
+    const url = catalogFiltersUrl(currentUrl, filters);
+    if (url.search === currentUrl.search) {
+      return;
+    }
     replaceState(url, page.state);
   };
 </script>

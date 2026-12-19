@@ -22,6 +22,8 @@
     hideWhenAnchorHidden = true,
     scrollContainer = window,
     flipOnCollision = true,
+    onAncestorScroll,
+    keepMounted = false,
     class: className = '',
     children,
   }: PortalProps = $props();
@@ -174,6 +176,7 @@
       (event) => {
         if (event.target && scrollableAncestors.has(event.target)) {
           scheduleUpdate();
+          onAncestorScroll?.();
         }
       },
       { passive: true, capture: true },
@@ -196,7 +199,21 @@
   }
 </script>
 
-{#if shouldShowPortal}
+{#if keepMounted}
+  <div
+    bind:this={portalElement}
+    use:portal={target}
+    {@attach shouldShowPortal ? setupPositioning : undefined}
+    class="pointer-events-auto fixed left-0 top-0 z-100"
+    style:display={shouldShowPortal ? null : 'none'}
+    style:transform="translate({positionX}px, {positionY}px)"
+    style:will-change="transform"
+  >
+    <div class={merge(className)}>
+      {@render children()}
+    </div>
+  </div>
+{:else if shouldShowPortal}
   <div
     bind:this={portalElement}
     use:portal={target}

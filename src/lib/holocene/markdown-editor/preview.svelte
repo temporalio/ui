@@ -6,6 +6,7 @@
   import { page } from '$app/state';
 
   import { useDarkMode } from '$lib/utilities/dark-mode';
+  import { truncateRenderedText } from '$lib/utilities/truncate-rendered-text';
 
   interface Props {
     content: string;
@@ -42,6 +43,11 @@
      * a list of them is distinguishable.
      */
     title?: string;
+    /**
+     * Trim the rendered text to this many characters, ending with an
+     * ellipsis. Links and formatting are kept.
+     */
+    maxLength?: number;
   }
 
   let {
@@ -56,6 +62,7 @@
     compact = false,
     inline = false,
     title = 'output',
+    maxLength,
   }: Props = $props();
 
   let iframe: HTMLIFrameElement | null = $state(null);
@@ -130,6 +137,11 @@
 
   const handleLoad = async () => {
     if (iframe?.contentDocument?.URL !== expectedPreviewUrl) return;
+
+    const main = iframe.contentDocument.querySelector('main');
+    if (main && maxLength !== undefined) {
+      truncateRenderedText(main, maxLength);
+    }
 
     if (fitContent) {
       loading = false;

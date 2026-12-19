@@ -118,12 +118,13 @@ export const previewSlot = (
     ? { value: shortResourceName(value), full: value, state }
     : { value: '', state: 'missing' };
 
-interface PreviewFields {
+export interface PreviewFields {
   lambdaArn: string;
   agentCoreEndpointArn: string;
   gcpWorkerPool: string;
   iamRoleArn: string;
   gcpServiceAccount: string;
+  modalFunctionName: string;
 }
 
 /** The field that names the resource Temporal invokes, per provider. */
@@ -135,14 +136,24 @@ export const resourceValue = (
     lambda: fields.lambdaArn,
     agentcore: fields.agentCoreEndpointArn,
     'cloud-run': fields.gcpWorkerPool,
+    modal: fields.modalFunctionName,
   })[provider];
 
 /** The identity Temporal uses to invoke it, per provider. */
 export const accessValue = (
   provider: ComputeProviderValue,
   fields: PreviewFields,
-): string =>
-  provider === 'cloud-run' ? fields.gcpServiceAccount : fields.iamRoleArn;
+): string => {
+  const byProvider: Record<ComputeProviderValue, string> = {
+    lambda: fields.iamRoleArn,
+    agentcore: fields.iamRoleArn,
+    'cloud-run': fields.gcpServiceAccount,
+    // Modal names no identity: the worker controller resolves its own
+    // credentials, so there is nothing the form could show here.
+    modal: '',
+  };
+  return byProvider[provider];
+};
 
 export const regionPreview = (
   region: ComputeRegion,
@@ -203,10 +214,14 @@ export const resourceRegion = (
     gcpRegion: string;
   },
 ): string | undefined => {
-  if (provider === 'cloud-run') return fields.gcpRegion || undefined;
-  const arn =
-    provider === 'agentcore' ? fields.agentCoreEndpointArn : fields.lambdaArn;
-  return arn.match(ARN_REGION)?.[1];
+  const byProvider: Record<ComputeProviderValue, string | undefined> = {
+    lambda: fields.lambdaArn.match(ARN_REGION)?.[1],
+    agentcore: fields.agentCoreEndpointArn.match(ARN_REGION)?.[1],
+    'cloud-run': fields.gcpRegion || undefined,
+    // A Modal Function has no region of its own.
+    modal: undefined,
+  };
+  return byProvider[provider];
 };
 
 /**
@@ -240,15 +255,24 @@ export const scalingGroupsToRemove = (
  * A saved config as the high availability form sees it. Each role takes the
  * group scoped to its region first. The unscoped group, the catch-all, goes
  * to the primary, or to the replica when the primary has its own group, as it
- * does after a failover swaps the roles. A config saved another way still
- * reads: a group scoped to some other region stands in for the primary.
+ * does after a failover swaps the roles. With `catchAllServesReplica`, a
+ * catch-all with no group scoped to the replica serves the replica too, as it
+ * does on the server. Pass it only for a regional provider: one with its own
+ * section, such as Modal, edits a single group that no region owns. A config
+ * saved another way still reads: a group scoped to some other region stands in
+ * for the primary.
  */
 export const splitHighAvailabilityGroups = (
   computeConfig: ComputeConfig | undefined,
   {
     primaryRegionId,
     replicaRegionId,
-  }: { primaryRegionId?: string; replicaRegionId?: string },
+    catchAllServesReplica = false,
+  }: {
+    primaryRegionId?: string;
+    replicaRegionId?: string;
+    catchAllServesReplica?: boolean;
+  },
 ): { primary?: ScalingGroupEntry; replica?: ScalingGroupEntry } => {
   const groups = getScalingGroups(computeConfig);
   const scopedTo = (regionId: string | undefined) =>
@@ -271,7 +295,13 @@ export const splitHighAvailabilityGroups = (
     };
   }
   const others = groups.filter((group) => group !== replicaScoped);
-  return { primary: catchAll ?? others[0], replica: replicaScoped };
+  const primary = catchAll ?? others[0];
+  const servesReplica =
+    catchAllServesReplica && !!replicaRegionId && !!catchAll;
+  return {
+    primary,
+    replica: replicaScoped ?? (servesReplica ? catchAll : undefined),
+  };
 };
 
 /** The name a region's group saves under, and whether it names its region. */
@@ -299,7 +329,8 @@ const primarySlot = (
 /**
  * Where each role saves. A saved group keeps its name and its scope, so an
  * edit updates it in place rather than adding a second group for the same
- * region. A new primary is the unscoped `default`, unless the replica already
+ * region. A replica read from the primary's catch-all saves to its own group,
+ * so the two roles never write the same group. A new primary is the unscoped `default`, unless the replica already
  * holds that name; it is then scoped to its own region under that region's id.
  * A new replica is scoped to its region under that region's id.
  */
@@ -312,8 +343,9 @@ export const scalingGroupSlots = (
 ): { primary: ScalingGroupSlot; replica?: ScalingGroupSlot } => {
   const primary = primarySlot(groups, primaryRegionId);
   if (!replicaRegionId) return { primary };
-  const replica = groups.replica
-    ? slotFor(groups.replica)
-    : { name: replicaRegionId, scoped: true };
+  const replica =
+    groups.replica && groups.replica !== groups.primary
+      ? slotFor(groups.replica)
+      : { name: replicaRegionId, scoped: true };
   return { primary, replica };
 };

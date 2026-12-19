@@ -21,6 +21,7 @@ test('user preference keys match the snapshot', () => {
     'Changing or removing a user preference key orphans values users already saved. Verify the change is accounted for before updating this snapshot.',
   ).toMatchInlineSnapshot(`
     [
+      "expandWorkflowDetailsInputAndResultPayloads",
       "showTimelineEventGroups",
     ]
   `);

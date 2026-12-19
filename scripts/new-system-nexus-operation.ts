@@ -184,6 +184,7 @@ const decodeWith = (payload: Payload, schema: DescMessage) =>
 
 export const ${definitionExport}: SystemNexusOperationDefinition = {
   kind: '${kind}',
+  serviceName: 'temporal.api.workflowservice.v1.WorkflowService',
   operationName: '${operationName}',
   requestMessageType: REQUEST_MESSAGE_TYPE,
   responseMessageType: RESPONSE_MESSAGE_TYPE,

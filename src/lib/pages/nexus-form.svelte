@@ -11,7 +11,9 @@
   import Card from '$lib/holocene/card.svelte';
   import Combobox from '$lib/holocene/combobox/combobox.svelte';
   import Input from '$lib/holocene/input/input.svelte';
+  import Label from '$lib/holocene/label.svelte';
   import MarkdownEditor from '$lib/holocene/markdown-editor/markdown-editor.svelte';
+  import Tooltip from '$lib/holocene/tooltip.svelte';
   import { translate } from '$lib/i18n/translate';
   import { IconNamespaceSwitcher, IconSearch } from '$lib/io/icon';
   import type { NexusEndpoint } from '$lib/types/nexus';
@@ -29,6 +31,10 @@
     nameDisabled?: boolean;
     footer?: Snippet<[{ submitting: boolean }]>;
     nameLeading?: Snippet;
+    afterDescription?: Snippet<[CallerSelection]>;
+    callerNamespaceDescription?: (
+      args: CallerNamespaceDescriptionArgs,
+    ) => string | undefined;
     fieldsInert?: boolean;
     submitDisabled?: boolean;
     class?: string;
@@ -49,6 +55,8 @@
     nameDisabled = false,
     footer,
     nameLeading,
+    afterDescription,
+    callerNamespaceDescription,
     fieldsInert = false,
     submitDisabled = false,
     class: className = '',
@@ -62,6 +70,16 @@
     targetNamespace: string;
     taskQueue: string;
     allowedCallerNamespaces: string[];
+  };
+
+  export type CallerSelection = {
+    targetNamespace: string;
+    allowedCallerNamespaces: string[];
+  };
+
+  export type CallerNamespaceDescriptionArgs = {
+    namespace: string;
+    targetNamespace: string;
   };
 
   export type ValidateNamespacesExist = (args: {
@@ -201,6 +219,10 @@
     callerNamespaceList.map((n) => ({
       value: n.namespace,
       label: n.namespace,
+      description: callerNamespaceDescription?.({
+        namespace: n.namespace,
+        targetNamespace: $form.targetNamespace,
+      }),
     })),
   );
 </script>
@@ -211,19 +233,45 @@
   novalidate
 >
   {#snippet nameInput()}
-    <Input
-      bind:value={$form.name}
-      required
-      disabled={nameDisabled}
-      error={!!$errors.name?.[0]}
-      hintText={$errors.name?.[0] || nameHintText}
-      label={translate('nexus.endpoint-name')}
-      id="name"
-      name="name"
-      maxLength={200}
-      placeholder={translate('nexus.endpoint-name-placeholder')}
-      {...$constraints.name}
-    />
+    <div class="flex flex-col gap-2">
+      <!-- The tooltip anchors to its wrapper, so the visible label sits outside
+      it. The Input keeps its label for screen readers. -->
+      {#if nameDisabled}
+        <Label
+          label={translate('nexus.endpoint-name')}
+          required
+          disabled
+          aria-hidden="true"
+        />
+      {/if}
+      <Tooltip
+        text={translate('nexus.endpoint-name-not-editable')}
+        hide={!nameDisabled}
+        class="block w-full"
+        top
+      >
+        <Input
+          bind:value={$form.name}
+          required
+          disabled={nameDisabled}
+          error={!!$errors.name?.[0]}
+          hintText={$errors.name?.[0] || nameHintText}
+          label={translate('nexus.endpoint-name')}
+          labelHidden={nameDisabled}
+          id="name"
+          name="name"
+          maxLength={200}
+          placeholder={translate('nexus.endpoint-name-placeholder')}
+          {...$constraints.name}
+          {...nameDisabled ? { 'aria-describedby': 'name-not-editable' } : {}}
+        />
+      </Tooltip>
+    </div>
+    {#if nameDisabled}
+      <span id="name-not-editable" class="sr-only">
+        {translate('nexus.endpoint-name-not-editable')}
+      </span>
+    {/if}
   {/snippet}
   {#snippet fields()}
     {#if nameLeading}
@@ -311,6 +359,7 @@
           placeholder={translate('nexus.select-namespaces')}
           optionValueKey="value"
           optionLabelKey="label"
+          optionDescriptionKey="description"
         />
       </IsOssGuard>
       <div class="flex flex-col gap-2">
@@ -322,6 +371,10 @@
           {translate('nexus.description-hint')}
         </p>
       </div>
+      {@render afterDescription?.({
+        targetNamespace: $form.targetNamespace,
+        allowedCallerNamespaces: $form.allowedCallerNamespaces,
+      })}
     </div>
   {/snippet}
   {#if card}

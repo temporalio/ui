@@ -1,6 +1,12 @@
+import type { TimeSegment } from './types';
+
 import type { Timeline } from './timeline.svelte';
 import type { Viewport } from './viewport.svelte';
 
+/**
+ * A collapsible segment, or a run of adjacent segments that aren't collapsible.
+ * Runs share one px/ms factor, so merging them keeps projection unchanged.
+ */
 export interface ScaledSegment {
   key: string;
   startTimeMs: number;
@@ -31,7 +37,10 @@ export class TimelineScale {
 
   readonly segments = $derived.by<ScaledSegment[]>(() =>
     buildScaledSegments({
-      timeline: this._timeline,
+      segments: this._timeline.segments,
+      collapsibleSegmentIndexes: this._timeline.collapsibleSegmentIndexes,
+      isMarkedCollapsed: (segment) =>
+        this._timeline.isTimeSegmentMarkedCollapsed(segment),
       widthPx: this._viewport.widthPx,
       collapsedPx: this._getCollapsedPx(),
     }),
@@ -110,61 +119,88 @@ function firstIndexReaching(
   return low;
 }
 
+type UnscaledSegment = Omit<ScaledSegment, 'startPx' | 'endPx'>;
+
+function mergeSegments(
+  segments: TimeSegment[],
+  collapsibleSegmentIndexes: number[],
+  isMarkedCollapsed: (segment: TimeSegment) => boolean,
+): UnscaledSegment[] {
+  const merged: UnscaledSegment[] = [];
+  let runStartIndex = 0;
+
+  const pushRunEndingBefore = (endIndex: number) => {
+    if (endIndex <= runStartIndex) {
+      return;
+    }
+    const first = segments[runStartIndex].timespan;
+    merged.push({
+      key: first.key,
+      startTimeMs: first.startTimeMs,
+      endTimeMs: segments[endIndex - 1].timespan.endTimeMs,
+      isCollapsed: false,
+      isCollapsible: false,
+    });
+  };
+
+  for (const index of collapsibleSegmentIndexes) {
+    pushRunEndingBefore(index);
+    const segment = segments[index];
+    merged.push({
+      key: segment.timespan.key,
+      startTimeMs: segment.timespan.startTimeMs,
+      endTimeMs: segment.timespan.endTimeMs,
+      isCollapsed: isMarkedCollapsed(segment),
+      isCollapsible: true,
+    });
+    runStartIndex = index + 1;
+  }
+  pushRunEndingBefore(segments.length);
+
+  return merged;
+}
+
 function buildScaledSegments({
-  timeline,
+  segments,
+  collapsibleSegmentIndexes,
+  isMarkedCollapsed,
   widthPx,
   collapsedPx,
 }: {
-  timeline: Timeline;
+  segments: TimeSegment[];
+  collapsibleSegmentIndexes: number[];
+  isMarkedCollapsed: (segment: TimeSegment) => boolean;
   widthPx: number;
   collapsedPx: number;
 }): ScaledSegment[] {
-  const segments = timeline.segments;
-  if (!segments.length) {
-    return [];
-  }
+  const merged = mergeSegments(
+    segments,
+    collapsibleSegmentIndexes,
+    isMarkedCollapsed,
+  );
 
   let collapsedTotalPx = 0;
   let expandedDurationMs = 0;
-  const collapsedBySegmentKey: Record<string, boolean> = {};
-
-  for (const segment of segments) {
-    const isCollapsed = timeline.isTimeSegmentCollapsed(segment);
-    collapsedBySegmentKey[segment.timespan.key] = isCollapsed;
-
-    if (isCollapsed) {
+  for (const segment of merged) {
+    if (segment.isCollapsed) {
       collapsedTotalPx += collapsedPx;
     } else {
-      expandedDurationMs += segment.timespan.durationMs;
+      expandedDurationMs += segment.endTimeMs - segment.startTimeMs;
     }
   }
 
   const availablePx = Math.max(widthPx - collapsedTotalPx, 0);
-
-  const scaled: ScaledSegment[] = [];
   let cursorPx = 0;
 
-  for (const segment of segments) {
-    const isCollapsed = collapsedBySegmentKey[segment.timespan.key];
-
-    const segmentWidthPx = isCollapsed
+  return merged.map((segment) => {
+    const segmentWidthPx = segment.isCollapsed
       ? collapsedPx
       : expandedDurationMs > 0
-        ? (segment.timespan.durationMs / expandedDurationMs) * availablePx
+        ? ((segment.endTimeMs - segment.startTimeMs) / expandedDurationMs) *
+          availablePx
         : 0;
-
-    scaled.push({
-      key: segment.timespan.key,
-      startTimeMs: segment.timespan.startTimeMs,
-      endTimeMs: segment.timespan.endTimeMs,
-      startPx: cursorPx,
-      endPx: cursorPx + segmentWidthPx,
-      isCollapsed,
-      isCollapsible: timeline.isTimeSegmentCollapsible(segment),
-    });
-
+    const startPx = cursorPx;
     cursorPx += segmentWidthPx;
-  }
-
-  return scaled;
+    return { ...segment, startPx, endPx: cursorPx };
+  });
 }

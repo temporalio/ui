@@ -6,17 +6,38 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/labstack/echo/v4"
 	"go.temporal.io/api/common/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
+
+	"github.com/temporalio/ui-server/v2/server/auth"
+	"github.com/temporalio/ui-server/v2/server/config"
 )
 
 const WorkflowRawHistoryUrl = "/namespaces/:namespace/workflows/:workflow/run/:runid/history.json"
 
-func WorkflowRawHistoryHandler(service IWorkflowService) echo.HandlerFunc {
+const getWorkflowExecutionHistoryMethod = "/temporal.api.workflowservice.v1.WorkflowService/GetWorkflowExecutionHistory"
+
+// WorkflowRawHistoryHandler streams a workflow's full history as a JSON array.
+//
+// It applies the same checks as TemporalAPIHandler: the caller must pass
+// auth.ValidateAuthHeaderExists, and the backend call carries the caller's
+// Authorization header and the configured forward headers, so the server's
+// claim mapper and authorizer decide access for this caller rather than for
+// the UI server's own connection.
+func WorkflowRawHistoryHandler(
+	cfgProvider *config.ConfigProviderWithRefresh,
+	apiMiddleware []Middleware,
+	service IWorkflowService,
+) echo.HandlerFunc {
 	return func(c echo.Context) error {
+		if err := auth.ValidateAuthHeaderExists(c, cfgProvider); err != nil {
+			return err
+		}
+
 		// url decode workflow param
 		value := c.Param("workflow")
 		decodedValue, err := url.QueryUnescape(value)
@@ -24,21 +45,36 @@ func WorkflowRawHistoryHandler(service IWorkflowService) echo.HandlerFunc {
 			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid workflow ID: %s", value))
 		}
 
-		// Set headers for JSON streaming
-		c.Response().Header().Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
-		c.Response().WriteHeader(http.StatusOK)
+		req := c.Request()
+		mux := newTemporalServeMux(c, apiMiddleware)
+		ctx, err := runtime.AnnotateContext(req.Context(), mux, req, getWorkflowExecutionHistoryMethod)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		}
 
-		// // Stream the history events
-		return NewRawHistory().
+		rh := NewRawHistory().
 			SetIDs(
 				c.Param("namespace"),
 				decodedValue,
 				c.Param("runid"),
 			).
-			SetContext(c.Request().Context()).
-			SetWriter(c.Response().Writer).
-			SetWorkflowService(service).
-			StreamEvents()
+			SetContext(ctx).
+			SetWorkflowService(service)
+
+		// Fetch the first page before writing anything, so that a denied or
+		// failed request gets a real error status instead of a 200.
+		if err := rh.FetchFirstPage(); err != nil {
+			_, outbound := runtime.MarshalerForRequest(mux, req)
+			runtime.HTTPError(ctx, mux, outbound, c.Response(), req, err)
+			return nil
+		}
+
+		// Set headers for JSON streaming
+		c.Response().Header().Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		c.Response().WriteHeader(http.StatusOK)
+
+		// Stream the history events
+		return rh.SetWriter(c.Response().Writer).StreamEvents()
 	}
 }
 
@@ -60,6 +96,7 @@ type RawHistory struct {
 	runID      string
 
 	writtenCount int
+	firstPage    *workflowservice.GetWorkflowExecutionHistoryResponse
 
 	context context.Context
 	writer  http.ResponseWriter
@@ -98,6 +135,18 @@ func (rh *RawHistory) SetWorkflowService(service IWorkflowService) *RawHistory {
 	return rh
 }
 
+// FetchFirstPage requests the first page of history now. StreamEvents then
+// writes it before requesting the rest.
+func (rh *RawHistory) FetchFirstPage() error {
+	response, err := rh.fetchPage(nil)
+	if err != nil {
+		return err
+	}
+
+	rh.firstPage = response
+	return nil
+}
+
 func (rh *RawHistory) StreamEvents() error {
 	// Write opening of response object
 	fmt.Fprint(rh.writer, "[")
@@ -122,9 +171,16 @@ func (rh *RawHistory) streamEvents() error {
 
 	for {
 		// Get a page of history
-		response, err := rh.fetchPage(nextPageToken)
-		if err != nil {
-			return err
+		var response *workflowservice.GetWorkflowExecutionHistoryResponse
+		if rh.firstPage != nil {
+			response = rh.firstPage
+			rh.firstPage = nil
+		} else {
+			var err error
+			response, err = rh.fetchPage(nextPageToken)
+			if err != nil {
+				return err
+			}
 		}
 
 		// Stream each event in this page

@@ -2,7 +2,6 @@ import { throttle } from 'es-toolkit';
 
 import { toEventHistory } from '$lib/models/event-history';
 import type { EventSortOrder } from '$lib/stores/event-view';
-import { fullEventHistory } from '$lib/stores/events';
 import { triggerRefresh } from '$lib/stores/workflow-run';
 import type { WorkflowAPIRoutePath } from '$lib/types/api';
 import type {
@@ -18,6 +17,11 @@ import type {
   Replace,
   WithoutNextPageToken,
 } from '$lib/types/global';
+import {
+  type RequestContext,
+  runPostResponse,
+  runPreRequest,
+} from '$lib/utilities/core-provider';
 import { isSortOrder } from '$lib/utilities/is';
 import { paginated } from '$lib/utilities/paginated';
 import { requestFromAPI } from '$lib/utilities/request-from-api';
@@ -53,6 +57,52 @@ export const getEndpointForRawHistory = ({
     },
     true,
   );
+};
+
+export class RawHistoryError extends Error {
+  constructor(
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`Could not load raw event history: ${status} ${statusText}`);
+  }
+}
+
+/**
+ * Fetches a workflow's full history from the raw history endpoint.
+ *
+ * The request goes through the same pre-request and post-response hooks as
+ * `requestFromAPI`, so it carries the caller's credentials. The endpoint
+ * rejects requests without them when UI auth is on, so it cannot be opened
+ * with a plain link or redirect.
+ */
+export const fetchRawHistory = async (
+  parameters: Pick<FetchEventsParameters, 'namespace' | 'workflowId' | 'runId'>,
+  request: typeof fetch = fetch,
+): Promise<Blob> => {
+  const url = getEndpointForRawHistory(parameters as FetchEventsParameters);
+  const newContext = (): RequestContext => ({
+    url,
+    options: { headers: { 'Caller-Type': 'operator' } },
+  });
+
+  const context = await runPreRequest(newContext());
+  const response = await runPostResponse(
+    await request(context.url, context.options),
+    {
+      ...context,
+      retry: async () => {
+        const retryContext = await runPreRequest(newContext());
+        return request(retryContext.url, retryContext.options);
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw new RawHistoryError(response.status, response.statusText);
+  }
+
+  return response.blob();
 };
 
 const getEndpointForSortOrder = (
@@ -103,17 +153,12 @@ export const fetchAllEvents = async ({
   signal,
   historySize,
 }: FetchEventsParameters): Promise<CommonHistoryEvent[]> => {
-  const onStart = () => {
-    if (!signal) return;
-    fullEventHistory.set([]);
-  };
-
   const onUpdate = (
-    full: WithoutNextPageToken<GetWorkflowExecutionHistoryResponse>,
+    _full: WithoutNextPageToken<GetWorkflowExecutionHistoryResponse>,
     current: WithoutNextPageToken<GetWorkflowExecutionHistoryResponse>,
   ) => {
     if (!signal) return;
-    fullEventHistory.set([...toEventHistory(full.history?.events)]);
+
     const next = current?.history?.events;
     const hasNewHistory =
       historySize &&
@@ -147,7 +192,7 @@ export const fetchAllEvents = async ({
         })) ?? { history: { events: [] } }
       );
     },
-    { onStart, onUpdate, onComplete },
+    { onUpdate, onComplete },
   );
 
   if (!response?.history) return [];

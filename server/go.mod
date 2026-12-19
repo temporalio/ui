@@ -12,7 +12,7 @@ require (
 	github.com/labstack/echo/v4 v4.16.4
 	github.com/stretchr/testify v1.11.1
 	github.com/urfave/cli/v2 v2.3.0
-	go.temporal.io/api v1.64.0
+	go.temporal.io/api v1.64.3
 	golang.org/x/net v0.60.0
 	golang.org/x/oauth2 v0.36.0
 	google.golang.org/grpc v1.83.2

@@ -9,6 +9,7 @@ import {
   getInitialComputeProvider,
   interpolateTerraformTemplate,
   msToScaleDownStabilization,
+  savedComputeProvider,
   savesRegionGroups,
   scaleDownStabilizationToMs,
   validateRegionValues,
@@ -64,7 +65,7 @@ describe('getInitialComputeProvider', () => {
     ).toBe('cloud-run');
   });
 
-  it('falls back to Lambda when no configured provider is selectable', () => {
+  it('has no provider when no configured provider is selectable', () => {
     expect(
       getInitialComputeProvider({
         providers: [
@@ -72,7 +73,7 @@ describe('getInitialComputeProvider', () => {
           { value: 'cloud-run', hidden: true },
         ],
       }),
-    ).toBe('lambda');
+    ).toBeUndefined();
   });
 
   it('preserves an existing visible provider when it is disabled', () => {
@@ -356,6 +357,11 @@ describe('validateRegionValues', () => {
     gcpRegion: '',
     gcpWorkerPool: '',
     gcpServiceAccount: '',
+    modalAppName: '',
+    modalFunctionName: '',
+    modalEnvironment: '',
+    modalWorkspaceId: '',
+    modalAppVersion: '',
     minReplicas: 0,
     maxReplicas: 30,
     initialReplicas: 0,
@@ -437,6 +443,11 @@ describe('buildComputeConfigForRegions', () => {
     gcpRegion: '',
     gcpWorkerPool: '',
     gcpServiceAccount: '',
+    modalAppName: '',
+    modalFunctionName: '',
+    modalEnvironment: '',
+    modalWorkspaceId: '',
+    modalAppVersion: '',
     minReplicas: 0,
     maxReplicas: 30,
     initialReplicas: 0,
@@ -540,6 +551,11 @@ describe('formValuesFromGroup', () => {
           gcpRegion: '',
           gcpWorkerPool: '',
           gcpServiceAccount: '',
+          modalAppName: '',
+          modalFunctionName: '',
+          modalEnvironment: '',
+          modalWorkspaceId: '',
+          modalAppVersion: '',
           minReplicas: 0,
           maxReplicas: 30,
           initialReplicas: 0,
@@ -561,12 +577,95 @@ describe('formValuesFromGroup', () => {
     });
   });
 
-  it('reads no group as empty Lambda values', () => {
+  it('reads a saved Modal group back into the values that built it', () => {
+    const config = buildComputeConfigForRegions([
+      {
+        regionId: 'aws-us-west-2',
+        values: {
+          provider: 'modal',
+          lambdaArn: '',
+          iamRoleArn: '',
+          roleExternalId: '',
+          agentCoreEndpointArn: '',
+          gcpProject: '',
+          gcpRegion: '',
+          gcpWorkerPool: '',
+          gcpServiceAccount: '',
+          modalAppName: 'temporal-sprint-demo',
+          modalFunctionName: 'temporal_worker',
+          modalEnvironment: 'compute-testing',
+          modalWorkspaceId: '',
+          modalAppVersion: '3',
+          minReplicas: 0,
+          maxReplicas: 30,
+          initialReplicas: 0,
+          utilizationTarget: 0.8,
+          scaleDownStabilization: '90s',
+        },
+      },
+    ]);
+
+    expect(
+      formValuesFromGroup(config.scalingGroups?.['aws-us-west-2']),
+    ).toMatchObject({
+      provider: 'modal',
+      modalAppName: 'temporal-sprint-demo',
+      modalFunctionName: 'temporal_worker',
+      modalEnvironment: 'compute-testing',
+      modalAppVersion: '3',
+    });
+  });
+
+  it('reads no group as no provider, not as Lambda', () => {
     expect(formValuesFromGroup(undefined)).toMatchObject({
-      provider: 'lambda',
+      provider: undefined,
       lambdaArn: '',
       iamRoleArn: '',
     });
+  });
+
+  it('reads a provider type this UI does not know as no provider', () => {
+    expect(
+      formValuesFromGroup({ providerType: 'acme-compute' }).provider,
+    ).toBeUndefined();
+    expect(
+      formValuesFromGroup({ provider: { type: 'acme-compute' } }).provider,
+    ).toBeUndefined();
+  });
+
+  it('reads the fields of a group saved with the short provider name', () => {
+    const data = btoa(
+      JSON.stringify({
+        arn: 'arn:aws:lambda:us-east-1:123456789012:function:worker',
+        role: 'arn:aws:iam::123456789012:role/invoke',
+        role_external_id: 'external',
+      }),
+    );
+    expect(
+      formValuesFromGroup({
+        provider: {
+          type: 'lambda',
+          details: { metadata: { encoding: btoa('json/plain') }, data },
+        },
+      }),
+    ).toMatchObject({
+      provider: 'lambda',
+      lambdaArn: 'arn:aws:lambda:us-east-1:123456789012:function:worker',
+      iamRoleArn: 'arn:aws:iam::123456789012:role/invoke',
+      roleExternalId: 'external',
+    });
+  });
+
+  it('reads the provider from the group, in either spelling', () => {
+    expect(
+      formValuesFromGroup({ providerType: 'gcp-cloud-run' }).provider,
+    ).toBe('cloud-run');
+    expect(
+      formValuesFromGroup({ provider: { type: 'aws-agentcore' } }).provider,
+    ).toBe('agentcore');
+    expect(formValuesFromGroup({ providerType: 'lambda' }).provider).toBe(
+      'lambda',
+    );
   });
 
   it('keeps a saved group name, so an edit updates it in place', () => {
@@ -594,5 +693,55 @@ describe('formValuesFromGroup', () => {
         ]).scalingGroups ?? {},
       ),
     ).toEqual(['primary-workers', 'secondary']);
+  });
+});
+
+describe('savedComputeProvider', () => {
+  const group = (type: string) => ({ provider: { type } });
+
+  it('gives the provider that every group uses', () => {
+    expect(
+      savedComputeProvider({
+        scalingGroups: {
+          default: group('aws-lambda'),
+          'aws-us-west-2': group('lambda'),
+        },
+      }),
+    ).toBe('lambda');
+  });
+
+  it('has no provider when there is no group', () => {
+    expect(savedComputeProvider(undefined)).toBeUndefined();
+    expect(savedComputeProvider({ scalingGroups: {} })).toBeUndefined();
+  });
+
+  it('has no provider when one group has a provider this UI does not know', () => {
+    expect(
+      savedComputeProvider({
+        scalingGroups: {
+          default: group('aws-lambda'),
+          'aws-us-west-2': group('acme-compute'),
+        },
+      }),
+    ).toBeUndefined();
+    expect(
+      savedComputeProvider({
+        scalingGroups: {
+          default: group('acme-compute'),
+          'aws-us-west-2': group('aws-lambda'),
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('has no provider when the groups use different providers', () => {
+    expect(
+      savedComputeProvider({
+        scalingGroups: {
+          default: group('aws-lambda'),
+          'aws-us-west-2': group('aws-agentcore'),
+        },
+      }),
+    ).toBeUndefined();
   });
 });

@@ -14,69 +14,62 @@ test.beforeEach(async ({ page }) => {
   await page.goto(workflowUrl);
 });
 
-test('hover previews preserve payload copying and fit the viewport', async ({
+test('the chevron expands Input and Result together and the preference persists', async ({
+  page,
+}) => {
+  const container = page.getByTestId('input-and-result');
+  const expandInput = container.getByRole('button', {
+    name: 'Expand Input',
+    exact: true,
+  });
+  const expandResult = container.getByRole('button', {
+    name: 'Expand Result',
+    exact: true,
+  });
+  const expandedInput = page.getByTestId('expanded-payload').first();
+  const expandedResult = page.getByTestId('expanded-payload').last();
+
+  await expandInput.hover();
+  await expect(expandedInput).toBeHidden();
+
+  await expandInput.click();
+  await expect(expandInput).toHaveAttribute('aria-expanded', 'true');
+  await expect(expandResult).toHaveAttribute('aria-expanded', 'true');
+  await expect(expandedInput.locator('.cm-content')).toHaveText('1');
+  await expect(expandedResult).toContainText(
+    'Results will appear upon completion.',
+  );
+
+  await page.reload();
+  await expect(expandedInput.locator('.cm-content')).toHaveText('1');
+  await expect(expandedResult).toBeVisible();
+
+  await expandResult.click();
+  await expect(expandedInput).toBeHidden();
+  await expect(expandedResult).toBeHidden();
+
+  await page.reload();
+  await expect(container.locator('code').first()).toHaveText('1');
+  await expect(expandedInput).toBeHidden();
+  await expect(expandInput).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the expanded payload keeps copying working', async ({
   page,
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  const input = page
+  await page
     .getByTestId('input-and-result')
-    .getByRole('button', { name: 'Preview Input', exact: true });
-  const preview = page.getByRole('dialog', { name: 'Input', exact: true });
-  await expect(preview).toBeHidden();
-  await page.getByTestId('input-and-result').locator('code').first().hover();
-  await expect(preview).toBeHidden();
-  await page.getByRole('heading', { name: 'Input', exact: true }).hover();
-  await expect(preview).toBeHidden();
-  await input.hover();
-  await expect(preview.locator('.cm-content')).toHaveText('1');
-  await preview.hover();
-  await expect(preview).toBeVisible();
-  const bounds = await preview.boundingBox();
-  expect(bounds.x).toBeGreaterThanOrEqual(0);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(
-    page.viewportSize().width,
-  );
-  await preview.getByRole('button', { name: 'Click to copy content' }).click();
+    .getByRole('button', { name: 'Expand Input', exact: true })
+    .click();
+  const expandedInput = page.getByTestId('expanded-payload').first();
+  await expandedInput
+    .getByRole('button', { name: 'Click to copy content' })
+    .click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe('1');
-  await expect(preview).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(preview).toBeHidden();
-  await expect(input).toBeFocused();
-});
-
-test('keyboard users can open, interact with, and dismiss the preview', async ({
-  page,
-}) => {
-  const input = page
-    .getByTestId('input-and-result')
-    .getByRole('button', { name: 'Preview Input', exact: true });
-  const preview = page.getByRole('dialog', { name: 'Input', exact: true });
-  await input.focus();
-  await expect(preview).toBeVisible();
-  await input.press('Tab');
-  await expect(preview.locator('.cm-content')).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(input).toBeFocused();
-  await input.press('Tab');
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(
-    page
-      .getByTestId('input-and-result')
-      .getByRole('button', { name: 'Maximize Input', exact: true }),
-  ).toBeFocused();
-  await input.focus();
-  await input.press('Tab');
-  await page.keyboard.press('Tab');
-  await expect(
-    preview.getByRole('button', { name: 'Click to copy content' }),
-  ).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(preview).toBeHidden();
-  await expect(input).toBeFocused();
 });
 
 test('click expands the pending result and Escape restores focus', async ({
@@ -132,19 +125,20 @@ test('large payloads can be expanded and restored', async ({
   });
   await page
     .getByTestId('input-and-result')
-    .getByRole('button', { name: 'Preview Input', exact: true })
-    .hover();
-  const preview = page.getByRole('dialog', { name: 'Input', exact: true });
-  await expect(preview.locator('.cm-content')).toContainText(
+    .getByRole('button', { name: 'Expand Input', exact: true })
+    .click();
+  const expandedInput = page.getByTestId('expanded-payload').first();
+  await expect(expandedInput.locator('.cm-content')).toContainText(
     'Workflow payload preview',
   );
   await page.screenshot({
-    path: testInfo.outputPath('open-preview.png'),
+    path: testInfo.outputPath('expanded-inline.png'),
     animations: 'disabled',
   });
   await expect(
-    preview.getByRole('button', { name: 'Maximize', exact: true }),
+    expandedInput.getByRole('button', { name: 'Maximize', exact: true }),
   ).toHaveCount(0);
+  const preview = page.getByRole('dialog', { name: 'Input', exact: true });
   const expand = page
     .getByTestId('input-and-result')
     .getByRole('button', { name: 'Maximize Input', exact: true });
@@ -179,22 +173,4 @@ test('the inline arrow opens the full view directly and the close button restore
   await expanded.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(expanded).toBeHidden();
   await expect(input).toBeFocused();
-});
-
-test('the chevron toggles the mini preview and outside clicks dismiss it', async ({
-  page,
-}) => {
-  const trigger = page
-    .getByTestId('input-and-result')
-    .getByRole('button', { name: 'Preview Result', exact: true });
-  const preview = page.getByRole('dialog', { name: 'Result', exact: true });
-  await trigger.click();
-  await expect(preview).toHaveJSProperty('tagName', 'DIV');
-  await expect(preview).toContainText('Results will appear upon completion.');
-  await trigger.click();
-  await expect(preview).toBeHidden();
-  await trigger.click();
-  await expect(preview).toBeVisible();
-  await page.getByTestId('workflow-id-heading').click();
-  await expect(preview).toBeHidden();
 });

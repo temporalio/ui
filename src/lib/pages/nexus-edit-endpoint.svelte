@@ -1,9 +1,13 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+
   import Button from '$lib/holocene/button.svelte';
   import Input from '$lib/holocene/input/input.svelte';
   import Modal from '$lib/holocene/modal.svelte';
   import { translate } from '$lib/i18n/translate';
   import NexusForm, {
+    type CallerNamespaceDescriptionArgs,
+    type CallerSelection,
     type NexusFormData,
     type ValidateNamespacesExist,
   } from '$lib/pages/nexus-form.svelte';
@@ -20,6 +24,10 @@
     nameRegexPattern?: RegExp;
     cancelHref?: string;
     validateNamespacesExist?: ValidateNamespacesExist;
+    afterDescription?: Snippet<[CallerSelection]>;
+    callerNamespaceDescription?: (
+      args: CallerNamespaceDescriptionArgs,
+    ) => string | undefined;
   };
 
   let {
@@ -33,6 +41,8 @@
     nameRegexPattern = /^[a-zA-Z][a-zA-Z0-9-]*[a-zA-Z0-9]$/,
     cancelHref = '/nexus',
     validateNamespacesExist,
+    afterDescription,
+    callerNamespaceDescription,
   }: Props = $props();
 
   let deleteConfirmationModalOpen = $state(false);
@@ -42,7 +52,7 @@
 <div class="flex flex-col gap-8">
   <div class="flex flex-col gap-1">
     <h1 data-testid="namespace-selector-title">
-      {endpoint.spec?.name || ''}
+      {translate('nexus.edit-endpoint', { name: endpoint.spec?.name || '' })}
     </h1>
   </div>
   <NexusForm
@@ -53,6 +63,8 @@
     {callerNamespaceList}
     {isCloud}
     {validateNamespacesExist}
+    {afterDescription}
+    {callerNamespaceDescription}
     {cancelHref}
     submitButtonText={translate('common.save')}
     onSubmit={onUpdate}

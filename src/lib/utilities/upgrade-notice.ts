@@ -1,4 +1,4 @@
-import { isVersionNewer } from './version-check';
+import { meetsMinimumVersion } from './version-check';
 
 export const UPGRADE_DISTRIBUTIONS = [
   'cli',
@@ -47,7 +47,7 @@ export const upgradeNoticeKey = ({ distribution, latest }: UpgradeNotice) =>
 
 // A build that reports something other than a plain release version, such as
 // the CLI's 0.0.0-DEV default, has nothing meaningful to compare against.
-// isVersionNewer parses per segment, so "0.0.0-DEV" would otherwise read as
+// meetsMinimumVersion parses per segment, so "0.0.0-DEV" would otherwise read as
 // 0.0.NaN and make every release look like an upgrade.
 const RELEASE_VERSION = /^\d+\.\d+\.\d+$/;
 
@@ -79,8 +79,12 @@ export const getUpgradeNotice = ({
 }): UpgradeNotice | null => {
   const component = releaseForDistribution(distribution);
   const current = installed[component];
-  const latestVersion = latest[component];
-  if (!current || !latestVersion || !isVersionNewer(latestVersion, current)) {
+  const latestVersion = releaseVersion(latest[component]);
+  if (
+    !current ||
+    !latestVersion ||
+    meetsMinimumVersion(latestVersion, current)
+  ) {
     return null;
   }
 
