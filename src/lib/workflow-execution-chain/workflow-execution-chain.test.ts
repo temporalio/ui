@@ -76,6 +76,9 @@ class FakeController {
 
   private _loadHistory(): Promise<void> {
     this.error = null;
+    if (this._server.firstEventOnLoad) {
+      this._callbacks.onFirstEvent();
+    }
     if (!this._server.holdLoads) {
       this._settle(this._server.loadErrors.get(this.identity.runId));
       return Promise.resolve();
@@ -176,6 +179,7 @@ class FakeServer {
   currentRunId = '';
   controllers = new Map<string, FakeController>();
   holdLoads = false;
+  firstEventOnLoad = false;
   loadErrors = new Map<string, unknown>();
   closeEvents = new Map<string, HistoryEvent>();
 
@@ -1117,6 +1121,51 @@ describe('WorkflowExecutionChain', () => {
         expect(timelineRun?.workflow).toBe(
           chain.runs.find((run) => run.runId === 'run-3')?.workflow,
         );
+      });
+
+      it('holds the background while released range Runs wait to load', async () => {
+        const chain = await loadTwentyCards();
+        server.holdLoads = true;
+
+        chain.prioritizeRange(['run-3', 'run-4', 'run-5']);
+        await chain.loadOlder();
+        server.controllers.get('run-5')!.firstEvent();
+        server.controllers.get('run-4')!.firstEvent();
+        await settle();
+
+        expect(chain.controllers.has('run-3')).toBe(false);
+        expect(server.controllers.has('run-2')).toBe(false);
+      });
+
+      it('holds the background until a reloading Run shows its new history', async () => {
+        server.firstEventOnLoad = true;
+        const chain = await loadTwentyCards();
+        server.firstEventOnLoad = false;
+        server.holdLoads = true;
+
+        chain.prioritizeRange(['run-3']);
+        await chain.loadOlder();
+        await settle();
+        expect(server.controllers.has('run-2')).toBe(false);
+
+        server.controllers.get('run-3')!.firstEvent();
+        await settle();
+        expect(server.controllers.has('run-2')).toBe(true);
+      });
+
+      it('does not reload a released Run that leaves the range before it loads', async () => {
+        const chain = await loadTwentyCards();
+        const released = server.controllers.get('run-3')!;
+        server.holdLoads = true;
+
+        chain.prioritizeRange(['run-3', 'run-4', 'run-5']);
+        await settle();
+        chain.prioritizeRange(['run-22']);
+        await finishLoad('run-5');
+
+        expect(server.controllers.get('run-3')).toBe(released);
+        expect(chain.controllers.has('run-3')).toBe(false);
+        expect(chain.cardLoadOf('run-3')).toEqual({ status: 'loaded' });
       });
 
       it('keeps a Run that was in the range over the least recently used', async () => {

@@ -155,8 +155,11 @@ export class CardLoader {
     const previousRangeRunIds = this._rangeRunIds;
     this._rangeRunIds = [...runIds];
     for (const runId of this._foregroundQueue.pending) {
-      if (!this._isInRange(runId)) {
-        this._foregroundQueue.remove(runId);
+      if (this._isInRange(runId)) {
+        continue;
+      }
+      this._foregroundQueue.remove(runId);
+      if (this.cardLoadOf(runId).status === 'queued') {
         this._backgroundQueue.push(runId);
       }
     }
@@ -229,7 +232,7 @@ export class CardLoader {
     const card = this._context.records.get(runId)?.card;
     const status = card?.loadState?.status;
     return Boolean(
-      card &&
+      card?.controller &&
       (card.firstEventSeen || status === 'loaded' || status === 'error'),
     );
   }
@@ -351,6 +354,7 @@ export class CardLoader {
     }
     card.summary = summarizeHistory(controller);
     card.controller = undefined;
+    card.firstEventSeen = false;
     controller.dispose();
     this._recentlyUsedRunIds = this._recentlyUsedRunIds.filter(
       (usedRunId) => usedRunId !== runId,
