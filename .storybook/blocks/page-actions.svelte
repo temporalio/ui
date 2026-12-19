@@ -2,6 +2,7 @@
   import MenuItem from '$lib/holocene/menu/menu-item.svelte';
   import SplitButton from '$lib/holocene/split-button.svelte';
   import { IconCheckmark } from '$lib/io/icon';
+  import { copyTextToClipboard } from '$lib/utilities/copy-to-clipboard';
 
   let { markdown, id }: { markdown: string; id: string } = $props();
   let url = $state('');
@@ -26,7 +27,7 @@
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(markdown);
+      await copyTextToClipboard(markdown);
       status = 'Page copied';
     } catch {
       status = 'Could not copy. Use View as Markdown to copy the text.';
