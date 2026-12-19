@@ -49,6 +49,8 @@ type Auth struct {
 	Enabled            bool
 	Options            []string
 	RedirectToProvider bool
+	SessionManagement  string            `json:",omitempty"`
+	User               *auth.UserProfile `json:",omitempty"`
 }
 
 type CodecResponse struct {
@@ -285,12 +287,22 @@ func GetSettings(cfgProvider *config.ConfigProviderWithRefresh) func(echo.Contex
 			}
 		}
 
+		authentication := &Auth{
+			Enabled:            cfg.Auth.Enabled,
+			Options:            options,
+			RedirectToProvider: cfg.Auth.RedirectToProvider,
+		}
+		if cfg.Auth.IsProxy() {
+			c.Response().Header().Set("Cache-Control", "private, no-store")
+			authentication.SessionManagement = "external"
+			authentication.User = auth.VerifiedUser(c)
+			if authentication.User == nil {
+				return echo.ErrUnauthorized
+			}
+		}
+
 		settings := &SettingsResponse{
-			Auth: &Auth{
-				Enabled:            cfg.Auth.Enabled,
-				Options:            options,
-				RedirectToProvider: cfg.Auth.RedirectToProvider,
-			},
+			Auth: authentication,
 			Banner: &BannerResponse{
 				Text:  cfg.Banner.Text,
 				Color: cfg.Banner.Color,

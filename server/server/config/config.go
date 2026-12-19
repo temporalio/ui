@@ -152,7 +152,7 @@ type (
 	AuthProvider struct {
 		// Label - optional label for the provider
 		Label string `yaml:"label"`
-		// Type of the auth provider. Only OIDC is supported today
+		// Type of the auth provider. oidc or oidc-proxy
 		Type string `yaml:"type"`
 		// OIDC .well-known/openid-configuration URL, ex. https://accounts.google.com/
 		ProviderURL string `yaml:"providerUrl"`

@@ -218,6 +218,31 @@ describe('fetchSettings', () => {
     expect(settings.disableNewsFetch).toBe(true);
   });
 
+  it('maps the verified profile separately from session management', async () => {
+    vi.mocked(requestFromAPI).mockResolvedValue(
+      settingsResponse({
+        Auth: {
+          Enabled: true,
+          Options: null,
+          SessionManagement: 'external',
+          User: { DisplayName: 'Example User' },
+        },
+      }),
+    );
+    const { auth } = await fetchSettings();
+    expect(auth.sessionManagement).toBe('external');
+    expect(auth.user).toEqual({ displayName: 'Example User' });
+  });
+
+  it('rejects an external session without a verified profile', async () => {
+    vi.mocked(requestFromAPI).mockResolvedValue(
+      settingsResponse({
+        Auth: { Enabled: true, Options: null, SessionManagement: 'external' },
+      }),
+    );
+    await expect(fetchSettings()).rejects.toThrow();
+  });
+
   it('should map redirectToProvider auth settings', async () => {
     vi.mocked(requestFromAPI).mockResolvedValue(
       settingsResponse({

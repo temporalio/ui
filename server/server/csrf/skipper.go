@@ -24,8 +24,21 @@ package csrf
 
 import (
 	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v4/middleware"
+
+	"github.com/temporalio/ui-server/v2/server/config"
 )
 
 func SkipOnAuthorizationHeader(c echo.Context) bool {
 	return c.Request().Header.Get(echo.HeaderAuthorization) != ""
+}
+
+func SkipOnDirectAuthorizationHeader(cfgProvider config.ConfigProvider) middleware.Skipper {
+	return func(c echo.Context) bool {
+		if !SkipOnAuthorizationHeader(c) {
+			return false
+		}
+		cfg, err := cfgProvider.GetConfig()
+		return err == nil && !cfg.Auth.IsProxy()
+	}
 }

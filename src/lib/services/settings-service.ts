@@ -1,4 +1,5 @@
 import { BROWSER } from 'esm-env';
+import { z } from 'zod';
 
 import {
   isTemporalExtensionPermission,
@@ -156,6 +157,10 @@ const normalizeBanner = (banner: unknown): BannerSettings => {
   }
 };
 
+const externalUser = z
+  .object({ DisplayName: z.string().trim().min(1) })
+  .transform(({ DisplayName }) => ({ displayName: DisplayName }));
+
 export const fetchSettings = async (request = fetch): Promise<Settings> => {
   const route = routeForApi('settings');
   const settingsResponse: SettingsResponse =
@@ -169,6 +174,11 @@ export const fetchSettings = async (request = fetch): Promise<Settings> => {
     banner: normalizeBanner(settingsResponse?.Banner),
     auth: {
       enabled: !!settingsResponse?.Auth?.Enabled,
+      sessionManagement: settingsResponse.Auth?.SessionManagement,
+      user:
+        settingsResponse.Auth?.SessionManagement === 'external'
+          ? externalUser.parse(settingsResponse.Auth.User)
+          : undefined,
       options: settingsResponse?.Auth?.Options,
       redirectToProvider: !!settingsResponse?.Auth?.RedirectToProvider,
     },

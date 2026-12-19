@@ -1,6 +1,7 @@
 import { page } from '$app/state';
 
-import { getAuthUser } from '$lib/stores/auth-user';
+import { translate } from '$lib/i18n/translate';
+import { getAuthUser, usesLocalSession } from '$lib/stores/auth-user';
 import type {
   PostResponseHook,
   PreRequestHook,
@@ -54,6 +55,14 @@ export const ossPreRequest: PreRequestHook = async (context) => {
 
 export const ossPostResponse: PostResponseHook = async (response, context) => {
   if (response.status !== 401) return response;
+
+  if (
+    response.headers.get('WWW-Authenticate') ===
+    'Bearer realm="temporal-external"'
+  ) {
+    throw new Error(translate('common.external-sign-in-error'));
+  }
+  if (!usesLocalSession()) return response;
 
   const refreshed = await refreshTokens();
   if (refreshed) {

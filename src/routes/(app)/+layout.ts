@@ -8,7 +8,7 @@ import {
   fetchSettings,
   fetchUiExtensions,
 } from '$lib/services/settings-service';
-import { clearAuthUser, getAuthUser } from '$lib/stores/auth-user';
+import { getAuthUser, initializeAuthSession } from '$lib/stores/auth-user';
 import type { GetClusterInfoResponse, GetSystemInfoResponse } from '$lib/types';
 import type { Settings } from '$lib/types/global';
 import { isAuthorized } from '$lib/utilities/is-authorized';
@@ -22,10 +22,7 @@ export const load: LayoutLoad = async function ({
 }): Promise<LayoutData> {
   const settings: Settings = await fetchSettings(fetch);
 
-  if (!settings.auth.enabled) {
-    clearAuthUser();
-  }
-
+  initializeAuthSession(settings.auth);
   const user = getAuthUser();
 
   if (!isAuthorized(settings, user)) {

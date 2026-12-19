@@ -9,7 +9,7 @@
   } from '$lib/holocene/menu';
   import { translate } from '$lib/i18n/translate';
   import { IconAstronaut, IconKeyboard, IconLogout } from '$lib/io/icon';
-  import { authUser, authUserDisplayName } from '$lib/stores/auth-user';
+  import { currentUser } from '$lib/stores/auth-user';
   import ziggy from '$lib/vendor/ziggy-full-face.png';
 
   import MenuDivider from './menu/menu-divider.svelte';
@@ -31,27 +31,29 @@
   <MenuButton
     variant="ghost"
     hasIndicator
+    label={$currentUser?.displayName || undefined}
     data-testid="user-menu-trigger"
     controls="user-menu"
   >
-    {#if $authUser.accessToken}
-      <img
-        src={$authUser?.picture}
-        alt={$authUser?.profile ?? translate('common.user-profile')}
-        class="h-[24px] w-[24px] cursor-pointer"
-        onerror={fixImage}
-        class:hidden={!showProfilePic}
-      />
-      <div
-        class="aspect-square h-full w-[24px] bg-blue-5 p-0.5 text-primary dark:bg-blue-12"
-        class:hidden={showProfilePic}
-      >
-        {#if $authUserDisplayName}
-          <div class="text-center text-sm uppercase">
-            {$authUserDisplayName.charAt(0)}
-          </div>
-        {/if}
-      </div>
+    {#if $currentUser}
+      {#if $currentUser.picture && showProfilePic}
+        <img
+          src={$currentUser.picture}
+          alt={$currentUser.profile ?? translate('common.user-profile')}
+          class="h-[24px] w-[24px] cursor-pointer"
+          onerror={fixImage}
+        />
+      {:else}
+        <div
+          class="aspect-square h-full w-[24px] bg-blue-5 p-0.5 text-primary dark:bg-blue-12"
+        >
+          {#if $currentUser.displayName}
+            <div class="text-center text-sm uppercase">
+              {$currentUser.displayName.charAt(0)}
+            </div>
+          {/if}
+        </div>
+      {/if}
     {:else}
       <img
         src={ziggy}
@@ -61,19 +63,21 @@
     {/if}
   </MenuButton>
   <Menu id="user-menu" position="right" class="w-60">
-    {#if $authUser.accessToken}
+    {#if $currentUser}
       <MenuItem hoverable={false}>
         <div class="flex items-center justify-start gap-4">
           <IconAstronaut />
-          <p>{$authUserDisplayName}</p>
+          <p data-testid="user-display-name">{$currentUser.displayName}</p>
         </div>
       </MenuItem>
-      <MenuItem onclick={logout}>
-        <div class="flex items-center justify-start gap-4">
-          <IconLogout />
-          {translate('common.log-out')}
-        </div>
-      </MenuItem>
+      {#if $currentUser.canLogOut}
+        <MenuItem onclick={logout}>
+          <div class="flex items-center justify-start gap-4">
+            <IconLogout />
+            {translate('common.log-out')}
+          </div>
+        </MenuItem>
+      {/if}
       <MenuDivider />
     {:else}
       <MenuItem disabled>Anonymous Tardigrade</MenuItem>

@@ -26,6 +26,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -65,6 +66,32 @@ func TestAuthProviderValidateClientCredentials(t *testing.T) {
 			} else {
 				assert.NoError(t, err)
 			}
+		})
+	}
+}
+
+func TestProxyAuthConfiguration(t *testing.T) {
+	valid := AuthProvider{Type: "oidc-proxy", ProviderURL: "https://issuer.example", ClientID: "ui"}
+	auth := Auth{Enabled: true, Providers: []AuthProvider{valid}}
+	require.NoError(t, auth.Validate())
+
+	tests := map[string]func(*Auth){
+		"empty audience":     func(a *Auth) { a.Providers[0].ClientID = "" },
+		"blank audience":     func(a *Auth) { a.Providers[0].ClientID = " " },
+		"insecure issuer":    func(a *Auth) { a.Providers[0].ProviderURL = "http://issuer.example" },
+		"issuer override":    func(a *Auth) { a.Providers[0].IssuerUrl = "https://other.example" },
+		"callback":           func(a *Auth) { a.Providers[0].CallbackURL = "https://ui.example/auth/sso/callback" },
+		"client secret":      func(a *Auth) { a.Providers[0].ClientSecret = "unused" },
+		"client assertion":   func(a *Auth) { a.Providers[0].ClientAssertionFile = "unused" },
+		"multiple providers": func(a *Auth) { a.Providers = append(a.Providers, valid) },
+		"redirect":           func(a *Auth) { a.RedirectToProvider = true },
+		"local session":      func(a *Auth) { a.MaxSessionDuration = time.Hour },
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			cfg := Auth{Enabled: true, Providers: []AuthProvider{valid}}
+			change(&cfg)
+			require.Error(t, cfg.Validate())
 		})
 	}
 }

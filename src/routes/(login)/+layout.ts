@@ -5,6 +5,7 @@ import { error, redirect } from '@sveltejs/kit';
 import type { LayoutLoad } from './$types';
 
 import { fetchSettings } from '$lib/services/settings-service';
+import { initializeAuthSession, usesLocalSession } from '$lib/stores/auth-user';
 import type { Settings } from '$lib/types/global';
 import { routeForAuthentication } from '$lib/utilities/route-for';
 
@@ -13,7 +14,8 @@ export const ssr = false;
 export const load: LayoutLoad = async function ({ fetch, url }) {
   const settings: Settings = await fetchSettings(fetch);
 
-  if (!settings.auth.enabled) {
+  initializeAuthSession(settings.auth);
+  if (!usesLocalSession()) {
     error(404);
   }
 

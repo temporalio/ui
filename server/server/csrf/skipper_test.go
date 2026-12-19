@@ -60,3 +60,12 @@ func TestSkipOnAuthorizationHeader(t *testing.T) {
 		})
 	}
 }
+
+func TestSkipOnDirectAuthorizationHeaderKeepsCSRFOnConfigError(t *testing.T) {
+	req := httptest.NewRequest(echo.POST, "/", nil)
+	req.Header.Set(echo.HeaderAuthorization, "Bearer example")
+	ctx := echo.New().NewContext(req, httptest.NewRecorder())
+
+	skip := SkipOnDirectAuthorizationHeader(failingConfigProvider{})
+	assert.False(t, skip(ctx))
+}

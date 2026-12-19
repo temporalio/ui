@@ -450,6 +450,8 @@ export type SettingsResponse = {
     Enabled: boolean;
     Options: string[] | null;
     RedirectToProvider?: boolean;
+    SessionManagement?: 'external';
+    User?: { DisplayName: string };
   };
   Codec: {
     Endpoint: string;
