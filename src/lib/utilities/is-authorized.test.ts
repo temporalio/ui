@@ -29,6 +29,36 @@ const getSettings = (enabled: boolean) => ({
 });
 
 describe('isAuthorized', () => {
+  it('accepts the verified external profile without a browser token', () => {
+    const settings = getSettings(true);
+    expect(
+      isAuthorized(
+        {
+          ...settings,
+          auth: {
+            ...settings.auth,
+            sessionManagement: 'external',
+            user: { displayName: 'Example User' },
+          },
+        },
+        noUser,
+      ),
+    ).toBe(true);
+  });
+
+  it('does not accept a stale local token for an external session without a user', () => {
+    const settings = getSettings(true);
+    expect(
+      isAuthorized(
+        {
+          ...settings,
+          auth: { ...settings.auth, sessionManagement: 'external' },
+        },
+        user,
+      ),
+    ).toBe(false);
+  });
+
   it('should return true if auth no enabled and no user', () => {
     expect(isAuthorized(getSettings(false), noUser)).toBe(true);
   });

@@ -31,6 +31,46 @@ auth:
       callbackUrl: https://your-temporal-ui.example.com/auth/sso/callback
 ```
 
+### Sign in through an OIDC reverse proxy
+
+Use `oidc-proxy` when a gateway already signs users in and manages their
+session. Configure a single provider. Set `providerUrl` to the HTTPS issuer
+and `clientId` to the audience of the signed ID token.
+
+```yaml
+auth:
+  enabled: true
+  providers:
+    - type: oidc-proxy
+      providerUrl: https://issuer.example.org
+      clientId: temporal-ui
+```
+
+1. Restrict access to the UI server to your proxy. Use TLS between the proxy
+   and the UI server. Give this application its own audience.
+2. Have the proxy remove incoming `Authorization`, `Authorization-Extras` and
+   corresponding `Grpc-Metadata-` headers before it sets a single
+   `Authorization: Bearer <ID token>` on each API request. Enforce access
+   at the proxy and keep the headers out of logs.
+3. Allow the UI server to reach the issuer's discovery and signing key
+   endpoints over HTTPS. Restart the server after changing the provider.
+4. Configure login, refresh, session duration and logout at the proxy. Omit
+   `clientSecret`, `clientAssertionFile`, `issuerUrl`, and `callbackUrl`. Leave
+   `redirectToProvider` and `maxSessionDuration` at their defaults. The UI
+   hides its local logout action. Provide a sign-out link at the gateway.
+
+The UI server verifies the signature, issuer, audience and expiration and
+requires a subject. Missing or invalid tokens return HTTP 401. The server
+passes the verified bearer token to Temporal. Configure Temporal's claim
+mapper and authorizer for this issuer and audience to enforce permissions.
+
+The settings response sets `Auth.SessionManagement` to `external`. The UI
+uses `Auth.User.DisplayName` for the profile. The server prefers a verified
+email, then the name, then the subject. The browser
+does not receive the forwarded token. Features that need a browser-held
+token, such as forwarding it to a remote codec, require a separate solution.
+Keep CSRF protection enabled for the proxy's cookie-based session.
+
 ### Configuration Reference
 
 #### Auth Settings
@@ -47,7 +87,7 @@ auth:
 | Field                  | Type     | Description                                                                                                                                                           |
 | ---------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `label`                | string   | Display name for the provider                                                                                                                                         |
-| `type`                 | string   | Provider type. Only `oidc` is supported                                                                                                                               |
+| `type`                 | string   | `oidc` for UI sign-in or `oidc-proxy` for proxy sign-in                                                                                                               |
 | `providerUrl`          | string   | OIDC discovery URL (e.g., `https://accounts.google.com/`)                                                                                                             |
 | `issuerUrl`            | string   | Optional. Set only if issuer differs from provider URL                                                                                                                |
 | `clientId`             | string   | OAuth2 client ID                                                                                                                                                      |
@@ -85,7 +125,7 @@ Docker deployment can be configured without supplying a custom config file.
 
 ### Token Refresh vs Session Duration
 
-Temporal UI supports two mechanisms for session management:
+These settings apply to the `oidc` provider. With `oidc-proxy`, the gateway manages the session.
 
 1. **Token Refresh**: When access tokens expire, the UI automatically refreshes them using the refresh token. Users stay logged in seamlessly.
 
@@ -352,3 +392,20 @@ This starts:
 Test credentials: Any email address (e.g., `test@example.com`) with any password
 
 See `server/config/with-auth.yaml` for the test configuration.
+
+### Test an OIDC proxy session
+
+With the [E2E prerequisites](./README.md#running-the-e2e-tests) installed, run
+these commands from the repository root.
+
+```sh
+pnpm build:server
+PW_MODE=e2e pnpm exec playwright test tests/e2e/oidc-proxy.spec.ts
+```
+
+The test uses the seeded Temporal workflows and starts a UI server on
+loopback port 8082 behind a test gateway on port 8083. A local HTTPS issuer
+serves discovery and signing keys. The gateway simulates sign-in, renewal
+and logout. On renewal it issues a signed ID token with an updated name
+for the same subject. Playwright checks that the profile changes on reload
+and workflow access ends on logout.

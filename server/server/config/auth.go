@@ -27,8 +27,16 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"strings"
 )
+
+const proxyProviderType = "oidc-proxy"
+
+func (c Auth) IsProxy() bool {
+	return c.Enabled && len(c.Providers) > 0 && c.Providers[0].Type == proxyProviderType
+}
 
 // Validate validates the persistence config
 func (c *Auth) Validate() error {
@@ -41,6 +49,10 @@ func (c *Auth) Validate() error {
 	}
 
 	for _, p := range c.Providers {
+		if p.Type == proxyProviderType &&
+			(len(c.Providers) != 1 || c.RedirectToProvider || c.MaxSessionDuration != 0) {
+			return errors.New("oidc-proxy requires a single provider and proxy-managed sessions")
+		}
 		if err := p.validate(); err != nil {
 			return err
 		}
@@ -60,6 +72,21 @@ func (c *AuthProvider) validate() error {
 
 	if c.ClientID == "" {
 		return errors.New("auth client id is not set")
+	}
+
+	if c.Type == proxyProviderType {
+		if strings.TrimSpace(c.ClientID) == "" {
+			return errors.New("oidc-proxy requires a non-empty audience")
+		}
+		issuer, err := url.Parse(c.ProviderURL)
+		if err != nil || issuer.Scheme != "https" || issuer.Hostname() == "" ||
+			issuer.User != nil || issuer.RawQuery != "" || issuer.Fragment != "" {
+			return errors.New("oidc-proxy requires an HTTPS issuer URL")
+		}
+		if c.ClientSecret != "" || c.ClientAssertionFile != "" || c.CallbackURL != "" || c.IssuerUrl != "" {
+			return errors.New("oidc-proxy does not use client credentials, callback URLs or issuer overrides")
+		}
+		return nil
 	}
 
 	if c.CallbackURL == "" {

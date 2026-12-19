@@ -50,7 +50,7 @@ func MiddlewareConfig(cfgProvider config.ConfigProvider, cookieSecure bool) midd
 		CookieHTTPOnly: false,
 		CookieSameSite: http.SameSiteStrictMode,
 		CookieSecure:   cookieSecure,
-		Skipper:        SkipOnAuthorizationHeader,
+		Skipper:        SkipOnDirectAuthorizationHeader(cfgProvider),
 
 		AllowSecFetchSiteFunc: AllowConfiguredCORSOrigins(cfgProvider),
 	}

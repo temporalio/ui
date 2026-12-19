@@ -198,6 +198,8 @@ export const Strings = {
   'upgrade-notice-label': 'Upgrade from {{current}} to {{latest}}',
   'dismiss-upgrade-notice': 'Dismiss upgrade notice',
   'log-out': 'Log out',
+  'external-sign-in-error':
+    'Temporal could not verify your identity. Sign in again through your identity provider.',
   'my-profile': 'My Profile',
   details: 'Details',
   unknown: 'Unknown',

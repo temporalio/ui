@@ -6,6 +6,7 @@ vi.mock('./handle-error', () => ({
 
 vi.mock('$lib/stores/auth-user', () => ({
   getAuthUser: vi.fn(),
+  usesLocalSession: () => true,
 }));
 
 vi.mock('./auth-refresh', () => ({
@@ -35,6 +36,7 @@ const createMockFetch = (...responses: MockResponseConfig[]) => {
   return vi.fn(async () => {
     const config = responses[Math.min(callIndex++, responses.length - 1)];
     return {
+      headers: new Headers(),
       json: () => Promise.resolve(config.body ?? {}),
       status: config.status ?? 200,
       statusText: config.statusText ?? 'OK',

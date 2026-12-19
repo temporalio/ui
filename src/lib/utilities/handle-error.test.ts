@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { page } from '$app/stores';
 
+import { initializeAuthSession } from '$lib/stores/auth-user';
 import { lastUsedNamespace } from '$lib/stores/namespaces';
 
 import {
@@ -27,9 +28,23 @@ describe('handleError', () => {
 
   afterEach(() => {
     get(page).data.settings.auth.redirectToProvider = false;
+    initializeAuthSession({ enabled: true });
     Object.defineProperty(window, 'location', { value: realLocation });
     vi.clearAllMocks();
   });
+
+  it.each([401, 403])(
+    'leaves proxy session errors to the gateway (%s)',
+    (status) => {
+      initializeAuthSession({
+        enabled: true,
+        sessionManagement: 'external',
+        user: { displayName: 'Example User' },
+      });
+      expect(() => handleError({ status })).toThrow();
+      expect(window.location.assign).not.toHaveBeenCalled();
+    },
+  );
 
   it('should redirect if it is an unauthorized error with status', () => {
     const error = {

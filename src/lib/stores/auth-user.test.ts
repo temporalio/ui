@@ -8,7 +8,9 @@ import {
   authUser,
   authUserDisplayName,
   clearAuthUser,
+  currentUser,
   getAuthUser,
+  initializeAuthSession,
   logout,
   setAuthUser,
 } from './auth-user';
@@ -58,6 +60,52 @@ describe('auth-user logout', () => {
 
     expect(getAuthUser()).toEqual({});
     expect(window.location.assign).toHaveBeenCalledWith(`${base}/`);
+  });
+});
+
+describe('currentUser', () => {
+  afterEach(() => {
+    clearAuthUser();
+    initializeAuthSession({ enabled: true });
+  });
+
+  it('exposes the local profile without the credentials', () => {
+    setAuthUser({
+      accessToken: 'example',
+      name: 'Local User',
+      picture: 'avatar',
+    });
+    expect(get(currentUser)).toEqual({
+      displayName: 'Local User',
+      picture: 'avatar',
+      canLogOut: true,
+    });
+  });
+
+  it('keeps the external profile in memory and clears stale credentials', () => {
+    setAuthUser({ accessToken: 'old', name: 'Local User' });
+    initializeAuthSession({
+      enabled: true,
+      sessionManagement: 'external',
+      user: { displayName: 'Example User' },
+    });
+
+    expect(get(currentUser)).toEqual({
+      displayName: 'Example User',
+      canLogOut: false,
+    });
+    expect(get(authUser)).toEqual({});
+    expect(localStorage.getItem('AuthUser')).toBe('{}');
+
+    initializeAuthSession({ enabled: true });
+    expect(get(currentUser)).toBeNull();
+  });
+
+  it('keeps anonymous access separate from a signed-in user', () => {
+    setAuthUser({ accessToken: 'old', name: 'Local User' });
+    initializeAuthSession({ enabled: false });
+    expect(get(currentUser)).toBeNull();
+    expect(get(authUser)).toEqual({});
   });
 });
 

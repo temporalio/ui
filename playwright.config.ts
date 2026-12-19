@@ -49,11 +49,23 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    timeout: 2 * 60 * 1000,
-    command: `pnpm serve:playwright:${PLAYWRIGHT_MODE}`,
-    port: PORT,
-  },
+  webServer: [
+    {
+      timeout: 2 * 60 * 1000,
+      command: `pnpm serve:playwright:${PLAYWRIGHT_MODE}`,
+      port: PORT,
+    },
+    ...(PLAYWRIGHT_MODE === 'e2e'
+      ? [
+          {
+            command: 'go run ./testdata/oidc-proxy',
+            cwd: './server',
+            url: 'http://127.0.0.1:8083/healthz',
+            timeout: 2 * 60 * 1000,
+          },
+        ]
+      : []),
+  ],
   globalSetup: './tests/global-setup.ts',
   globalTeardown: './tests/global-teardown.ts',
   metadata: {

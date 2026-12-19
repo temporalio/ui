@@ -1,14 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/stores/auth-user', () => ({
-  getAuthUser: vi.fn(),
-}));
+import {
+  authUser,
+  clearAuthUser,
+  initializeAuthSession,
+} from '$lib/stores/auth-user';
 
 vi.mock('./auth-refresh', () => ({
   refreshTokens: vi.fn(),
 }));
-
-import { getAuthUser } from '$lib/stores/auth-user';
 
 import { refreshTokens } from './auth-refresh';
 
@@ -18,7 +18,11 @@ import {
   ossPreRequest,
 } from './oss-provider.svelte';
 
-const mockGetAuthUser = vi.mocked(getAuthUser);
+const externalSession = {
+  enabled: true,
+  sessionManagement: 'external',
+  user: { displayName: 'Example User' },
+} as const;
 const mockRefreshTokens = vi.mocked(refreshTokens);
 
 const withCookie = async (cookie: string, fn: () => void | Promise<void>) => {
@@ -37,10 +41,28 @@ const withCookie = async (cookie: string, fn: () => void | Promise<void>) => {
   });
 };
 
+afterEach(() => {
+  clearAuthUser();
+  initializeAuthSession({ enabled: true });
+});
+
 describe('ossPreRequest', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetAuthUser.mockReturnValue({});
+  });
+
+  it('keeps CSRF protection without sending stored tokens for external sessions', async () => {
+    initializeAuthSession(externalSession);
+    authUser.set({ accessToken: 'old', idToken: 'old' });
+
+    await withCookie('_csrf=example', async () => {
+      const { options } = await ossPreRequest({
+        url: '/api/test',
+        options: {},
+      });
+      expect(options.headers).toEqual({ 'X-CSRF-TOKEN': 'example' });
+      expect(options.credentials).toBe('include');
+    });
   });
 
   it('should add credentials include to request', async () => {
@@ -50,7 +72,7 @@ describe('ossPreRequest', () => {
   });
 
   it('should add Authorization header when user has accessToken', async () => {
-    mockGetAuthUser.mockReturnValue({ accessToken: 'my-token' });
+    authUser.set({ accessToken: 'my-token' });
 
     const result = await ossPreRequest({ url: '/api/test', options: {} });
 
@@ -59,7 +81,7 @@ describe('ossPreRequest', () => {
   });
 
   it('should not add Authorization header when user has no accessToken', async () => {
-    mockGetAuthUser.mockReturnValue({});
+    authUser.set({});
 
     const result = await ossPreRequest({ url: '/api/test', options: {} });
 
@@ -68,7 +90,7 @@ describe('ossPreRequest', () => {
   });
 
   it('should add Authorization-Extras header when user has idToken', async () => {
-    mockGetAuthUser.mockReturnValue({
+    authUser.set({
       accessToken: 'token',
       idToken: 'id-token',
     });
@@ -144,6 +166,39 @@ describe('ossPostResponse', () => {
 
   it('should pass through non-401 responses', async () => {
     const response = new Response('ok', { status: 200 });
+    const retry = vi.fn();
+
+    const result = await ossPostResponse(response, {
+      url: '/api/test',
+      options: {},
+      retry,
+    });
+
+    expect(result).toBe(response);
+    expect(mockRefreshTokens).not.toHaveBeenCalled();
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it('does not start a local refresh for an external session challenge', async () => {
+    const response = new Response(null, {
+      status: 401,
+      headers: { 'WWW-Authenticate': 'Bearer realm="temporal-external"' },
+    });
+    const retry = vi.fn();
+    await expect(
+      ossPostResponse(response, {
+        url: '/api/v1/settings',
+        options: {},
+        retry,
+      }),
+    ).rejects.toThrow(/identity provider/);
+    expect(mockRefreshTokens).not.toHaveBeenCalled();
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it('leaves a backend 401 to the external session without retrying', async () => {
+    initializeAuthSession(externalSession);
+    const response = new Response(null, { status: 401 });
     const retry = vi.fn();
 
     const result = await ossPostResponse(response, {

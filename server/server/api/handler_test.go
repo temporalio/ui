@@ -157,6 +157,8 @@ func TestGetSettingsIncludesAuthRedirectToProvider(t *testing.T) {
 	assert.True(t, settings.Auth.Enabled)
 	assert.True(t, settings.Auth.RedirectToProvider)
 	assert.Contains(t, settings.Auth.Options, "audience")
+	assert.NotContains(t, rec.Body.String(), `"SessionManagement"`)
+	assert.NotContains(t, rec.Body.String(), `"User"`)
 }
 
 func TestGetSettingsOnlyIncludesCustomUIEnabledState(t *testing.T) {

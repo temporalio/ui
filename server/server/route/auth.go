@@ -161,7 +161,7 @@ func SetAuthRoutes(e *echo.Echo, cfgProvider *config.ConfigProviderWithRefresh) 
 		fmt.Printf("unable to get auth config: %s\n", err)
 	}
 
-	if !serverCfg.Auth.Enabled {
+	if !serverCfg.Auth.Enabled || serverCfg.Auth.IsProxy() {
 		return
 	}
 

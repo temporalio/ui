@@ -335,6 +335,12 @@ func ValidateAuthHeaderExists(c echo.Context, cfgProvider *config.ConfigProvider
 		return err
 	}
 
+	if cfg.Auth.IsProxy() {
+		if VerifiedUser(c) == nil {
+			return echo.ErrUnauthorized
+		}
+		return nil
+	}
 	isEnabled := cfg.Auth.Enabled
 	if !isEnabled {
 		return nil

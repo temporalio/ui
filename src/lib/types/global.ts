@@ -129,6 +129,8 @@ export type Settings = {
     enabled: boolean;
     options: string[] | null;
     redirectToProvider: boolean;
+    sessionManagement?: 'external';
+    user?: { displayName: string };
   };
   baseUrl: string;
   codec: {

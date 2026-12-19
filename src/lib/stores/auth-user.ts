@@ -1,19 +1,58 @@
-import { derived, get } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 
 import { resolve } from '$app/paths';
 
 import { persistStore } from '$lib/stores/persist-store';
-import type { User } from '$lib/types/global';
+import type { Settings, User } from '$lib/types/global';
 import { getApiOrigin } from '$lib/utilities/get-api-origin';
 
 export const authUser = persistStore<User>('AuthUser', {});
 
-export const authUserDisplayName = derived(
-  authUser,
-  (user) => user?.email?.trim() || user?.name?.trim() || '',
+type CurrentUser = {
+  displayName: string;
+  picture?: string;
+  profile?: string;
+  canLogOut: boolean;
+};
+
+type Session = Pick<Settings['auth'], 'enabled' | 'sessionManagement' | 'user'>;
+
+const session = writable<Session>({ enabled: true });
+
+const displayName = (user: User) =>
+  user?.email?.trim() || user?.name?.trim() || '';
+
+export const authUserDisplayName = derived(authUser, displayName);
+
+export const usesLocalSession = (auth = get(session)) =>
+  auth.enabled && auth.sessionManagement !== 'external';
+
+export const resolveCurrentUser = (
+  auth: Session,
+  user: User,
+): CurrentUser | null => {
+  if (!auth.enabled) return null;
+  if (!usesLocalSession(auth)) {
+    return auth.user
+      ? { displayName: auth.user.displayName, canLogOut: false }
+      : null;
+  }
+  if (!user?.accessToken) return null;
+  return {
+    displayName: displayName(user),
+    picture: user.picture,
+    profile: user.profile,
+    canLogOut: true,
+  };
+};
+
+export const currentUser = derived(
+  [session, authUser],
+  ([$session, $authUser]) => resolveCurrentUser($session, $authUser),
 );
 
-export const getAuthUser = (): User => get(authUser);
+export const getAuthUser = (): User =>
+  usesLocalSession() ? get(authUser) : {};
 
 export const setAuthUser = (user: User) => {
   const { accessToken, idToken, name, email, picture } = user;
@@ -33,6 +72,11 @@ export const setAuthUser = (user: User) => {
 
 export const clearAuthUser = () => {
   authUser.set({});
+};
+
+export const initializeAuthSession = (auth: Session) => {
+  session.set(auth);
+  if (!usesLocalSession(auth)) clearAuthUser();
 };
 
 /**

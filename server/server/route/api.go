@@ -23,6 +23,7 @@
 package route
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -32,6 +33,7 @@ import (
 	"go.temporal.io/api/workflowservice/v1"
 
 	"github.com/temporalio/ui-server/v2/server/api"
+	"github.com/temporalio/ui-server/v2/server/auth"
 	"github.com/temporalio/ui-server/v2/server/config"
 )
 
@@ -92,12 +94,30 @@ func isWorkflowQueryRoute(u *url.URL) bool {
 
 // SetAPIRoutes sets api routes
 func SetAPIRoutes(e *echo.Echo, cfgProvider *config.ConfigProviderWithRefresh, apiMiddleware []api.Middleware) error {
+	return setAPIRoutes(context.Background(), e, cfgProvider, apiMiddleware)
+}
+
+func setAPIRoutes(ctx context.Context, e *echo.Echo, cfgProvider *config.ConfigProviderWithRefresh, apiMiddleware []api.Middleware) error {
 	conn, err := api.CreateGRPCConnection(cfgProvider)
 	if err != nil {
 		return fmt.Errorf("Failed to create gRPC connection to Temporal server: %w", err)
 	}
 
+	cfg, err := cfgProvider.GetConfig()
+	if err != nil {
+		return err
+	}
 	route := e.Group("/api/v1")
+	if cfg.Auth.IsProxy() {
+		if err := cfg.Auth.Validate(); err != nil {
+			return err
+		}
+		verify, err := auth.NewProxyMiddleware(ctx, cfg.Auth.Providers[0])
+		if err != nil {
+			return err
+		}
+		route.Use(verify)
+	}
 	route.GET("/settings", api.GetSettings(cfgProvider))
 	route.GET("/releases", api.GetLatestReleases(cfgProvider, api.NewReleaseChecker()))
 	route.GET("/ui-extensions", api.GetUIExtensions(cfgProvider, api.TemporalAccessCheck(conn, apiMiddleware)))
