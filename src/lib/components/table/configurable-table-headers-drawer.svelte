@@ -7,12 +7,12 @@
   import {
     addColumn,
     availableCustomSearchAttributeColumns,
-    configurableTableColumns,
     type ConfigurableTableHeader,
     moveColumn,
     type NamespaceScopedTableType,
     removeColumn,
     TABLE_TYPE,
+    tableColumns,
   } from '$lib/stores/configurable-table-columns';
 
   interface Props {
@@ -33,9 +33,8 @@
     title,
   }: Props = $props();
 
-  const columnsInUse = $derived(
-    $configurableTableColumns?.[namespace]?.[table] ?? [],
-  );
+  const columnsInUseStore = $derived(tableColumns(namespace, table));
+  const columnsInUse = $derived($columnsInUseStore);
   const availableCustomColumns = $derived(
     availableCustomSearchAttributeColumns(namespace, table),
   );

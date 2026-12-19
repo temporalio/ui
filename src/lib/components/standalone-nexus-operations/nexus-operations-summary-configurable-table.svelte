@@ -10,9 +10,9 @@
   import { createTableSort } from '$lib/runes/table-sort-state.svelte';
   import { fetchPaginatedNexusOperations } from '$lib/services/standalone-nexus-operations';
   import {
-    configurableTableColumns,
     resizeColumn,
     TABLE_TYPE,
+    tableColumns,
   } from '$lib/stores/configurable-table-columns';
   import {
     nexusOperationCount,
@@ -36,9 +36,10 @@
   let { onClickConfigure }: Props = $props();
 
   const namespace = $derived(page.params.namespace);
-  const columns = $derived(
-    $configurableTableColumns?.[namespace]?.['nexus-operations'] ?? [],
+  const columnsStore = $derived(
+    tableColumns(namespace, TABLE_TYPE.NEXUS_OPERATIONS),
   );
+  const columns = $derived($columnsStore);
   const query = $derived(page.url.searchParams.get('query') ?? '');
 
   const tableSort = createTableSort(() => [namespace, query]);

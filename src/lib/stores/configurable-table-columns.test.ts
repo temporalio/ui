@@ -6,6 +6,7 @@ import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
 
 import {
   addColumn,
+  availableDeploymentColumns,
   availableNamespaceColumns,
   DEFAULT_DEPLOYMENTS_COLUMNS,
   DEFAULT_NAMESPACES_COLUMNS,
@@ -16,26 +17,27 @@ import {
   namespacesTableColumns,
   persistedDeploymentsTableColumns,
   persistedNamespacesTableColumns,
-  persistedWorkflowTableColumns,
+  persistedWorkflowsTableColumns,
   removeColumn,
   resizeColumn,
   TABLE_TYPE,
+  tableColumns,
 } from './configurable-table-columns';
 
 describe('Workflow Table Columns store', () => {
   describe('addColumn', () => {
     test('moves a column from the availableColumns array to the columns array', () => {
-      persistedWorkflowTableColumns.set({ default: [{ label: 'Status' }] });
+      persistedWorkflowsTableColumns.set({ default: [{ label: 'Status' }] });
       addColumn('Workflow ID', 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Status' }, { label: 'Workflow ID' }],
       });
     });
 
     test('adds to the default columns when the saved list is empty', () => {
-      persistedWorkflowTableColumns.set({ default: [] });
+      persistedWorkflowsTableColumns.set({ default: [] });
       addColumn('Task Queue', 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [...DEFAULT_WORKFLOWS_COLUMNS, { label: 'Task Queue' }],
       });
     });
@@ -43,31 +45,31 @@ describe('Workflow Table Columns store', () => {
 
   describe('removeColumn', () => {
     test('moves a column from the columns array to the availableColumns array and unpins it', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'Workflow ID' }],
       });
       removeColumn('Workflow ID', 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({ default: [] });
+      expect(get(persistedWorkflowsTableColumns)).toEqual({ default: [] });
     });
   });
 
   describe('moveColumn', () => {
     test('moves a column up', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'End' }, { label: 'Start' }],
       });
       moveColumn(1, 0, 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Start' }, { label: 'End' }],
       });
     });
 
     test('moves a column down', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'End' }, { label: 'Start' }],
       });
       moveColumn(0, 1, 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Start' }, { label: 'End' }],
       });
     });
@@ -75,56 +77,104 @@ describe('Workflow Table Columns store', () => {
 
   describe('resizeColumn', () => {
     test('sets the width of the targeted column only', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'Start' }, { label: 'End' }],
       });
       resizeColumn('Start', 240, 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Start', width: 240 }, { label: 'End' }],
       });
     });
 
     test('clamps the width to the minimum column width', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'Start' }],
       });
       resizeColumn('Start', 10, 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Start', width: MIN_COLUMN_WIDTH }],
       });
     });
 
     test('removes the width when resizing to undefined', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'Start', width: 240 }],
       });
       resizeColumn('Start', undefined, 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Start' }],
       });
     });
 
     test('preserves other column properties', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'Start', pinned: true, width: 100 }],
       });
       resizeColumn('Start', 240, 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Start', pinned: true, width: 240 }],
       });
     });
 
     test('leaves other namespaces untouched', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'Start' }],
         other: [{ label: 'Start' }],
       });
       resizeColumn('Start', 240, 'default', TABLE_TYPE.WORKFLOWS);
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Start', width: 240 }],
         other: [{ label: 'Start' }],
       });
     });
+  });
+});
+
+describe('tableColumns', () => {
+  test('returns the saved columns for the namespace', () => {
+    persistedWorkflowsTableColumns.set({
+      default: [{ label: 'Status' }],
+      other: [{ label: 'Run ID' }],
+    });
+    expect(get(tableColumns('default', TABLE_TYPE.WORKFLOWS))).toEqual([
+      { label: 'Status' },
+    ]);
+  });
+
+  test('returns the default columns without saving them when nothing is saved', () => {
+    persistedWorkflowsTableColumns.set({});
+    expect(get(tableColumns('default', TABLE_TYPE.WORKFLOWS))).toEqual(
+      DEFAULT_WORKFLOWS_COLUMNS,
+    );
+    expect(get(persistedWorkflowsTableColumns)).toEqual({});
+  });
+
+  test('returns the default columns when every column was removed', () => {
+    persistedDeploymentsTableColumns.set({ default: [] });
+    expect(get(tableColumns('default', TABLE_TYPE.DEPLOYMENTS))).toEqual(
+      DEFAULT_DEPLOYMENTS_COLUMNS,
+    );
+  });
+
+  test('reads from the store for the given table', () => {
+    persistedWorkflowsTableColumns.set({ default: [{ label: 'Status' }] });
+    persistedDeploymentsTableColumns.set({
+      default: [{ label: 'Deployment' }],
+    });
+    expect(get(tableColumns('default', TABLE_TYPE.DEPLOYMENTS))).toEqual([
+      { label: 'Deployment' },
+    ]);
+  });
+
+  test('available columns leave out the columns in use', () => {
+    persistedDeploymentsTableColumns.set({
+      default: [{ label: 'Deployment' }],
+    });
+    const available = get(availableDeploymentColumns('default')).map(
+      ({ label }) => label,
+    );
+    expect(available).not.toContain('Deployment');
+    expect(available).toContain('Latest Version');
   });
 });
 
@@ -161,7 +211,7 @@ describe('Deployment Table Columns store', () => {
 
   describe('resizeColumn', () => {
     test('writes the width to the deployments store, not the workflows store', () => {
-      persistedWorkflowTableColumns.set({
+      persistedWorkflowsTableColumns.set({
         default: [{ label: 'Deployment' }],
       });
       persistedDeploymentsTableColumns.set({
@@ -171,7 +221,7 @@ describe('Deployment Table Columns store', () => {
       expect(get(persistedDeploymentsTableColumns)).toEqual({
         default: [{ label: 'Deployment', width: 320 }],
       });
-      expect(get(persistedWorkflowTableColumns)).toEqual({
+      expect(get(persistedWorkflowsTableColumns)).toEqual({
         default: [{ label: 'Deployment' }],
       });
     });

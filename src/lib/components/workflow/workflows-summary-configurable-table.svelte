@@ -28,9 +28,9 @@
     fetchPaginatedWorkflows,
   } from '$lib/services/workflow-service';
   import {
-    configurableTableColumns,
     resizeColumn,
     TABLE_TYPE,
+    tableColumns,
   } from '$lib/stores/configurable-table-columns';
   import { viewFeature } from '$lib/stores/new-feature-tags';
   import { searchAttributes } from '$lib/stores/search-attributes';
@@ -65,9 +65,10 @@
     getContext<BatchOperationContext>(BATCH_OPERATION_CONTEXT);
 
   const namespace = $derived(page.params.namespace);
-  const baseColumns = $derived(
-    $configurableTableColumns?.[namespace]?.workflows ?? [],
+  const baseColumnsStore = $derived(
+    tableColumns(namespace, TABLE_TYPE.WORKFLOWS),
   );
+  const baseColumns = $derived($baseColumnsStore);
   const query = $derived(page.url.searchParams.get('query') ?? '');
 
   const tableSort = createTableSort(() => [namespace, query]);

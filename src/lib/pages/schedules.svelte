@@ -31,9 +31,9 @@
   import { fetchScheduleCount } from '$lib/services/workflow-counts';
   import {
     availableScheduleColumns,
-    configurableTableColumns,
     resizeColumn,
     TABLE_TYPE,
+    tableColumns,
   } from '$lib/stores/configurable-table-columns';
   import { coreUserStore } from '$lib/stores/core-user';
   import { scheduleFilters } from '$lib/stores/filters';
@@ -89,9 +89,8 @@
     customizationDrawerOpen = true;
   };
 
-  const columns = $derived(
-    $configurableTableColumns?.[namespace]?.schedules ?? [],
-  );
+  const columnsStore = $derived(tableColumns(namespace, TABLE_TYPE.SCHEDULES));
+  const columns = $derived($columnsStore);
   const createDisabled = $derived($coreUser.namespaceWriteDisabled(namespace));
   const onFetch = $derived(() => {
     error = '';

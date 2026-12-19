@@ -1,13 +1,14 @@
-import { derived, type Readable, type Writable } from 'svelte/store';
-
-import { page } from '$app/stores';
+import { derived, type Readable } from 'svelte/store';
 
 import type { Settings } from '$lib/types/global';
 import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
 
-import { namespaces } from './namespaces';
-import { persistStore } from './persist-store';
 import { customSearchAttributes } from './search-attributes';
+import {
+  createUserPreference,
+  type UserPreference,
+  type UserPreferenceKey,
+} from './user-preference';
 
 export const WorkflowHeaderLabels = [
   'Status',
@@ -56,14 +57,6 @@ export type NamespaceScopedTableType = Exclude<
   ConfigurableTableType,
   typeof TABLE_TYPE.NAMESPACES
 >;
-
-type TableColumns = {
-  [namespace: string]:
-    | {
-        [key in NamespaceScopedTableType]: ConfigurableTableHeader[];
-      }
-    | undefined;
-};
 
 type State = {
   [namespace: string]: ConfigurableTableHeader[] | undefined;
@@ -259,19 +252,24 @@ const DEFAULT_AVAILABLE_NAMESPACES_COLUMNS: ConfigurableTableHeader[] = [
   { label: 'ID' },
 ];
 
-export const persistedWorkflowTableColumns = persistStore<State>(
+const createTableColumnsPreference = (
+  key: UserPreferenceKey,
+  legacyKey: string,
+) => createUserPreference<State>(key, {}, { legacyKey });
+
+export const persistedWorkflowsTableColumns = createTableColumnsPreference(
+  'workflowsTableColumns',
   'namespace-workflow-table-columns',
-  {},
 );
 
-export const persistedSchedulesTableColumns = persistStore<State>(
+export const persistedSchedulesTableColumns = createTableColumnsPreference(
+  'schedulesTableColumns',
   'namespace-schedules-table-columns',
-  {},
 );
 
-export const persistedActivitiesTableColumns = persistStore<State>(
+export const persistedActivitiesTableColumns = createTableColumnsPreference(
+  'activitiesTableColumns',
   'namespace-activities-table-columns',
-  {},
 );
 
 export const migrateColumnLabels =
@@ -309,178 +307,90 @@ export const migrateColumnLabels =
     return didChange ? migrated : state;
   };
 
-export const persistedDeploymentsTableColumns = persistStore<State>(
+export const persistedDeploymentsTableColumns = createTableColumnsPreference(
+  'deploymentsTableColumns',
   'namespace-deployment-table-columns',
-  {},
 );
 
-export const persistedNexusOperationsTableColumns = persistStore<State>(
-  'namespace-nexus-operations-table-columns',
-  {},
-);
+export const persistedNexusOperationsTableColumns =
+  createTableColumnsPreference(
+    'nexusOperationsTableColumns',
+    'namespace-nexus-operations-table-columns',
+  );
 
-export const persistedNamespacesTableColumns = persistStore<State>(
+export const persistedNamespacesTableColumns = createTableColumnsPreference(
+  'namespacesTableColumns',
   'namespaces-table-columns',
-  {},
 );
 
-export const configurableTableColumns: Readable<TableColumns> = derived(
-  [
-    namespaces,
-    page,
-    persistedWorkflowTableColumns,
-    persistedSchedulesTableColumns,
-    persistedActivitiesTableColumns,
-    persistedDeploymentsTableColumns,
-    persistedNexusOperationsTableColumns,
-  ],
-  ([
-    $namespaces,
-    $page,
-    $persistedWorkflowTableColumns,
-    $persistedSchedulesTableColumns,
-    $persistedActivitiesTableColumns,
-    $persistedDeploymentsTableColumns,
-    $persistedNexusOperationsTableColumns,
-  ]) => {
-    const state: TableColumns = {};
-    const useOrAddDefaultTableColumnsToNamespace = (
-      columns: State,
-      namespace: string,
-      defaultColumns: ConfigurableTableHeader[],
-    ) => {
-      if (!columns?.[namespace]?.length) {
-        columns[namespace] = [...defaultColumns];
-        return columns[namespace];
-      }
+const columnsOrDefault = (
+  columns: State,
+  namespace: string,
+  defaultColumns: ConfigurableTableHeader[],
+) => {
+  const saved = columns?.[namespace];
+  return saved?.length ? saved : defaultColumns;
+};
 
-      return columns[namespace];
-    };
+export const tableColumns = (
+  namespace: string,
+  table: NamespaceScopedTableType,
+): Readable<ConfigurableTableHeader[]> =>
+  derived(getPersistedColumns(table), ($columns) =>
+    columnsOrDefault($columns, namespace, getDefaultColumns(table)),
+  );
 
-    const getTableColumns = (namespace: string) => ({
-      workflows: useOrAddDefaultTableColumnsToNamespace(
-        $persistedWorkflowTableColumns,
-        namespace,
-        DEFAULT_WORKFLOWS_COLUMNS,
-      ),
-      schedules: useOrAddDefaultTableColumnsToNamespace(
-        $persistedSchedulesTableColumns,
-        namespace,
-        DEFAULT_SCHEDULES_COLUMNS,
-      ),
-      activities: useOrAddDefaultTableColumnsToNamespace(
-        $persistedActivitiesTableColumns,
-        namespace,
-        DEFAULT_ACTIVITIES_COLUMNS,
-      ),
-      deployments: useOrAddDefaultTableColumnsToNamespace(
-        $persistedDeploymentsTableColumns,
-        namespace,
-        DEFAULT_DEPLOYMENTS_COLUMNS,
-      ),
-      'nexus-operations': useOrAddDefaultTableColumnsToNamespace(
-        $persistedNexusOperationsTableColumns,
-        namespace,
-        DEFAULT_NEXUS_OPERATIONS_COLUMNS,
-      ),
-    });
+const availableColumns = (
+  namespace: string,
+  table: NamespaceScopedTableType,
+  columns: ConfigurableTableHeader[],
+): Readable<ConfigurableTableHeader[]> =>
+  derived(tableColumns(namespace, table), ($tableColumns) =>
+    columns.filter(
+      (header) =>
+        !$tableColumns.some((column) => column.label === header.label),
+    ),
+  );
 
-    const namespaceColumns =
-      $namespaces?.reduce(
-        (namespaceToColumnsMap, { namespaceInfo }): TableColumns => {
-          const name = namespaceInfo?.name ?? '';
-          return {
-            ...namespaceToColumnsMap,
-            [name]: getTableColumns(name),
-          };
-        },
-        state,
-      ) ?? {};
-    const { namespace: currentNamespace } = $page.params;
-
-    return namespaceColumns[currentNamespace]
-      ? namespaceColumns
-      : {
-          ...namespaceColumns,
-          [currentNamespace]: getTableColumns(currentNamespace),
-        };
-  },
-);
-
-export const availableWorkflowSystemSearchAttributeColumns: (
+export const availableWorkflowSystemSearchAttributeColumns = (
   namespace: string,
   settings: Settings,
-) => Readable<ConfigurableTableHeader[]> = (namespace, settings) =>
-  derived(configurableTableColumns, ($configurableTableColumns) =>
-    [
-      ...DEFAULT_WORKFLOWS_COLUMNS,
-      ...(settings?.runtimeEnvironment?.isCloud
-        ? DEFAULT_AVAILABLE_WORKFLOWS_COLUMNS
-        : DEFAULT_AVAILABLE_WORKFLOWS_COLUMNS_CORE),
-    ].filter(
-      (header) =>
-        !$configurableTableColumns[namespace]?.workflows?.some(
-          (column) => column.label === header.label,
-        ),
-    ),
-  );
+): Readable<ConfigurableTableHeader[]> =>
+  availableColumns(namespace, TABLE_TYPE.WORKFLOWS, [
+    ...DEFAULT_WORKFLOWS_COLUMNS,
+    ...(settings?.runtimeEnvironment?.isCloud
+      ? DEFAULT_AVAILABLE_WORKFLOWS_COLUMNS
+      : DEFAULT_AVAILABLE_WORKFLOWS_COLUMNS_CORE),
+  ]);
 
-export const availableScheduleColumns: (
+export const availableScheduleColumns = (
   namespace: string,
-) => Readable<ConfigurableTableHeader[]> = (namespace) =>
-  derived(configurableTableColumns, ($configurableTableColumns) =>
-    [...DEFAULT_SCHEDULES_COLUMNS].filter(
-      (header) =>
-        !$configurableTableColumns[namespace]?.schedules?.some(
-          (column) => column.label === header.label,
-        ),
-    ),
-  );
+): Readable<ConfigurableTableHeader[]> =>
+  availableColumns(namespace, TABLE_TYPE.SCHEDULES, DEFAULT_SCHEDULES_COLUMNS);
 
-export const availableActivityColumns: (
+export const availableActivityColumns = (
   namespace: string,
-) => Readable<ConfigurableTableHeader[]> = (namespace) =>
-  derived(configurableTableColumns, ($configurableTableColumns) =>
-    [
-      ...DEFAULT_ACTIVITIES_COLUMNS,
-      ...DEFAULT_AVAILABLE_ACTIVITIES_COLUMNS,
-    ].filter(
-      (header) =>
-        !$configurableTableColumns[namespace]?.activities?.some(
-          (column) => column.label === header.label,
-        ),
-    ),
-  );
+): Readable<ConfigurableTableHeader[]> =>
+  availableColumns(namespace, TABLE_TYPE.ACTIVITIES, [
+    ...DEFAULT_ACTIVITIES_COLUMNS,
+    ...DEFAULT_AVAILABLE_ACTIVITIES_COLUMNS,
+  ]);
 
-export const availableDeploymentColumns: (
+export const availableDeploymentColumns = (
   namespace: string,
-) => Readable<ConfigurableTableHeader[]> = (namespace) =>
-  derived(configurableTableColumns, ($configurableTableColumns) =>
-    [
-      ...DEFAULT_DEPLOYMENTS_COLUMNS,
-      ...DEFAULT_AVAILABLE_DEPLOYMENTS_COLUMNS,
-    ].filter(
-      (header) =>
-        !$configurableTableColumns[namespace]?.deployments?.some(
-          (column) => column.label === header.label,
-        ),
-    ),
-  );
+): Readable<ConfigurableTableHeader[]> =>
+  availableColumns(namespace, TABLE_TYPE.DEPLOYMENTS, [
+    ...DEFAULT_DEPLOYMENTS_COLUMNS,
+    ...DEFAULT_AVAILABLE_DEPLOYMENTS_COLUMNS,
+  ]);
 
-export const availableNexusOperationColumns: (
+export const availableNexusOperationColumns = (
   namespace: string,
-) => Readable<ConfigurableTableHeader[]> = (namespace) =>
-  derived(configurableTableColumns, ($configurableTableColumns) =>
-    [
-      ...DEFAULT_NEXUS_OPERATIONS_COLUMNS,
-      ...DEFAULT_AVAILABLE_NEXUS_OPERATIONS_COLUMNS,
-    ].filter(
-      (header) =>
-        !$configurableTableColumns[namespace]?.['nexus-operations']?.some(
-          (column) => column.label === header.label,
-        ),
-    ),
-  );
+): Readable<ConfigurableTableHeader[]> =>
+  availableColumns(namespace, TABLE_TYPE.NEXUS_OPERATIONS, [
+    ...DEFAULT_NEXUS_OPERATIONS_COLUMNS,
+    ...DEFAULT_AVAILABLE_NEXUS_OPERATIONS_COLUMNS,
+  ]);
 
 export const namespacesTableColumns: Readable<ConfigurableTableHeader[]> =
   derived(
@@ -504,22 +414,17 @@ export const availableNamespaceColumns: Readable<ConfigurableTableHeader[]> =
     ),
   );
 
-export const availableCustomSearchAttributeColumns: (
-  namespace: string,
-  table?: NamespaceScopedTableType,
-) => Readable<ConfigurableTableHeader[]> = (
+export const availableCustomSearchAttributeColumns = (
   namespace: string,
   table: NamespaceScopedTableType = TABLE_TYPE.WORKFLOWS,
-) =>
+): Readable<ConfigurableTableHeader[]> =>
   derived(
-    [customSearchAttributes, configurableTableColumns],
-    ([$customSearchAttributes, $configurableTableColumns]) =>
+    [customSearchAttributes, tableColumns(namespace, table)],
+    ([$customSearchAttributes, $tableColumns]) =>
       Object.keys($customSearchAttributes)
         .filter(
           (searchAttribute) =>
-            !$configurableTableColumns[namespace]?.[table]?.some(
-              (column) => column.label === searchAttribute,
-            ),
+            !$tableColumns.some((column) => column.label === searchAttribute),
         )
         .map((key) => ({
           label: key,
@@ -545,10 +450,8 @@ const getDefaultColumns = (table: ConfigurableTableType) => {
 
 const reducer = (action: Action, state: State): State => {
   const defaultColumns = getDefaultColumns(action.payload.table);
-  const columnsFor = (namespace: string) => {
-    const saved = state?.[namespace];
-    return saved?.length ? saved : defaultColumns;
-  };
+  const columnsFor = (namespace: string) =>
+    columnsOrDefault(state, namespace, defaultColumns);
   switch (action.type) {
     case 'CONFIGURABLE_COLUMN.ADD': {
       const { label, namespace } = action.payload;
@@ -601,10 +504,12 @@ const reducer = (action: Action, state: State): State => {
   }
 };
 
-const getPersistedColumns = (table: ConfigurableTableType): Writable<State> => {
+const getPersistedColumns = (
+  table: ConfigurableTableType,
+): UserPreference<State> => {
   switch (table) {
     case TABLE_TYPE.WORKFLOWS:
-      return persistedWorkflowTableColumns;
+      return persistedWorkflowsTableColumns;
     case TABLE_TYPE.SCHEDULES:
       return persistedSchedulesTableColumns;
     case TABLE_TYPE.ACTIVITIES:

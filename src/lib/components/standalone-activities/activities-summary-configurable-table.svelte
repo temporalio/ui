@@ -20,9 +20,9 @@
   import { activityCount, activityRefresh } from '$lib/stores/activities';
   import { supportsAdvancedVisibility } from '$lib/stores/advanced-visibility';
   import {
-    configurableTableColumns,
     resizeColumn,
     TABLE_TYPE,
+    tableColumns,
   } from '$lib/stores/configurable-table-columns';
   import { activitySearchAttributes } from '$lib/stores/search-attributes';
   import type { ActivityExecutionListInfo } from '$lib/types/activity-execution';
@@ -51,9 +51,8 @@
     getContext<ActivityBatchOperationContext>(ACTIVITY_BATCH_OPERATION_CONTEXT);
 
   const namespace = $derived(page.params.namespace);
-  const columns = $derived(
-    $configurableTableColumns?.[namespace]?.activities ?? [],
-  );
+  const columnsStore = $derived(tableColumns(namespace, TABLE_TYPE.ACTIVITIES));
+  const columns = $derived($columnsStore);
   const query = $derived(page.url.searchParams.get('query') ?? '');
 
   const tableSort = createTableSort(() => [namespace, query]);

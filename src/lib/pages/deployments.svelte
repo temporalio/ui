@@ -16,10 +16,9 @@
   import { fetchPaginatedDeployments } from '$lib/services/deployments-service';
   import {
     availableDeploymentColumns,
-    configurableTableColumns,
-    DEFAULT_DEPLOYMENTS_COLUMNS,
     resizeColumn,
     TABLE_TYPE,
+    tableColumns,
   } from '$lib/stores/configurable-table-columns';
   import { refresh } from '$lib/stores/workers';
   import type { ListWorkerDeployment } from '$lib/types/deployments';
@@ -79,10 +78,10 @@
     error = translate('deployments.error-message-fetching');
   };
 
-  const columns = $derived(
-    $configurableTableColumns?.[namespace]?.deployments ??
-      DEFAULT_DEPLOYMENTS_COLUMNS,
+  const columnsStore = $derived(
+    tableColumns(namespace, TABLE_TYPE.DEPLOYMENTS),
   );
+  const columns = $derived($columnsStore);
   const availableColumns = $derived(availableDeploymentColumns(namespace));
 
   const sortableColumns: Record<
