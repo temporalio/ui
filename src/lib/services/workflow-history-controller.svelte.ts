@@ -113,7 +113,7 @@ export class WorkflowHistoryController {
   constructor({
     workflowExecutionIdentity,
     buffer = createGroupedEventBuffer(),
-    maximumPageSize = 1000,
+    maximumPageSize = 256,
     pauseAfterPages,
     liveUpdatesPaused = false,
     onClose,

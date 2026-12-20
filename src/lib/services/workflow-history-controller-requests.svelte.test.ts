@@ -32,7 +32,7 @@ type RequestOptions = {
   options: { signal: AbortSignal };
 };
 
-const PAGE_SIZE = 1000;
+const PAGE_SIZE = 256;
 
 let lastEventId = 0;
 let closeEventId = 0;
@@ -144,10 +144,6 @@ function fetchedEventCount() {
   return requests.reduce((total, { eventIds }) => total + eventIds.length, 0);
 }
 
-function flush() {
-  return new Promise((resolve) => setTimeout(resolve, 10));
-}
-
 function waitingLongPoll() {
   return vi.waitFor(() => expect(waiters).toHaveLength(1));
 }
@@ -194,16 +190,16 @@ describe('WorkflowHistoryController request sequence', () => {
       expect(controller.fetchComplete).toBe(true);
       expect(descending()).toHaveLength(1);
       expect(descending()[0].token).toBeUndefined();
-      expect(descending()[0].params.maximumPageSize).toBe('1000');
+      expect(descending()[0].params.maximumPageSize).toBe('256');
       expect(ascending()[0].token).toBeUndefined();
       for (const request of ascending()) {
         expect(request.params).toMatchObject({
           waitNewEvent: 'true',
-          maximumPageSize: '1000',
+          maximumPageSize: '256',
         });
       }
       expect(controller.totalExpectedEvents).toBe(2500);
-      expect(controller.descMinId).toBe(1501);
+      expect(controller.descMinId).toBe(2500 - PAGE_SIZE + 1);
       expect(controller.history.events).toHaveLength(2500);
     });
 
@@ -247,7 +243,7 @@ describe('WorkflowHistoryController request sequence', () => {
 
       expect(controller.fetchComplete).toBe(true);
       expect(controller.history.events).toHaveLength(1800);
-      expect(ascending().at(-1)?.eventIds.at(-1)).toBe(1800);
+      expect(controller.closeEvent?.eventId).toBe('1800');
       expect(waiters).toHaveLength(0);
     });
 
@@ -262,7 +258,7 @@ describe('WorkflowHistoryController request sequence', () => {
     });
 
     it('catches up while live updates are paused, then stops polling', async () => {
-      appendEvents(2500);
+      appendEvents(PAGE_SIZE * 2.5);
       const controller = createController({ liveUpdatesPaused: true });
 
       await controller.load(workflow(true));
@@ -271,7 +267,7 @@ describe('WorkflowHistoryController request sequence', () => {
       expect(controller.fetchComplete).toBe(true);
       expect(ascending().map(({ token }) => token)).toEqual([
         undefined,
-        '1001',
+        String(PAGE_SIZE + 1),
       ]);
       expect(waiters).toHaveLength(0);
 
@@ -279,9 +275,9 @@ describe('WorkflowHistoryController request sequence', () => {
       await waitingLongPoll();
       expect(ascending().map(({ token }) => token)).toEqual([
         undefined,
-        '1001',
-        '2001',
-        '2501',
+        String(PAGE_SIZE + 1),
+        String(PAGE_SIZE * 2 + 1),
+        String(lastEventId + 1),
       ]);
     });
   });
@@ -300,7 +296,7 @@ describe('WorkflowHistoryController request sequence', () => {
       for (const request of requests) {
         expect(request.params).toMatchObject({
           waitNewEvent: 'false',
-          maximumPageSize: '1000',
+          maximumPageSize: '256',
         });
       }
     });
