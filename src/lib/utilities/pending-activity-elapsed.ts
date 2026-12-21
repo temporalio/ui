@@ -1,7 +1,7 @@
 import { formatDistance, getValidTimeMs, type ValidTime } from './format-time';
 
 export type PendingActivityElapsed = {
-  /** Time since the current attempt started (or, while it waits, since the previous attempt completed). */
+  /** Time since the current attempt started; empty while no attempt is running. */
   currentAttempt: string;
   /** Time since the activity was first scheduled. */
   total: string;
@@ -53,13 +53,9 @@ export const getPendingActivityElapsed = (
     (lastCompleteMs === undefined || lastStartedMs > lastCompleteMs)
       ? activity.lastStartedTime
       : undefined;
-  const currentAttemptStart =
-    runningAttemptStart ??
-    activity.lastAttemptCompleteTime ??
-    firstScheduledTime;
 
   return {
-    currentAttempt: distance(currentAttemptStart, now),
+    currentAttempt: distance(runningAttemptStart, now),
     total: distance(firstScheduledTime, now),
   };
 };

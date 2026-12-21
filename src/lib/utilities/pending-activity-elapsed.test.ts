@@ -53,7 +53,7 @@ describe('getPendingActivityElapsed', () => {
     expect(elapsed.total).toBe('2 hours');
   });
 
-  it('measures a waiting attempt from when the previous attempt completed', () => {
+  it('leaves the current attempt empty while waiting for the next attempt to start', () => {
     const elapsed = getPendingActivityElapsed(
       {
         lastStartedTime: hoursAgo(1),
@@ -63,7 +63,7 @@ describe('getPendingActivityElapsed', () => {
       now,
     );
 
-    expect(elapsed.currentAttempt).toBe('10 minutes');
+    expect(elapsed.currentAttempt).toBe('');
     expect(elapsed.total).toBe('2 hours');
   });
 
@@ -82,14 +82,14 @@ describe('getPendingActivityElapsed', () => {
     expect(elapsed.currentAttempt).toBe('15 minutes');
   });
 
-  it('falls back to the first scheduled time for a first attempt that has not started', () => {
+  it('leaves the current attempt empty for a first attempt that has not started', () => {
     const elapsed = getPendingActivityElapsed(
       { lastStartedTime: null, lastAttemptCompleteTime: null },
       minutesAgo(5),
       now,
     );
 
-    expect(elapsed.currentAttempt).toBe('5 minutes');
+    expect(elapsed.currentAttempt).toBe('');
     expect(elapsed.total).toBe('5 minutes');
   });
 

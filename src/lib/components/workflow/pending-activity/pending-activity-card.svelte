@@ -63,7 +63,30 @@
   const virtualTime = $derived(getWorkflowVirtualTime(workflow));
   const currentTime = $derived(getWorkflowCurrentTime(workflow, browserNow));
 
+  let cardElement = $state<HTMLElement | undefined>(undefined);
+  let isVisible = $state(true);
+
   $effect(() => {
+    if (!cardElement) {
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      isVisible = entries[0].isIntersecting;
+    });
+    observer.observe(cardElement);
+    return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    void workflow;
+    void activity;
+    browserNow = Date.now();
+  });
+
+  $effect(() => {
+    if (!isVisible) {
+      return;
+    }
     if ($pauseLiveUpdates || workflow.endTime || virtualTime !== undefined) {
       return;
     }
@@ -84,6 +107,7 @@
 </script>
 
 <div
+  bind:this={cardElement}
   class="flex flex-1 cursor-default flex-col gap-2 border-b border-primary bg-surface-primary p-4 text-primary"
 >
   <div class="flex flex-1 flex-wrap justify-between gap-2">
