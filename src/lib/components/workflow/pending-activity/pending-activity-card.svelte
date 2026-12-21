@@ -9,8 +9,10 @@
   import CodeBlock from '$lib/holocene/code-block.svelte';
   import { translate } from '$lib/i18n/translate';
   import { BadgeCount } from '$lib/io/badge-count';
+  import { pauseLiveUpdates } from '$lib/stores/events';
   import type { PendingActivity, WorkflowEvent } from '$lib/types/events';
   import type { WorkflowExecution } from '$lib/types/workflows';
+  import { hasPopulatedActivityOptions } from '$lib/utilities/activity-options';
   import { getUpdatedActivityOptions } from '$lib/utilities/activity-options-diff';
   import {
     formatAttemptsLeft,
@@ -18,8 +20,13 @@
     formatRetryExpiration,
   } from '$lib/utilities/format-event-attributes';
   import { formatDuration, getDuration } from '$lib/utilities/format-time';
+  import { getPendingActivityElapsed } from '$lib/utilities/pending-activity-elapsed';
+  import { getPendingActivityTimeouts } from '$lib/utilities/pending-activity-timeouts';
   import { toTimeDifference } from '$lib/utilities/to-time-difference';
-  import { getWorkflowCurrentTime } from '$lib/utilities/workflow-time-skipping';
+  import {
+    getWorkflowCurrentTime,
+    getWorkflowVirtualTime,
+  } from '$lib/utilities/workflow-time-skipping';
 
   let {
     activity,
@@ -44,9 +51,63 @@
       scheduledEvent?.activityTaskScheduledEventAttributes,
     ),
   );
+  const timeouts = $derived(
+    getPendingActivityTimeouts(
+      hasPopulatedActivityOptions(activity.activityOptions)
+        ? activity.activityOptions
+        : scheduledEvent?.activityTaskScheduledEventAttributes,
+    ),
+  );
+
+  let browserNow = $state(Date.now());
+  const virtualTime = $derived(getWorkflowVirtualTime(workflow));
+  const currentTime = $derived(getWorkflowCurrentTime(workflow, browserNow));
+
+  let cardElement = $state<HTMLElement | undefined>(undefined);
+  let isVisible = $state(true);
+
+  $effect(() => {
+    if (!cardElement) {
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      isVisible = entries[0].isIntersecting;
+    });
+    observer.observe(cardElement);
+    return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    void workflow;
+    void activity;
+    browserNow = Date.now();
+  });
+
+  $effect(() => {
+    if (!isVisible) {
+      return;
+    }
+    if ($pauseLiveUpdates || workflow.endTime || virtualTime !== undefined) {
+      return;
+    }
+    if (!(workflow.isRunning || workflow.isPaused)) {
+      return;
+    }
+
+    browserNow = Date.now();
+    const interval = setInterval(() => {
+      browserNow = Date.now();
+    }, 1000);
+    return () => clearInterval(interval);
+  });
+
+  const elapsed = $derived(
+    getPendingActivityElapsed(activity, scheduledEvent?.eventTime, currentTime),
+  );
 </script>
 
 <div
+  bind:this={cardElement}
   class="flex flex-1 cursor-default flex-col gap-2 border-b border-primary bg-surface-primary p-4 text-primary"
 >
   <div class="flex flex-1 flex-wrap justify-between gap-2">
@@ -74,10 +135,25 @@
         )}
       {/if}
       {@render detail(translate('workflows.attempt'), attempts)}
+      {#each timeouts as timeout (timeout.field)}
+        {@render detail(
+          translate(timeout.label),
+          timeout.formatted || translate('workflows.timeout-not-set'),
+        )}
+      {/each}
+      {#if elapsed.currentAttempt}
+        {@render detail(
+          translate('workflows.current-attempt-elapsed'),
+          elapsed.currentAttempt,
+        )}
+      {/if}
+      {#if elapsed.total}
+        {@render detail(translate('workflows.total-elapsed'), elapsed.total)}
+      {/if}
       {#if activity.scheduledTime}
         {@const timeDifference = toTimeDifference({
           date: activity.scheduledTime,
-          now: getWorkflowCurrentTime(workflow),
+          now: currentTime,
           negativeDefault: '',
         })}
         {#if timeDifference}
@@ -97,7 +173,7 @@
             activity.maximumAttempts ?? 0,
             formatDuration(
               getDuration({
-                start: getWorkflowCurrentTime(workflow),
+                start: currentTime,
                 end: activity.expirationTime,
               }) ?? '',
             ),
