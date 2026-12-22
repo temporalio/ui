@@ -25,6 +25,7 @@ package csrf
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/labstack/echo/v4"
@@ -170,6 +171,44 @@ func TestBrowserRoundTrip(t *testing.T) {
 			e.ServeHTTP(writeRec, writeReq)
 
 			assert.Equal(t, tt.expectStatus, writeRec.Code)
+		})
+	}
+}
+
+func TestMissingTokenOverHTTP(t *testing.T) {
+	const lanOrigin = "http://192.168.1.10:8080"
+
+	tests := map[string]struct {
+		origin       string
+		token        string
+		cookieSecure bool
+		expectStatus int
+		expectHint   bool
+	}{
+		"secure cookie over http":  {origin: lanOrigin, cookieSecure: true, expectStatus: http.StatusBadRequest, expectHint: true},
+		"secure cookie over https": {origin: "https://ui.example", cookieSecure: true, expectStatus: http.StatusBadRequest},
+		"cookieInsecure over http": {origin: lanOrigin, expectStatus: http.StatusBadRequest},
+		"wrong token over http":    {origin: lanOrigin, token: "wrong", cookieSecure: true, expectStatus: http.StatusForbidden},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			e := echo.New()
+			e.Use(EnsureTokenCookie(tt.cookieSecure))
+			e.Use(middleware.CSRFWithConfig(MiddlewareConfig(corsConfig(nil, false), tt.cookieSecure)))
+			e.POST("/api/v1/*", func(c echo.Context) error { return c.NoContent(http.StatusOK) })
+
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/namespaces/default/workflows", nil)
+			req.Header.Set(echo.HeaderOrigin, tt.origin)
+			if tt.token != "" {
+				req.Header.Set(echo.HeaderXCSRFToken, tt.token)
+			}
+
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, req)
+
+			assert.Equal(t, tt.expectStatus, rec.Code)
+			assert.Equal(t, tt.expectHint, strings.Contains(rec.Body.String(), "cors.cookieInsecure"))
 		})
 	}
 }

@@ -81,7 +81,7 @@ cors:
 
 - `allowOrigins`: List of explicitly allowed origins for CORS requests
 - `unsafeAllowAllOrigins`: **⚠️ UNSAFE** - When `true`, allows any origin that makes a request. Only enable for development/testing environments
-- `cookieInsecure`: Allow CSRF cookies over insecure connections (useful for VPN scenarios)
+- `cookieInsecure`: Allow CSRF cookies over insecure connections (useful for VPN scenarios, or when the UI is opened at an `http://` address other than localhost)
 
 **Security Note:** The `unsafeAllowAllOrigins` setting bypasses CORS security and should never be enabled in production. It dynamically allows the requesting origin, which can expose your API to cross-origin attacks.
 
