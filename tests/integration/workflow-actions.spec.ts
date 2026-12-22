@@ -4,12 +4,14 @@ import { ResetReapplyExcludeType, ResetReapplyType } from '$src/lib/types';
 import {
   mockClusterApi,
   mockEventHistoryApi,
+  mockNamespaceWithPauseCapability,
   mockSettingsApi,
   mockWorkflowApis,
 } from '~/test-utilities/mock-apis';
 import { mockContinuedAsNewEventHistory } from '~/test-utilities/mocks/event-history';
 import {
   mockCompletedWorkflow,
+  mockRunningWorkflow,
   mockWorkflow,
   mockWorkflowResetApi,
   WORKFLOW_API,
@@ -493,4 +495,41 @@ test.describe('Workflow actions for a Running Workflow', () => {
       await expect(page.getByRole('menuitem', { name: 'Reset' })).toBeEnabled();
     });
   });
+});
+
+test.describe('Workflow Actions dialogs', () => {
+  const {
+    workflowExecutionInfo: {
+      execution: { workflowId, runId },
+    },
+  } = mockRunningWorkflow;
+
+  for (const viewport of [
+    { width: 1920, height: 960 },
+    { width: 1024, height: 960 },
+  ]) {
+    test(`are mounted once at ${viewport.width}px wide`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await mockWorkflowApis(page, mockRunningWorkflow);
+      await mockNamespaceWithPauseCapability(page);
+      await page.goto(
+        `/namespaces/default/workflows/${workflowId}/${runId}/history`,
+      );
+
+      await expect(
+        page.getByRole('button', { name: 'More Actions' }),
+      ).toBeEnabled();
+
+      for (const id of [
+        'workflow-pause-confirmation-modal',
+        'reset-confirmation-modal',
+        'signal-confirmation-modal',
+        'update-confirmation-modal',
+        'cancel-confirmation-modal',
+        'terminate-confirmation-modal',
+      ]) {
+        await expect(page.locator(`#${id}`)).toHaveCount(1);
+      }
+    });
+  }
 });
