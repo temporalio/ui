@@ -25,7 +25,9 @@ package csrf
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -53,6 +55,21 @@ func MiddlewareConfig(cfgProvider config.ConfigProvider, cookieSecure bool) midd
 		Skipper:        SkipOnAuthorizationHeader,
 
 		AllowSecFetchSiteFunc: AllowConfiguredCORSOrigins(cfgProvider),
+		ErrorHandler:          explainMissingToken(cookieSecure),
+	}
+}
+
+func explainMissingToken(cookieSecure bool) middleware.CSRFErrorHandler {
+	return func(err error, c echo.Context) error {
+		// Origin has the scheme the browser sees, even behind a TLS proxy.
+		overHTTP := strings.HasPrefix(c.Request().Header.Get(echo.HeaderOrigin), "http://")
+		if !cookieSecure || !overHTTP || errors.Is(err, middleware.ErrCSRFInvalid) {
+			return err
+		}
+
+		return echo.NewHTTPError(http.StatusBadRequest, "missing csrf token in request header: "+
+			"the browser may have dropped the _csrf cookie over HTTP. Use HTTPS or set "+
+			"cors.cookieInsecure to true (TEMPORAL_CSRF_COOKIE_INSECURE=true in Docker)")
 	}
 }
 
