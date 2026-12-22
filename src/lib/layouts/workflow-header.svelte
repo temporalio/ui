@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import { fly } from 'svelte/transition';
 
   import type { Snippet } from 'svelte';
@@ -77,6 +78,8 @@
   }
 
   let { history, headerSnippet, refreshFailed = false }: Props = $props();
+
+  const xl = new MediaQuery('min-width:1280px');
 
   const { workflow, workers, workerCount } = $derived($workflowRun);
   const runningWithNoWorkers = $derived(isRunningWithNoWorkers($workflowRun));
@@ -175,18 +178,20 @@
             timeSkippingEnabled={isWorkflowTimeSkippingEnabled(workflow)}
           />
         {/if}
-        <div class="xl:hidden">
-          <WorkflowActions
-            resetEvents={history.resetEvents}
-            {cancelInProgress}
-            workflow={workflow!}
-            {namespace}
-            first={workflowRelationships.isFirstRun
-              ? undefined
-              : workflowRelationships.firstRunId}
-            next={workflowRelationships.nextRunId}
-          />
-        </div>
+        {#if !xl.current}
+          <div class="xl:hidden">
+            <WorkflowActions
+              resetEvents={history.resetEvents}
+              {cancelInProgress}
+              workflow={workflow!}
+              {namespace}
+              first={workflowRelationships.isFirstRun
+                ? undefined
+                : workflowRelationships.firstRunId}
+              next={workflowRelationships.nextRunId}
+            />
+          </div>
+        {/if}
       </div>
       <div class="flex flex-col flex-wrap gap-0">
         <h1
@@ -204,18 +209,20 @@
         </h1>
       </div>
     </div>
-    <div class="max-xl:hidden">
-      <WorkflowActions
-        resetEvents={history.resetEvents}
-        {cancelInProgress}
-        workflow={workflow!}
-        {namespace}
-        first={workflowRelationships.isFirstRun
-          ? undefined
-          : workflowRelationships.firstRunId}
-        next={workflowRelationships.nextRunId}
-      />
-    </div>
+    {#if xl.current}
+      <div class="max-xl:hidden">
+        <WorkflowActions
+          resetEvents={history.resetEvents}
+          {cancelInProgress}
+          workflow={workflow!}
+          {namespace}
+          first={workflowRelationships.isFirstRun
+            ? undefined
+            : workflowRelationships.firstRunId}
+          next={workflowRelationships.nextRunId}
+        />
+      </div>
+    {/if}
   </div>
   <CodecServerErrorBanner />
   <WorkflowDetails
