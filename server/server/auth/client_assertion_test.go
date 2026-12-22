@@ -39,8 +39,12 @@ import (
 )
 
 func newTokenServer(t *testing.T, forms *[]url.Values) *httptest.Server {
+	return newTokenServerWith(t, forms, httptest.NewServer)
+}
+
+func newTokenServerWith(t *testing.T, forms *[]url.Values, start func(http.Handler) *httptest.Server) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := start(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.NoError(t, r.ParseForm())
 		_, _, basic := r.BasicAuth()
 		assert.False(t, basic, "basic auth must not be sent with a client assertion")
@@ -83,6 +87,22 @@ func TestWithClientAssertionFile(t *testing.T) {
 		assert.Equal(t, "client-id", f.Get("client_id"))
 		assert.False(t, f.Has("client_secret"))
 	}
+}
+
+func TestWithClientAssertionFileKeepsExistingClient(t *testing.T) {
+	var forms []url.Values
+	srv := newTokenServerWith(t, &forms, httptest.NewTLSServer)
+	path := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(path, []byte("jwt"), 0o600))
+
+	cfg := &oauth2.Config{ClientID: "client-id", Endpoint: oauth2.Endpoint{TokenURL: srv.URL + "/token", AuthStyle: oauth2.AuthStyleInParams}}
+	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, srv.Client())
+	ctx = auth.WithClientAssertionFile(ctx, path)
+
+	_, err := cfg.Exchange(ctx, "code")
+	require.NoError(t, err)
+	require.Len(t, forms, 1)
+	assert.Equal(t, "jwt", forms[0].Get("client_assertion"))
 }
 
 func TestWithClientAssertionFileErrors(t *testing.T) {
