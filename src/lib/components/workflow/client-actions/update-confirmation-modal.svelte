@@ -90,7 +90,10 @@
           message: translate('workflows.update-success'),
           variant: 'success',
         });
-        hideModal();
+
+        const hasResult =
+          typeof success === 'object' && success.payloads?.[0]?.data;
+        if (!hasResult) hideModal();
       }
     } catch (err) {
       error = isNetworkError(err)
