@@ -123,3 +123,27 @@ export const fetchRecentWorkflowRunStatuses = async (
 
   return withLatestWorkflowStatuses(runs, workflows);
 };
+
+/**
+ * How long to wait before reading the statuses again while a recent run still
+ * reads Running: quick at first, then backing off to every 30 seconds, so a
+ * run that finishes after the page loaded (or after Trigger) does not keep
+ * reading Running until the page is refreshed.
+ */
+export const RUNNING_RECHECK_DELAYS_MS = [2_000, 4_000, 8_000, 15_000, 30_000];
+
+export const nextRunningRecheckDelay = (attempt: number): number =>
+  RUNNING_RECHECK_DELAYS_MS[
+    Math.min(Math.max(attempt, 0), RUNNING_RECHECK_DELAYS_MS.length - 1)
+  ];
+
+export const hasRunningRun = (runs: RecentWorkflowRun[]): boolean =>
+  runs.some((run) => run.status === 'Running');
+
+/** Whether two lists show the same schedule actions, in the same order. */
+export const isSameRunList = (
+  a: Pick<RecentWorkflowRun, 'workflowId'>[],
+  b: Pick<RecentWorkflowRun, 'workflowId'>[],
+): boolean =>
+  a.length === b.length &&
+  a.every((run, i) => run.workflowId === b[i].workflowId);

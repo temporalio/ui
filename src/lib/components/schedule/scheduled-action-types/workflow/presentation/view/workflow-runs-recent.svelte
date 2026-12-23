@@ -10,6 +10,9 @@
 
   import {
     fetchRecentWorkflowRunStatuses,
+    hasRunningRun,
+    isSameRunList,
+    nextRunningRecheckDelay,
     type RecentWorkflowRun,
     type RecentWorkflowRunEnriched,
     toRecentWorkflowRuns,
@@ -34,13 +37,48 @@
   }: Props = $props();
 
   const recordedRuns = $derived(toRecentWorkflowRuns(schedule));
-  const enrichedRunsPromise = $derived(
-    fetchRecentWorkflowRunStatuses({
+
+  // Bumped to read the statuses again while a run still reads Running.
+  let recheck = $state(0);
+  // The last statuses read, shown while the next read is in flight so a
+  // re-check does not flash the recorded (often stale) statuses.
+  let lastRuns: RecentWorkflowRunEnriched[] | null = $state(null);
+
+  const pendingRuns = $derived(
+    lastRuns && isSameRunList(lastRuns, recordedRuns) ? lastRuns : recordedRuns,
+  );
+
+  const enrichedRunsPromise = $derived.by(() => {
+    void recheck;
+    return fetchRecentWorkflowRunStatuses({
       namespace,
       scheduleId: schedule.schedule_id,
       runs: recordedRuns,
-    }),
-  );
+    });
+  });
+
+  $effect(() => {
+    const promise = enrichedRunsPromise;
+    const attempt = recheck;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    promise
+      .then((runs) => {
+        if (stopped) return;
+        lastRuns = runs;
+        if (hasRunningRun(runs)) {
+          timer = setTimeout(
+            () => (recheck = attempt + 1),
+            nextRunningRecheckDelay(attempt),
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  });
 </script>
 
 {#if !recordedRuns.length}
@@ -55,7 +93,7 @@
   />
 {:else}
   {#await enrichedRunsPromise}
-    {@render runList(recordedRuns)}
+    {@render runList(pendingRuns)}
   {:then runs}
     {@render runList(runs)}
   {:catch}

@@ -6,6 +6,10 @@ import { requestFromAPI } from '$lib/utilities/request-from-api';
 
 import {
   fetchRecentWorkflowRunStatuses,
+  hasRunningRun,
+  isSameRunList,
+  nextRunningRecheckDelay,
+  RUNNING_RECHECK_DELAYS_MS,
   toRecentWorkflowRuns,
   withLatestWorkflowStatuses,
 } from './recent-runs';
@@ -327,5 +331,52 @@ describe('fetchRecentWorkflowRunStatuses', () => {
 
     expect(requestFromAPI).not.toHaveBeenCalled();
     expect(result).toEqual([]);
+  });
+});
+
+describe('re-checking runs that read Running', () => {
+  const run = (workflowId: string, status: string) =>
+    ({
+      workflowId,
+      runId: `${workflowId}-run`,
+      actualTime: '',
+      status,
+    }) as ReturnType<typeof toRecentWorkflowRuns>[number];
+
+  test('only a run that reads Running asks for another check', () => {
+    expect(hasRunningRun([run('a', 'Completed'), run('b', 'Running')])).toBe(
+      true,
+    );
+    expect(hasRunningRun([run('a', 'Completed'), run('b', 'Failed')])).toBe(
+      false,
+    );
+    expect(hasRunningRun([])).toBe(false);
+  });
+
+  test('backs off and then holds at the last delay', () => {
+    expect(nextRunningRecheckDelay(0)).toBe(2_000);
+    expect(nextRunningRecheckDelay(1)).toBe(4_000);
+    const last =
+      RUNNING_RECHECK_DELAYS_MS[RUNNING_RECHECK_DELAYS_MS.length - 1];
+    expect(nextRunningRecheckDelay(RUNNING_RECHECK_DELAYS_MS.length - 1)).toBe(
+      last,
+    );
+    expect(nextRunningRecheckDelay(50)).toBe(last);
+    expect(nextRunningRecheckDelay(-1)).toBe(2_000);
+  });
+
+  test('the last statuses are reused only for the same runs', () => {
+    const shown = [run('a', 'Completed'), run('b', 'Running')];
+    expect(
+      isSameRunList(shown, [run('a', 'Running'), run('b', 'Running')]),
+    ).toBe(true);
+    // A run started by Trigger is a new row: show the recorded list instead.
+    expect(
+      isSameRunList(shown, [
+        run('c', 'Running'),
+        run('a', 'Running'),
+        run('b', 'Running'),
+      ]),
+    ).toBe(false);
   });
 });
