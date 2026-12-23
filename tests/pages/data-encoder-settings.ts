@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export class DataEncoderSettingsPage {
   readonly page: Page;
@@ -85,10 +85,12 @@ export class DataEncoderSettingsPage {
 
   async confirm() {
     await this.confirmButton.click();
+    await expect(this.page.locator('#data-encoder-settings')).toBeHidden();
   }
 
   async cancel() {
     await this.cancelButton.click();
+    await expect(this.page.locator('#data-encoder-settings')).toBeHidden();
   }
 
   async getTitle(): Promise<string> {
