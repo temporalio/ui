@@ -46,9 +46,21 @@ const (
 	minConnectTimeout = 20 * time.Second
 )
 
+// UserAgent names the UI version and the distribution that runs it, so the
+// Temporal frontend can tell which UI or CLI calls it. gRPC appends its own token.
+func UserAgent(uiVersion, distribution, distributionVersion string) string {
+	if distribution == "" {
+		return fmt.Sprintf("temporal-ui/%s", uiVersion)
+	}
+	if distributionVersion == "" {
+		return fmt.Sprintf("temporal-ui/%s (%s)", uiVersion, distribution)
+	}
+	return fmt.Sprintf("temporal-ui/%s (%s; %s)", uiVersion, distribution, distributionVersion)
+}
+
 // CreateGRPCConnection creates connection for gRPC calls
-func CreateGRPCConnection(hostName string, tls *tls.Config) *grpc.ClientConn {
-	connection, err := Dial(hostName, tls)
+func CreateGRPCConnection(hostName string, tls *tls.Config, userAgent string) *grpc.ClientConn {
+	connection, err := Dial(hostName, tls, userAgent)
 
 	if err != nil {
 		fmt.Println("Failed to create gRPC connection")
@@ -61,7 +73,7 @@ func CreateGRPCConnection(hostName string, tls *tls.Config) *grpc.ClientConn {
 // The hostName syntax is defined in
 // https://github.com/grpc/grpc/blob/master/doc/naming.md.
 // e.g. to use dns resolver, a "dns:///" prefix should be applied to the target.
-func Dial(hostName string, tlsConfig *tls.Config) (*grpc.ClientConn, error) {
+func Dial(hostName string, tlsConfig *tls.Config, userAgent string) (*grpc.ClientConn, error) {
 	// Default to insecure
 	grpcSecureOpt := grpc.WithInsecure()
 	if tlsConfig != nil {
@@ -84,6 +96,7 @@ func Dial(hostName string, tlsConfig *tls.Config) (*grpc.ClientConn, error) {
 
 	return grpc.Dial(hostName,
 		grpcSecureOpt,
+		grpc.WithUserAgent(userAgent),
 		grpc.WithChainUnaryInterceptor(
 			errorInterceptor),
 		grpc.WithDefaultServiceConfig(DefaultServiceConfig),

@@ -2,10 +2,10 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
   import {
-    getUpgradeNotice,
-    releaseForDistribution,
+    noticeHref,
     UPGRADE_DISTRIBUTIONS,
     type UpgradeDistribution,
+    type VersionNotice,
   } from '$lib/utilities/upgrade-notice';
 
   import UpgradeSticker from './upgrade-sticker.svelte';
@@ -13,7 +13,9 @@
   type Args = {
     distribution: UpgradeDistribution;
     current: string;
-    latest: string;
+    recommended: string;
+    severity: VersionNotice['severity'];
+    message: string;
     navOpen: boolean;
   };
 
@@ -21,28 +23,41 @@
     title: 'Application/Upgrade Sticker',
     component: UpgradeSticker,
     args: {
-      distribution: 'cli',
-      current: '1.4.1',
-      latest: '1.9.1',
+      distribution: 'docker',
+      current: '1.29.1',
+      recommended: '1.30.2',
+      severity: 'low',
+      message: 'A new release is available!',
       navOpen: true,
     },
     argTypes: {
       distribution: { control: 'select', options: UPGRADE_DISTRIBUTIONS },
       current: { control: 'text' },
-      latest: { control: 'text' },
+      recommended: { control: 'text' },
+      severity: { control: 'select', options: ['low', 'high'] },
+      message: { control: 'text' },
       navOpen: { control: 'boolean' },
     },
     render: template,
   });
 </script>
 
-{#snippet template({ distribution, current, latest, navOpen }: Args)}
-  {@const component = releaseForDistribution(distribution)}
-  {@const notice = getUpgradeNotice({
-    distribution,
-    installed: { [component]: current },
-    latest: { [component]: latest },
-  })}
+{#snippet template({
+  distribution,
+  current,
+  recommended,
+  severity,
+  message,
+  navOpen,
+}: Args)}
+  {@const notice = {
+    product: 'temporal-server' as const,
+    current,
+    recommended,
+    severity,
+    message,
+    href: noticeHref('temporal-server', distribution, recommended),
+  }}
   <div
     class="group flex h-80 flex-col justify-end border-r border-primary bg-surface-primary px-2 py-4"
     class:w-64={navOpen}
@@ -54,28 +69,25 @@
         Feedback
       </p>
       <p class="py-3 text-center text-[0.6rem] text-secondary">2.54.1</p>
-      {#if notice}
-        <UpgradeSticker {notice} />
-      {/if}
+      <UpgradeSticker {notice} />
     </div>
   </div>
 {/snippet}
 
-<Story name="CLI" />
+<Story name="Server" />
 
 <Story
-  name="Docker"
-  args={{ distribution: 'docker', current: '2.39.0', latest: '2.54.1' }}
-/>
-
-<Story
-  name="Helm"
-  args={{ distribution: 'helm', current: '1.5.0', latest: '1.7.0' }}
-/>
-
-<Story
-  name="Server"
-  args={{ distribution: 'server', current: '1.28.0', latest: '1.32.0' }}
+  name="Critical"
+  args={{
+    recommended: '1.29.2',
+    severity: 'high',
+    message: 'Critical bug fixed in 1.29.2',
+  }}
 />
 
 <Story name="Collapsed Nav" args={{ navOpen: false }} />
+
+<Story
+  name="Collapsed Nav Critical"
+  args={{ navOpen: false, recommended: '1.29.2', severity: 'high' }}
+/>

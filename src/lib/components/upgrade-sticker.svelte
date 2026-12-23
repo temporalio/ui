@@ -6,7 +6,10 @@
 
   import { translate } from '$lib/i18n/translate';
   import { IconArrowUpRight, IconClose } from '$lib/io/icon';
-  import { dismissedUpgradeNotices } from '$lib/stores/upgrade-notice';
+  import {
+    dismissedUpgradeNotices,
+    sessionDismissedNotices,
+  } from '$lib/stores/upgrade-notice';
   import {
     computePeel,
     peelProgress,
@@ -15,12 +18,13 @@
     toMatrix,
   } from '$lib/utilities/sticker-peel';
   import {
-    type UpgradeNotice,
+    productLabel,
     upgradeNoticeKey,
+    type VersionNotice,
   } from '$lib/utilities/upgrade-notice';
 
   interface Props {
-    notice: UpgradeNotice;
+    notice: VersionNotice;
   }
 
   let { notice }: Props = $props();
@@ -45,25 +49,46 @@
   let frame = 0;
 
   const key = $derived(upgradeNoticeKey(notice));
-  const dismissed = $derived($dismissedUpgradeNotices.includes(key));
-  const current = $derived(`${notice.distribution}@${notice.current}`);
-  const latest = $derived(`${notice.distribution}@${notice.latest}`);
+  const critical = $derived(notice.severity === 'high');
+  // A critical fix comes back on the next page load until the user upgrades,
+  // so its dismissal lives in memory and not in local storage.
+  const dismissed = $derived(
+    critical
+      ? $sessionDismissedNotices.includes(key)
+      : $dismissedUpgradeNotices.includes(key),
+  );
+  const product = $derived(productLabel(notice.product));
+  const current = $derived(`${product}@${notice.current}`);
+  const latest = $derived(`${product}@${notice.recommended}`);
   const label = $derived(
     translate('common.upgrade-notice-label', { current, latest }),
   );
-  // The CLI embeds the UI, so its upgrade is a new CLI rather than a new UI.
-  // Naming it keeps the sticker from reading as a UI update next to the UI
-  // version it sits beside.
-  const isCli = $derived(notice.distribution === 'cli');
-  const availableLabel = $derived(
-    isCli
-      ? translate('common.upgrade-available-cli')
-      : translate('common.upgrade-available'),
-  );
-  const newVersionLabel = $derived(
-    isCli
-      ? translate('common.upgrade-new-version-cli')
-      : translate('common.upgrade-new-version'),
+  // The sticker sits next to the UI version, so it names the product it
+  // upgrades and does not read as a UI update.
+  const availableLabel = $derived.by(() => {
+    if (notice.product === 'temporal-server') {
+      return critical
+        ? translate('common.upgrade-critical-server')
+        : translate('common.upgrade-available-server');
+    }
+    if (notice.product === 'temporal-cli') {
+      return translate('common.upgrade-available-cli');
+    }
+    return translate('common.upgrade-available');
+  });
+  const newVersionLabel = $derived.by(() => {
+    if (notice.product === 'temporal-server') {
+      return translate('common.upgrade-new-version-server');
+    }
+    if (notice.product === 'temporal-cli') {
+      return translate('common.upgrade-new-version-cli');
+    }
+    return translate('common.upgrade-new-version');
+  });
+  const headline = $derived(
+    critical
+      ? translate('common.upgrade-critical')
+      : translate('common.upgrade-ready'),
   );
 
   const corner = $derived({ x: width, y: height });
@@ -190,7 +215,11 @@
   };
 
   const dismiss = () => {
-    $dismissedUpgradeNotices = [...$dismissedUpgradeNotices, key];
+    if (critical) {
+      $sessionDismissedNotices = [...$sessionDismissedNotices, key];
+    } else {
+      $dismissedUpgradeNotices = [...$dismissedUpgradeNotices, key];
+    }
   };
 
   onDestroy(() => cancelAnimationFrame(frame));
@@ -200,6 +229,7 @@
   <div class="absolute inset-x-0 bottom-0 z-10 group-data-[nav=closed]:hidden">
     <div
       class="sticker"
+      class:critical
       class:peeled
       bind:this={sticker}
       bind:clientWidth={width}
@@ -227,10 +257,19 @@
           aria-label={label}
           inert={!peeled}
         >
-          <span class="text-[10px] font-bold uppercase tracking-widest">
-            {newVersionLabel}
-          </span>
-          <span class="reveal-version">{latest}</span>
+          {#if critical}
+            <span class="reveal-version">{latest}</span>
+            {#if notice.message}
+              <span class="reveal-message line-clamp-2 font-sans">
+                {notice.message}
+              </span>
+            {/if}
+          {:else}
+            <span class="text-[10px] font-bold uppercase tracking-widest">
+              {newVersionLabel}
+            </span>
+            <span class="reveal-version">{latest}</span>
+          {/if}
           <span class="flex items-center gap-1 text-[11px] font-medium">
             {translate('common.upgrade-view-release')}
             <IconArrowUpRight width={12} height={12} />
@@ -252,7 +291,7 @@
                 <span class="text-[11px]">{current}</span>
                 <span class="flex flex-col">
                   <span class="text-[14px] font-extrabold leading-tight">
-                    {translate('common.upgrade-ready')}
+                    {headline}
                   </span>
                   <span
                     class="text-[10px] font-bold uppercase leading-tight tracking-widest"
@@ -288,6 +327,7 @@
   </div>
   <a
     class="badge hidden group-data-[nav=closed]:block"
+    class:critical
     href={notice.href}
     target="_blank"
     rel="noopener noreferrer"
@@ -518,6 +558,59 @@
   .arrow {
     position: relative;
     z-index: 2;
+  }
+
+  .reveal-message {
+    color: #fecaca;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .critical .reveal {
+    background:
+      radial-gradient(
+        120% 140% at 0% 0%,
+        rgb(255 123 123 / 25%),
+        transparent 55%
+      ),
+      #2a1111;
+    color: #fde8e8;
+  }
+
+  .critical .reveal-version {
+    background: linear-gradient(90deg, #ffb3b3, #ffd6c2);
+    background-clip: text;
+  }
+
+  .critical .front {
+    background: #fff1f1;
+    color: #3b0a0a;
+  }
+
+  .critical .foil {
+    background: linear-gradient(
+      115deg,
+      #ff9a9a 0%,
+      #ffc2a8 25%,
+      #ff7b7b 50%,
+      #ffb3b3 75%,
+      #ff8f8f 100%
+    );
+    background-position: var(--holo-x, 30%) var(--holo-y, 40%);
+    background-size: 240% 240%;
+  }
+
+  .critical .flap {
+    background: linear-gradient(135deg, #fff5f5 0%, #f6dede 55%, #e2bcbc 100%);
+  }
+
+  .badge.critical {
+    background: #fff1f1;
+    color: #3b0a0a;
+  }
+
+  .badge.critical .foil {
+    background: linear-gradient(115deg, #ff8f8f, #ffc2a8 50%, #ff7b7b);
   }
 
   @keyframes holo-sheen {
