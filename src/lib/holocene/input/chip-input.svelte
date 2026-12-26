@@ -75,7 +75,8 @@
     const clipboardContents = e.clipboardData?.getData('text/plain') ?? '';
     let newValues = clipboardContents
       .split(',')
-      .map((content) => content.trim());
+      .map((content) => content.trim())
+      .filter(Boolean);
 
     if (maxLength) {
       newValues = newValues.slice(0, maxLength - chips.length);
