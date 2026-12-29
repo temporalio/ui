@@ -103,6 +103,8 @@
   const isNullFilter = $derived(isNullConditional(localFilter.conditional));
   const isTimeRange = $derived(localFilter.conditional === 'BETWEEN');
   const selectedTime = $derived(getSelectedTimezone($timeFormat));
+  const isBooleanSelected = (value: string) =>
+    localFilter.conditional !== '!=' && localFilter.value === value;
 
   const defaultConditionOptions = [
     { value: 'is', label: translate('common.is-null') },
@@ -533,21 +535,21 @@
       <div class="space-y-2">
         <ToggleButtons>
           <ToggleButton
-            variant={localFilter.value === 'true' ? 'primary' : 'secondary'}
+            variant={isBooleanSelected('true') ? 'primary' : 'secondary'}
             onclick={() => {
               localFilter.conditional = '=';
               localFilter.value = 'true';
             }}
-            active={localFilter.value === 'true'}
+            active={isBooleanSelected('true')}
             size="xs">True</ToggleButton
           >
           <ToggleButton
-            variant={localFilter.value === 'false' ? 'primary' : 'secondary'}
+            variant={isBooleanSelected('false') ? 'primary' : 'secondary'}
             onclick={() => {
               localFilter.conditional = '=';
               localFilter.value = 'false';
             }}
-            active={localFilter.value === 'false'}
+            active={isBooleanSelected('false')}
             size="xs">False</ToggleButton
           >
         </ToggleButtons>

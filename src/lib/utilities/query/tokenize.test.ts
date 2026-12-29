@@ -78,6 +78,35 @@ describe('tokenize', () => {
     expect(tokenize(query)).toEqual(result);
   });
 
+  it.each(['!=', '>=', '<=', '=='])(
+    'should tokenize %s without spaces around it',
+    (operator) => {
+      const result = [
+        'HistoryLength',
+        operator,
+        '10',
+        'AND',
+        'RunId',
+        '=',
+        'a',
+      ];
+      let query = `HistoryLength${operator}10 AND RunId="a"`;
+      expect(tokenize(query)).toEqual(result);
+      query = `HistoryLength${operator} 10 AND RunId="a"`;
+      expect(tokenize(query)).toEqual(result);
+      query = `HistoryLength ${operator} 10 AND RunId="a"`;
+      expect(tokenize(query)).toEqual(result);
+    },
+  );
+
+  it('should keep a quoted value together after an operator without a leading space', () => {
+    const result = ['WorkflowType', '!=', 'Hello >= World'];
+    let query = 'WorkflowType!="Hello >= World"';
+    expect(tokenize(query)).toEqual(result);
+    query = 'WorkflowType!= "Hello >= World"';
+    expect(tokenize(query)).toEqual(result);
+  });
+
   it('should tokenize the customAttributesWithSpacesQuery', () => {
     const query = customAttributesWithSpacesQuery;
 

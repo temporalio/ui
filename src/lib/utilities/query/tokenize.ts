@@ -111,6 +111,7 @@ export const tokenize = (string: string): Tokens => {
     ) {
       // To prevent false positives like "inspect" being a "in" conditional, check for space, quote, or parenthesis after the midConditional.
       // Operator-style conditionals like >=, <=, != never collide with identifiers, so accept them even without a trailing space.
+      if (isOperatorConditional(minConditional)) addBufferToTokens();
       buffer += minConditional;
       addBufferToTokens();
       cursor += 2;

@@ -158,6 +158,65 @@ describe('DropdownFilterChip', () => {
     );
   });
 
+  it('keeps != on a boolean filter until True or False is picked', () => {
+    const onUpdate = vi.fn();
+    const target = mountChip(
+      createFilter({
+        attribute: 'CustomBoolField',
+        type: 'Bool',
+        conditional: '!=',
+        value: 'true',
+      }),
+      { onUpdate },
+    );
+    const toggle = (label: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (button) => button.textContent?.trim() === label,
+      );
+
+    expect(chipText(target)).toBe('CustomBoolField != true');
+
+    openChip(target);
+    expect(toggle('True')?.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle('False')?.getAttribute('aria-pressed')).toBe('false');
+
+    byTestId('apply-filter-button')?.click();
+    flushSync();
+    expect(onUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ conditional: '!=', value: 'true' }),
+    );
+
+    openChip(target);
+    toggle('False')?.click();
+    flushSync();
+    expect(toggle('False')?.getAttribute('aria-pressed')).toBe('true');
+
+    byTestId('apply-filter-button')?.click();
+    flushSync();
+    expect(onUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ conditional: '=', value: 'false' }),
+    );
+  });
+
+  it('marks the value of a boolean filter with = as picked', () => {
+    const target = mountChip(
+      createFilter({
+        attribute: 'CustomBoolField',
+        type: 'Bool',
+        conditional: '=',
+        value: 'true',
+      }),
+    );
+    const toggle = (label: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+        (button) => button.textContent?.trim() === label,
+      );
+
+    openChip(target);
+    expect(toggle('True')?.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle('False')?.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('only offers Remove for a read-only filter', () => {
     const onRemove = vi.fn();
     const target = mountChip(
