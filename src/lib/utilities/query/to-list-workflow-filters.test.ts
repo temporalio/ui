@@ -1553,4 +1553,36 @@ describe('combineFilters', () => {
     ];
     expect(result).toMatchObject(expectedFilters);
   });
+
+  it.each([
+    ['without spaces', 'CustomBoolField!=true', 'true'],
+    ['with spaces', 'CustomBoolField != true', 'true'],
+    ['with a quoted value', 'CustomBoolField!="false"', 'false'],
+    ['with a backtick name', '`Custom Bool Field`!=true', 'true'],
+  ])('should keep != on a boolean filter %s', (_, query, value) => {
+    const result = toListWorkflowFilters(query, attributes);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      type: 'Bool',
+      conditional: '!=',
+      operator: '',
+      parenthesis: '',
+      value,
+    });
+  });
+
+  it('should keep != on a negated boolean filter', () => {
+    const result = toListWorkflowFilters(
+      'NOT CustomBoolField!=true',
+      attributes,
+    );
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({
+      attribute: 'CustomBoolField',
+      type: 'Bool',
+      conditional: '!=',
+      value: 'true',
+      negated: true,
+    });
+  });
 });

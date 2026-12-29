@@ -226,7 +226,7 @@ export const toListWorkflowFilters = (
           }
         } else if (isBoolStatement(filter.type)) {
           filter.value = tokenTwoAhead;
-          filter.conditional = '=';
+          filter.conditional = nextToken === '!=' ? '!=' : '=';
         } else {
           filter.value = tokenTwoAhead;
         }

@@ -99,6 +99,21 @@ describe('toListWorkflowQueryFromFilters', () => {
     expect(query).toBe('`CustomBoolField`=false');
   });
 
+  it('should convert a boolean filter with !=', () => {
+    const filters = [
+      {
+        attribute: 'CustomBoolField',
+        type: 'Bool',
+        conditional: '!=',
+        operator: '',
+        parenthesis: '',
+        value: 'false',
+      },
+    ];
+    const query = toListWorkflowQueryFromFilters(filters);
+    expect(query).toBe('`CustomBoolField`!=false');
+  });
+
   it('should convert two different filters', () => {
     const filters = [
       {
