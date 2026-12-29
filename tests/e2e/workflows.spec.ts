@@ -11,17 +11,14 @@ test.describe('Workflow Execution Page', () => {
 
     const inputAndResult = page.getByTestId('input-and-result');
     await inputAndResult
-      .getByRole('button', { name: 'Preview Input', exact: true })
-      .hover();
-    await expect(
-      page.getByRole('dialog', { name: 'Input', exact: true }),
-    ).toContainText('Plain text input 1');
-    await inputAndResult
-      .getByRole('button', { name: 'Preview Result', exact: true })
-      .hover();
-    await expect(
-      page.getByRole('dialog', { name: 'Result', exact: true }),
-    ).toContainText('Received Plain text input 1');
+      .getByRole('button', { name: 'Expand Input', exact: true })
+      .click();
+    await expect(page.getByTestId('expanded-payload').first()).toContainText(
+      'Plain text input 1',
+    );
+    await expect(page.getByTestId('expanded-payload').last()).toContainText(
+      'Received Plain text input 1',
+    );
   });
 
   test('should render decoded call stack', async ({ page }) => {

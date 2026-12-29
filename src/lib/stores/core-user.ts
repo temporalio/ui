@@ -7,6 +7,8 @@ import { type CoreUser, CoreUserKey } from '$lib/models/core-user';
 export const defaultCoreUserStore: Readable<CoreUser> = readable({
   namespaceWriteDisabled: () => false,
   isActivityCommandsDisabled: false,
+  isExecutionChainPageEnabled:
+    import.meta.env.VITE_EXECUTION_CHAIN_PAGE_ENABLED === 'true',
 });
 
 export const coreUserStore = (): Readable<CoreUser> => {

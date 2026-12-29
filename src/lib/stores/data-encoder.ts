@@ -2,6 +2,8 @@ import { derived } from 'svelte/store';
 
 import { page } from '$app/stores';
 
+import { getCodecEndpoint } from '$lib/utilities/get-codec';
+
 import { lastDataConverterStatus } from './data-converter-config';
 import {
   codecEndpoint,
@@ -32,8 +34,8 @@ export const dataEncoder = derived(
   ],
   ([
     $page,
-    $codecEndpoint,
-    $overrideRemoteCodecConfiguration,
+    _codecEndpoint,
+    _overrideRemoteCodecConfiguration,
     $lastDataEncoderStatus,
     $lastDataConverterStatus,
   ]): DataEncoder => {
@@ -50,9 +52,7 @@ export const dataEncoder = derived(
     const settingsIncludeCredentials = Boolean(
       $page?.data?.settings?.codec?.includeCredentials,
     );
-    const endpoint = $overrideRemoteCodecConfiguration
-      ? $codecEndpoint
-      : settingsEndpoint || $codecEndpoint;
+    const endpoint = getCodecEndpoint($page?.data?.settings);
     const hasNotRequested = endpoint
       ? $lastDataEncoderStatus === 'notRequested'
       : $lastDataConverterStatus === 'notRequested';

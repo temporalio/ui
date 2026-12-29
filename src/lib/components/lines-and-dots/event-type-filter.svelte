@@ -1,7 +1,6 @@
 <script lang="ts">
   import { writable } from 'svelte/store';
 
-  import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
   import Checkbox from '$lib/holocene/checkbox.svelte';
@@ -16,21 +15,33 @@
     allEventTypeOptions,
     compactEventTypeOptions,
   } from '$lib/models/event-history/get-event-categorization';
-  import { clearActiveGroups } from '$lib/stores/active-events';
-  import { eventViewType } from '$lib/stores/event-view';
-  import { eventStatusFilter, eventTypeFilter } from '$lib/stores/filters';
   import { temporalVersion } from '$lib/stores/versions';
-  import { updateEventFilterParams } from '$lib/utilities/event-filter-params';
+  import type {
+    EventTypeCategory,
+    EventTypeFilterChange,
+  } from '$lib/types/events';
   import { nexusEnabled } from '$lib/utilities/nexus-enabled';
-  import { isVersionNewer } from '$lib/utilities/version-check';
+  import { serverMeetsMinimumVersion } from '$lib/utilities/version-check';
 
   import { CategoryIcon } from './constants';
 
   interface Props {
     compact?: boolean;
+    statusFilterAvailable?: boolean;
+    eventTypes: EventTypeCategory[];
+    statusFilter: boolean;
+    menuPosition?: 'left' | 'right';
+    onChange: (change: EventTypeFilterChange) => void;
   }
 
-  let { compact = false }: Props = $props();
+  let {
+    compact = false,
+    statusFilterAvailable = true,
+    eventTypes,
+    statusFilter,
+    menuPosition = 'right',
+    onChange,
+  }: Props = $props();
 
   const open = writable(false);
 
@@ -49,7 +60,7 @@
         description: o.description ? translate(o.description) : '',
       }),
     );
-    if (isVersionNewer('1.21.0', $temporalVersion)) {
+    if (!serverMeetsMinimumVersion('1.21', $temporalVersion)) {
       list = list.filter(({ value }) => value !== 'update');
     }
     if (!nexusEnabled(page.data.systemInfo?.capabilities)) {
@@ -59,59 +70,45 @@
   });
 
   const onOptionClick = ({ value }: (typeof options)[number]) => {
-    clearActiveGroups();
-    const newCategories = $eventTypeFilter.some((type) => type === value)
-      ? $eventTypeFilter.filter((type) => type !== value)
-      : [...$eventTypeFilter, value];
-    $eventTypeFilter = newCategories;
-    updateEventFilterParams(
-      page.url,
-      {
-        categories:
-          newCategories.length === defaultOptions.length ? null : newCategories,
-      },
-      goto,
-    );
+    const newEventTypes = eventTypes.some((type) => type === value)
+      ? eventTypes.filter((type) => type !== value)
+      : [...eventTypes, value];
+    onChange({
+      eventTypes: newEventTypes,
+      statusFilter,
+      allEventTypes: newEventTypes.length === defaultOptions.length,
+    });
   };
 
   const onAllClick = () => {
-    $eventTypeFilter = defaultOptions;
-    $eventStatusFilter = false;
-    updateEventFilterParams(
-      page.url,
-      { categories: null, statusFilter: false },
-      goto,
-    );
+    onChange({
+      eventTypes: defaultOptions,
+      statusFilter: false,
+      allEventTypes: true,
+    });
   };
 
   const onPendingClick = () => {
-    $eventTypeFilter = defaultOptions;
-    $eventStatusFilter = !$eventStatusFilter;
-    updateEventFilterParams(
-      page.url,
-      { categories: null, statusFilter: !$eventStatusFilter },
-      goto,
-    );
+    onChange({
+      eventTypes: defaultOptions,
+      statusFilter: !statusFilter,
+      allEventTypes: true,
+    });
   };
 
   const onNoneClick = () => {
-    $eventTypeFilter = [];
-    $eventStatusFilter = false;
-    updateEventFilterParams(
-      page.url,
-      { categories: [], statusFilter: false },
-      goto,
-    );
+    onChange({ eventTypes: [], statusFilter: false, allEventTypes: false });
   };
 
   const filterActive = $derived(
-    $eventTypeFilter.length < defaultOptions.length,
+    (statusFilter && statusFilterAvailable) ||
+      eventTypes.length < defaultOptions.length,
   );
 </script>
 
 <MenuContainer {open}>
   <MenuButton
-    controls="status-menu"
+    controls="event-type-filter"
     size="sm"
     variant="tertiary"
     class="rounded-none"
@@ -127,17 +124,17 @@
     <span class="hidden text-sm md:block">{translate('common.filter')}</span>
   </MenuButton>
   <Menu
-    id="event-type-menu"
+    id="event-type-filter"
     keepOpen
-    position="right"
-    class="w-[220px] md:w-[360px]"
+    usePortal
+    position={menuPosition}
+    class="w-[220px] min-w-0 md:w-[360px]"
   >
     <MenuItem data-testid={translate('common.all')} onclick={onAllClick}>
       {#snippet leading()}
         <Checkbox
           onChange={onAllClick}
-          checked={!$eventStatusFilter &&
-            $eventTypeFilter.length === defaultOptions.length}
+          checked={!statusFilter && eventTypes.length === defaultOptions.length}
           label={translate('common.all')}
           labelHidden
           class="mt-px"
@@ -145,7 +142,7 @@
       {/snippet}
       {translate('common.all')}
     </MenuItem>
-    {#if $eventViewType !== 'json'}
+    {#if statusFilterAvailable}
       <MenuItem
         data-testid={translate('common.pending-and-failed')}
         description={translate('common.pending-and-failed-description')}
@@ -155,8 +152,8 @@
         {#snippet leading()}
           <Checkbox
             onChange={onPendingClick}
-            checked={$eventStatusFilter}
-            label={translate('common.all')}
+            checked={statusFilter}
+            label={translate('common.pending-and-failed')}
             labelHidden
             class="mt-px"
           />
@@ -168,7 +165,7 @@
       {#snippet leading()}
         <Checkbox
           onChange={onNoneClick}
-          checked={!$eventStatusFilter && !$eventTypeFilter.length}
+          checked={!statusFilter && !eventTypes.length}
           label={translate('common.none')}
           labelHidden
           class="mt-px"
@@ -189,7 +186,7 @@
         {#snippet leading()}
           <Checkbox
             onclick={() => onOptionClick(option)}
-            checked={$eventTypeFilter.some((type) => type === option.value)}
+            checked={eventTypes.some((type) => type === option.value)}
             label={option.label}
             labelHidden
             class="mt-px"

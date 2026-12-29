@@ -236,6 +236,12 @@ export const toStartActivityExecutionRequest = async (
     ...(activityFormData.startDelay && {
       startDelay: activityFormData.startDelay,
     }),
+    ...(activityFormData.idReusePolicy && {
+      idReusePolicy: activityFormData.idReusePolicy,
+    }),
+    ...(activityFormData.idConflictPolicy && {
+      idConflictPolicy: activityFormData.idConflictPolicy,
+    }),
     retryPolicy: {
       ...(activityFormData.initialInterval && {
         initialInterval: activityFormData.initialInterval,

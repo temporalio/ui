@@ -3,6 +3,7 @@ import { derived, type Readable, type Writable } from 'svelte/store';
 import { page } from '$app/stores';
 
 import type { Settings } from '$lib/types/global';
+import { MIN_COLUMN_WIDTH } from '$lib/utilities/column-width';
 
 import { namespaces } from './namespaces';
 import { persistStore } from './persist-store';
@@ -38,23 +39,28 @@ export type ConfigurableTableHeader = {
   width?: number;
 };
 
-export const MIN_COLUMN_WIDTH = 80;
-
 export const TABLE_TYPE = {
   WORKFLOWS: 'workflows',
   SCHEDULES: 'schedules',
   ACTIVITIES: 'activities',
   DEPLOYMENTS: 'deployments',
   NEXUS_OPERATIONS: 'nexus-operations',
+  NAMESPACES: 'namespaces',
 } as const;
+
+export const NAMESPACES_TABLE_KEY = 'all-namespaces';
 
 type Keys = keyof typeof TABLE_TYPE;
 export type ConfigurableTableType = (typeof TABLE_TYPE)[Keys];
+export type NamespaceScopedTableType = Exclude<
+  ConfigurableTableType,
+  typeof TABLE_TYPE.NAMESPACES
+>;
 
 type TableColumns = {
   [namespace: string]:
     | {
-        [key in ConfigurableTableType]: ConfigurableTableHeader[];
+        [key in NamespaceScopedTableType]: ConfigurableTableHeader[];
       }
     | undefined;
 };
@@ -220,6 +226,39 @@ const DEFAULT_AVAILABLE_NEXUS_OPERATIONS_COLUMNS: ConfigurableTableHeader[] = [
   { label: 'State Transitions' },
 ];
 
+export const NamespaceHeaderLabels = [
+  'Name',
+  'Description',
+  'Owner',
+  'Retention Period',
+  'Global',
+  'Clusters',
+  'Active Cluster',
+  'History Archival',
+  'Visibility Archival',
+  'Failover Version',
+  'ID',
+] as const;
+
+export type NamespaceHeaderLabel = (typeof NamespaceHeaderLabels)[number];
+
+export const DEFAULT_NAMESPACES_COLUMNS: ConfigurableTableHeader[] = [
+  { label: 'Name' },
+  { label: 'Description' },
+  { label: 'Owner' },
+  { label: 'Retention Period' },
+];
+
+const DEFAULT_AVAILABLE_NAMESPACES_COLUMNS: ConfigurableTableHeader[] = [
+  { label: 'Clusters' },
+  { label: 'Global' },
+  { label: 'Active Cluster' },
+  { label: 'History Archival' },
+  { label: 'Visibility Archival' },
+  { label: 'Failover Version' },
+  { label: 'ID' },
+];
+
 export const persistedWorkflowTableColumns = persistStore<State>(
   'namespace-workflow-table-columns',
   {},
@@ -270,15 +309,6 @@ export const migrateColumnLabels =
     return didChange ? migrated : state;
   };
 
-// TODO: Remove after a few releases once we are confident that all users have migrated to the new column labels.
-persistedActivitiesTableColumns.update(
-  migrateColumnLabels({
-    'Start Time': 'Start',
-    'Close Time': 'End',
-    'Activity Type': 'Type',
-  }),
-);
-
 export const persistedDeploymentsTableColumns = persistStore<State>(
   'namespace-deployment-table-columns',
   {},
@@ -286,6 +316,11 @@ export const persistedDeploymentsTableColumns = persistStore<State>(
 
 export const persistedNexusOperationsTableColumns = persistStore<State>(
   'namespace-nexus-operations-table-columns',
+  {},
+);
+
+export const persistedNamespacesTableColumns = persistStore<State>(
+  'namespaces-table-columns',
   {},
 );
 
@@ -447,12 +482,34 @@ export const availableNexusOperationColumns: (
     ),
   );
 
+export const namespacesTableColumns: Readable<ConfigurableTableHeader[]> =
+  derived(
+    persistedNamespacesTableColumns,
+    ($persistedNamespacesTableColumns) => {
+      const columns = $persistedNamespacesTableColumns?.[NAMESPACES_TABLE_KEY];
+      return columns?.length ? columns : DEFAULT_NAMESPACES_COLUMNS;
+    },
+  );
+
+export const availableNamespaceColumns: Readable<ConfigurableTableHeader[]> =
+  derived(namespacesTableColumns, ($namespacesTableColumns) =>
+    [
+      ...DEFAULT_NAMESPACES_COLUMNS,
+      ...DEFAULT_AVAILABLE_NAMESPACES_COLUMNS,
+    ].filter(
+      (header) =>
+        !$namespacesTableColumns.some(
+          (column) => column.label === header.label,
+        ),
+    ),
+  );
+
 export const availableCustomSearchAttributeColumns: (
   namespace: string,
-  table?: ConfigurableTableType,
+  table?: NamespaceScopedTableType,
 ) => Readable<ConfigurableTableHeader[]> = (
   namespace: string,
-  table: ConfigurableTableType = TABLE_TYPE.WORKFLOWS,
+  table: NamespaceScopedTableType = TABLE_TYPE.WORKFLOWS,
 ) =>
   derived(
     [customSearchAttributes, configurableTableColumns],
@@ -481,15 +538,21 @@ const getDefaultColumns = (table: ConfigurableTableType) => {
       return DEFAULT_DEPLOYMENTS_COLUMNS;
     case TABLE_TYPE.NEXUS_OPERATIONS:
       return DEFAULT_NEXUS_OPERATIONS_COLUMNS;
+    case TABLE_TYPE.NAMESPACES:
+      return DEFAULT_NAMESPACES_COLUMNS;
   }
 };
 
 const reducer = (action: Action, state: State): State => {
   const defaultColumns = getDefaultColumns(action.payload.table);
+  const columnsFor = (namespace: string) => {
+    const saved = state?.[namespace];
+    return saved?.length ? saved : defaultColumns;
+  };
   switch (action.type) {
     case 'CONFIGURABLE_COLUMN.ADD': {
       const { label, namespace } = action.payload;
-      const columns = state?.[namespace] ?? defaultColumns;
+      const columns = columnsFor(namespace);
 
       return {
         ...state,
@@ -498,7 +561,7 @@ const reducer = (action: Action, state: State): State => {
     }
     case 'CONFIGURABLE_COLUMN.REMOVE': {
       const { label: labelToRemove, namespace } = action.payload;
-      const columns = state?.[namespace] ?? defaultColumns;
+      const columns = columnsFor(namespace);
 
       return {
         ...state,
@@ -507,7 +570,7 @@ const reducer = (action: Action, state: State): State => {
     }
     case 'CONFIGURABLE_COLUMN.MOVE': {
       const { from, to, namespace } = action.payload;
-      const columns = state?.[namespace] ?? defaultColumns;
+      const columns = columnsFor(namespace);
       const tempColumns = [...columns];
 
       tempColumns.splice(to, 0, tempColumns.splice(from, 1)[0]);
@@ -519,7 +582,7 @@ const reducer = (action: Action, state: State): State => {
     }
     case 'CONFIGURABLE_COLUMN.RESIZE': {
       const { label: labelToResize, width, namespace } = action.payload;
-      const columns = state?.[namespace] ?? defaultColumns;
+      const columns = columnsFor(namespace);
 
       return {
         ...state,
@@ -550,6 +613,8 @@ const getPersistedColumns = (table: ConfigurableTableType): Writable<State> => {
       return persistedDeploymentsTableColumns;
     case TABLE_TYPE.NEXUS_OPERATIONS:
       return persistedNexusOperationsTableColumns;
+    case TABLE_TYPE.NAMESPACES:
+      return persistedNamespacesTableColumns;
   }
 };
 

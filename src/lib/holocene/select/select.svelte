@@ -31,14 +31,14 @@
   } from 'svelte';
   import { type ClassNameValue, twMerge as merge } from 'tailwind-merge';
 
-  import type { ButtonStyles } from '$lib/holocene/button.svelte';
+  import type { ButtonSize, ButtonStyles } from '$lib/holocene/button.svelte';
   import Label from '$lib/holocene/label.svelte';
   import { Menu, MenuButton, MenuContainer } from '$lib/holocene/menu';
   import { type IconComponent, IconLock, IconSpinner } from '$lib/io/icon';
 
   type T = $$Generic;
 
-  interface Props extends HTMLInputAttributes {
+  interface Props extends Omit<HTMLInputAttributes, 'size'> {
     label: string;
     id: string;
     children?: Snippet;
@@ -52,11 +52,16 @@
     'data-testid'?: string;
     menuButtonClass?: ClassNameValue;
     menuClass?: ClassNameValue;
-    variant?: ButtonStyles['variant'];
+    variant?: Extract<
+      ButtonStyles['variant'],
+      'primary' | 'secondary' | 'tertiary'
+    >;
+    size?: ButtonSize;
     required?: boolean;
     valid?: boolean;
     error?: string;
     position?: ComponentProps<typeof Menu>['position'];
+    usePortal?: boolean;
     leading?: Snippet;
   }
 
@@ -72,11 +77,13 @@
     onChange = () => {},
     menuButtonClass = undefined,
     menuClass = undefined,
-    variant = 'secondary',
+    variant = 'tertiary',
+    size = 'md',
     required = false,
     error = '',
     valid = true,
     position = undefined,
+    usePortal = false,
     leading: leadingProp,
     children,
     ...rest
@@ -125,6 +132,7 @@
 
   const errorId = $derived(`${id}-error`);
   const showError = $derived(!!error && !valid);
+  const showPlaceholder = $derived(!value && placeholder !== '');
 </script>
 
 <MenuContainer class="w-full" {open}>
@@ -133,7 +141,7 @@
     {#key $labelCtx}
       <MenuButton
         class={merge(
-          'w-full border-secondary bg-background-primary text-primary focus-visible:border-secondary focus-visible:bg-background-primary focus-visible:ring-interactive-primary enabled:hover:border-tertiary enabled:hover:bg-interactive-tertiary-hover disabled:bg-surface-tertiary disabled:opacity-disabled',
+          'w-full',
           !valid &&
             'border-danger focus-visible:border-danger focus-visible:ring-danger',
           menuButtonClass,
@@ -142,6 +150,7 @@
         disabled={disabled || loading}
         controls="{id}-select"
         {variant}
+        {size}
         data-testid="{rest['data-testid'] ?? id}-button"
         data-track-name="select"
         data-track-intent="select"
@@ -158,12 +167,10 @@
         {/snippet}
         <input
           {id}
-          value={!value && placeholder !== '' ? placeholder : $labelCtx}
+          value={showPlaceholder ? placeholder : $labelCtx}
           tabindex="-1"
           disabled
-          class={merge(
-            !value && placeholder !== '' ? 'text-secondary' : 'text-primary',
-          )}
+          class:opacity-70={showPlaceholder}
           class:disabled
           {required}
           aria-required={required}
@@ -185,6 +192,9 @@
       id="{id}-select"
       class={merge('bg-surface-primary', menuClass)}
       {position}
+      {usePortal}
+      closeOnScroll={usePortal}
+      keepMounted={usePortal}
     >
       {@render children()}
     </Menu>
@@ -197,6 +207,6 @@
 
 <style lang="postcss">
   input {
-    @apply pointer-events-none w-full grow bg-transparent text-sm;
+    @apply pointer-events-none w-full grow bg-transparent;
   }
 </style>

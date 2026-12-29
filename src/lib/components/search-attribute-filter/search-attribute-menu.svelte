@@ -16,8 +16,13 @@
   import { translate } from '$lib/i18n/translate';
   import { IconFilter, IconSearch } from '$lib/io/icon';
   import type { SearchAttributeFilter } from '$lib/models/search-attribute-filters';
+  import type { StatusFilter } from '$lib/models/status-filter';
   import type { SearchAttributeOption } from '$lib/stores/search-attributes';
   import type { SearchAttributeType } from '$lib/types/workflows';
+  import {
+    hasUnsupportedQuery,
+    targetsStatusAttribute,
+  } from '$lib/utilities/query/column-filter';
   import { getDefaultConditional } from '$lib/utilities/query/quick-filter';
   import {
     createFilter,
@@ -33,10 +38,12 @@
   interface Props {
     options: SearchAttributeOption[];
     filters: Writable<SearchAttributeFilter[]>;
-    statusAttribute?: string;
+    statusFilter?: StatusFilter;
   }
 
-  let { options, filters, statusAttribute }: Props = $props();
+  let { options, filters, statusFilter }: Props = $props();
+
+  const statusAttribute = $derived(statusFilter?.attribute);
 
   const query = $derived(page.url.searchParams.get('query') ?? '');
   let searchAttributeValue = $state('');
@@ -90,7 +97,9 @@
     LeadingIcon={IconFilter}
     variant="tertiary"
     data-testid="add-filter-button"
-    disabled={$activeQueryIndex !== null || query.length >= MAX_QUERY_LENGTH}
+    disabled={$activeQueryIndex !== null ||
+      query.length >= MAX_QUERY_LENGTH ||
+      hasUnsupportedQuery($filters)}
     onclick={(isOpen) => {
       searchAttributeValue = '';
       if (isOpen) focusSearch();
@@ -120,9 +129,8 @@
         onclick={() => {
           handleNewQuery(value, type);
         }}
-        disabled={Boolean(statusAttribute) &&
-          value === statusAttribute &&
-          !!$filters.find((f) => f.attribute === statusAttribute)}
+        disabled={value === statusAttribute &&
+          $filters.some((f) => targetsStatusAttribute(f, statusAttribute))}
       >
         <div>
           <p class="break-all leading-3">{label}</p>

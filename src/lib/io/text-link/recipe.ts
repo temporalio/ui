@@ -1,0 +1,43 @@
+import { twJoin, twMerge } from 'tailwind-merge';
+
+const textLinkBaseClasses = twJoin(
+  'rounded-sm',
+  'text-primary',
+  'hover:text-secondary',
+  'underline',
+  'underline-offset-2',
+  'items-center',
+  'gap-1',
+  'inline',
+);
+
+const focusVisibleClasses = twJoin(
+  'focus-visible:bg-surface-primary focus-visible:text-primary',
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
+  'focus-visible:outline-interactive-primary',
+);
+
+const hasIconsClasses = twJoin('inline-flex');
+
+const isDisabledClasses = twJoin(
+  'cursor-not-allowed',
+  'opacity-disabled',
+  'hover:text-primary',
+);
+
+export const textLinkRecipe = ({
+  isDisabled,
+  hasIcons,
+  className,
+}: {
+  isDisabled?: boolean;
+  hasIcons?: boolean;
+  className?: string;
+}) =>
+  twMerge(
+    textLinkBaseClasses,
+    focusVisibleClasses,
+    hasIcons && hasIconsClasses,
+    isDisabled && isDisabledClasses,
+    className,
+  );

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import { StartStandaloneActivityPage } from '~/pages/start-standalone-activity';
 import {
@@ -11,6 +11,36 @@ import {
   mockTaskQueuesApi,
 } from '~/test-utilities/mock-apis';
 
+const activityId = 'activity-with-id-policies';
+const isStartActivity = (url: URL) =>
+  url.pathname === `/api/v1/namespaces/default/activities/${activityId}`;
+
+const openStartForm = async (page: Page) => {
+  const form = new StartStandaloneActivityPage(page);
+  await form.goto({
+    activityId,
+    activityType: 'greet',
+    taskQueue: 'default',
+    startToCloseTimeout: '30s',
+  });
+  return form;
+};
+
+const submitActivity = async (
+  form: StartStandaloneActivityPage,
+  started: boolean,
+) => {
+  await form.page.route(isStartActivity, (route) =>
+    route.fulfill({ json: { runId: 'test-run', started } }),
+  );
+  const request = form.page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' && isStartActivity(new URL(request.url())),
+  );
+  await form.submitButton.click();
+  return (await request).postDataJSON();
+};
+
 test.describe('Start a Standalone Activity', () => {
   test.beforeEach(async ({ page }) => {
     await mockGlobalApis(page);
@@ -19,6 +49,46 @@ test.describe('Start a Standalone Activity', () => {
     await mockSearchAttributesApi(page);
     await mockTaskQueuesApi(page);
     await mockClusterApi(page, { serverVersion: '1.30.0' });
+  });
+
+  test('sends selected Activity ID policies and links to an existing run', async ({
+    page,
+  }) => {
+    const form = await openStartForm(page);
+    await form.moreOptionsButton.click();
+    await page
+      .getByTestId('start-standalone-activity-id-reuse-policy-select-button')
+      .click();
+    await page.getByRole('option', { name: 'RejectDuplicate' }).click();
+    await page
+      .getByTestId('start-standalone-activity-id-conflict-policy-select-button')
+      .click();
+    await page.getByRole('option', { name: 'UseExisting' }).click();
+
+    expect(await submitActivity(form, false)).toMatchObject({
+      idReusePolicy: 'ACTIVITY_ID_REUSE_POLICY_REJECT_DUPLICATE',
+      idConflictPolicy: 'ACTIVITY_ID_CONFLICT_POLICY_USE_EXISTING',
+    });
+    await expect(
+      page.getByRole('link', {
+        name: 'Using the existing Activity execution.',
+      }),
+    ).toHaveAttribute(
+      'href',
+      `/namespaces/default/activities/${activityId}/test-run/details`,
+    );
+  });
+
+  test('omits unset Activity ID policies so the server applies its defaults', async ({
+    page,
+  }) => {
+    const form = await openStartForm(page);
+    const body = await submitActivity(form, true);
+    expect(body).not.toHaveProperty('idReusePolicy');
+    expect(body).not.toHaveProperty('idConflictPolicy');
+    await expect(
+      page.getByRole('link', { name: 'Activity execution started.' }),
+    ).toBeVisible();
   });
 
   test('Allows select form fields to be pre-filled via URL Search Parameters', async ({

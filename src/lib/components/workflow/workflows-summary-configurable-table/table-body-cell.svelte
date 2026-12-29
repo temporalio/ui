@@ -10,7 +10,6 @@
   import Link from '$lib/holocene/link.svelte';
   import Tooltip from '$lib/holocene/tooltip.svelte';
   import { translate } from '$lib/i18n/translate';
-  import { Badge } from '$lib/io/badge';
   import type { ConfigurableTableHeader } from '$lib/stores/configurable-table-columns';
   import { workflowFilters } from '$lib/stores/filters';
   import { searchAttributes } from '$lib/stores/search-attributes';
@@ -35,9 +34,10 @@
     truncateValue,
   } from '$lib/utilities/truncate-value';
   import { isWorkflowTaskFailure } from '$lib/utilities/workflow-task-failures';
+  import { isWorkflowTimeSkippingEnabled } from '$lib/utilities/workflow-time-skipping';
 
   import {
-    ARCHIVAL_FILTERABLE_COLUMNS,
+    isArchivalUnfilterable,
     WORKFLOW_QUICK_FILTER_COLUMNS,
   } from './column-search-attributes';
 
@@ -59,9 +59,7 @@
 
   // Archival visibility accepts a narrower query surface than standard, so it
   // keeps only the columns it supported before.
-  const noFilter = $derived(
-    archival && !ARCHIVAL_FILTERABLE_COLUMNS.includes(label),
-  );
+  const noFilter = $derived(isArchivalUnfilterable(label, archival));
 
   const hrefFor = (value: QuickFilterValue) => {
     if (['Type', 'Workflow ID', 'Run ID'].includes(label)) {
@@ -121,6 +119,7 @@
       status={workflow.status}
       delayed={isWorkflowDelayed(workflow)}
       taskFailure={isWorkflowTaskFailure(workflow)}
+      timeSkippingEnabled={isWorkflowTimeSkippingEnabled(workflow)}
     />
   {:else if label === 'Start' || label === 'End' || label === 'Execution Time' || label === 'Scheduled Start Time'}
     <Timestamp dateTime={displayValue} />

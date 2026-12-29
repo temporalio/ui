@@ -5,7 +5,14 @@ import { promisify } from 'node:util';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { catalogHelp, prepareCatalogCommand } from './catalog-cli';
+import {
+  catalogHelp,
+  catalogWorkerEntry,
+  isCatalogSourceChange,
+  prepareCatalogCommand,
+  runCatalogWorkerDevelopment,
+} from './catalog-cli';
+import { catalogProcessTimeoutMs } from './test-timeouts';
 
 const execFileAsync = promisify(execFile);
 
@@ -58,78 +65,94 @@ describe('catalog CLI', () => {
     expect(createAuthoring).not.toHaveBeenCalled();
   });
 
-  it('prints canonical help through the executable entrypoint without mutating the repository', async () => {
-    const { stdout } = await execFileAsync(
-      'pnpm',
-      ['exec', 'esno', 'scripts/catalog/catalog-cli.ts', '--help'],
-      { cwd: process.cwd() },
-    );
+  it(
+    'prints canonical help through the executable entrypoint without mutating the repository',
+    async () => {
+      const { stdout } = await execFileAsync(
+        'pnpm',
+        ['exec', 'esno', 'scripts/catalog/catalog-cli.ts', '--help'],
+        { cwd: process.cwd() },
+      );
 
-    expect(stdout).toContain('catalog scaffold <example-id>');
-    expect(stdout).toContain('catalog promote <example-id> [--dry-run]');
-    expect(stdout).toContain('catalog demote <example-id> [--dry-run]');
-  });
+      expect(stdout).toContain('catalog scaffold <example-id>');
+      expect(stdout).toContain('catalog promote <example-id> [--dry-run]');
+      expect(stdout).toContain('catalog demote <example-id> [--dry-run]');
+    },
+    catalogProcessTimeoutMs(1),
+  );
 
-  it('returns a nonzero exit and performs no command for an unknown entrypoint command', async () => {
-    const error = await execFileAsync(
-      'pnpm',
-      ['exec', 'esno', 'scripts/catalog/catalog-cli.ts', 'unknown'],
-      { cwd: process.cwd() },
-    ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
+  it(
+    'returns a nonzero exit and performs no command for an unknown entrypoint command',
+    async () => {
+      const error = await execFileAsync(
+        'pnpm',
+        ['exec', 'esno', 'scripts/catalog/catalog-cli.ts', 'unknown'],
+        { cwd: process.cwd() },
+      ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
 
-    expect(error.code).toBe(1);
-    expect(error.stderr).toContain('Unknown catalog command "unknown"');
-    expect(
-      error.stderr.match(/Unknown catalog command "unknown"/g),
-    ).toHaveLength(1);
-    expect(error.stderr).toContain('Usage: catalog <command>');
-  });
+      expect(error.code).toBe(1);
+      expect(error.stderr).toContain('Unknown catalog command "unknown"');
+      expect(
+        error.stderr.match(/Unknown catalog command "unknown"/g),
+      ).toHaveLength(1);
+      expect(error.stderr).toContain('Usage: catalog <command>');
+    },
+    catalogProcessTimeoutMs(1),
+  );
 
-  it('prints an invalid-argument usage error only once through the executable entrypoint', async () => {
-    const error = await execFileAsync(
-      'pnpm',
-      [
-        'exec',
-        'esno',
-        'scripts/catalog/catalog-cli.ts',
-        'generate',
-        'unexpected',
-      ],
-      { cwd: process.cwd() },
-    ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
+  it(
+    'prints an invalid-argument usage error only once through the executable entrypoint',
+    async () => {
+      const error = await execFileAsync(
+        'pnpm',
+        [
+          'exec',
+          'esno',
+          'scripts/catalog/catalog-cli.ts',
+          'generate',
+          'unexpected',
+        ],
+        { cwd: process.cwd() },
+      ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
 
-    expect(error.code).toBe(1);
-    expect(error.stderr).toContain(
-      'Invalid arguments for catalog command "generate"',
-    );
-    expect(
-      error.stderr.match(/Invalid arguments for catalog command "generate"/g),
-    ).toHaveLength(1);
-    expect(error.stderr).toContain('Usage: catalog <command>');
-  });
+      expect(error.code).toBe(1);
+      expect(error.stderr).toContain(
+        'Invalid arguments for catalog command "generate"',
+      );
+      expect(
+        error.stderr.match(/Invalid arguments for catalog command "generate"/g),
+      ).toHaveLength(1);
+      expect(error.stderr).toContain('Usage: catalog <command>');
+    },
+    catalogProcessTimeoutMs(1),
+  );
 
-  it('prints invalid demotion usage only once through the executable entrypoint', async () => {
-    const error = await execFileAsync(
-      'pnpm',
-      [
-        'exec',
-        'esno',
-        'scripts/catalog/catalog-cli.ts',
-        'demote',
-        'example-id',
-        '--move',
-      ],
-      { cwd: process.cwd() },
-    ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
+  it(
+    'prints invalid demotion usage only once through the executable entrypoint',
+    async () => {
+      const error = await execFileAsync(
+        'pnpm',
+        [
+          'exec',
+          'esno',
+          'scripts/catalog/catalog-cli.ts',
+          'demote',
+          'example-id',
+          '--move',
+        ],
+        { cwd: process.cwd() },
+      ).catch((cause: NodeJS.ErrnoException & { stderr: string }) => cause);
 
-    expect(error.code).toBe(1);
-    expect(error.stderr).toContain(
-      'Usage: catalog demote <example-id> [--dry-run]',
-    );
-    expect(
-      error.stderr.match(/Usage: catalog demote <example-id> \[--dry-run\]/g),
-    ).toHaveLength(1);
-  });
+      expect(error.code).toBe(1);
+      expect(error.stderr).toContain(
+        'Usage: catalog demote <example-id> [--dry-run]',
+      );
+      expect(
+        error.stderr.match(/Usage: catalog demote <example-id> \[--dry-run\]/g),
+      ).toHaveLength(1);
+    },
+    catalogProcessTimeoutMs(1),
+  );
 
   it('exposes the unified dispatcher through the catalog package script', async () => {
     const packageJson = JSON.parse(
@@ -142,5 +165,162 @@ describe('catalog CLI', () => {
     expect(packageJson.scripts).not.toHaveProperty('catalog:new');
     expect(packageJson.scripts).not.toHaveProperty('dev:catalog');
     expect(packageJson.scripts).not.toHaveProperty('dev:catalog-worker');
+  });
+
+  describe('worker crash restarts', () => {
+    const createHarness = () => {
+      const exits: ((code: number | null) => void)[] = [];
+      const kills: NodeJS.Signals[] = [];
+      const spawned: (readonly string[])[] = [];
+      const signalListeners = new Map<string, () => void>();
+      let onChange: (filename: string) => void = () => undefined;
+      const stopWatching = vi.fn();
+      const watchedPaths: string[] = [];
+
+      const spawnWorker = vi.fn((_command: string, args: readonly string[]) => {
+        spawned.push(args);
+        return {
+          once: (event: string, listener: (code: number | null) => void) => {
+            if (event === 'exit') exits.push(listener);
+          },
+          kill: (signal: NodeJS.Signals) => kills.push(signal),
+        } as never;
+      });
+      const options = {
+        rootDirectory: '/catalog-root',
+        log: () => undefined,
+        spawnWorker,
+        debounceMs: 200,
+        watchSources: (
+          paths: readonly string[],
+          listener: (filename: string) => void,
+        ) => {
+          watchedPaths.push(...paths);
+          onChange = listener;
+          return stopWatching;
+        },
+        signals: {
+          on: (signal: string, listener: () => void) =>
+            signalListeners.set(signal, listener),
+          off: (signal: string) => signalListeners.delete(signal),
+        },
+      };
+
+      return {
+        change: (filename: string) => onChange(filename),
+        exits,
+        kills,
+        options,
+        signal: (name: string) => signalListeners.get(name)?.(),
+        signalListeners,
+        spawnWorker,
+        spawned,
+        stopWatching,
+        watchedPaths,
+      };
+    };
+    it('restarts the worker after a crash exit', async () => {
+      const harness = createHarness();
+      const development = runCatalogWorkerDevelopment(harness.options);
+
+      harness.exits[0](75);
+      harness.exits[1](0);
+
+      await expect(development).resolves.toBeUndefined();
+      expect(harness.spawned).toEqual([
+        ['exec', 'esno', catalogWorkerEntry],
+        ['exec', 'esno', catalogWorkerEntry],
+      ]);
+    });
+
+    it('stops on any other failure instead of restarting', async () => {
+      const harness = createHarness();
+      const development = runCatalogWorkerDevelopment(harness.options);
+
+      harness.exits[0](1);
+
+      await expect(development).rejects.toThrow(
+        `${catalogWorkerEntry} exited with status 1`,
+      );
+      expect(harness.spawnWorker).toHaveBeenCalledOnce();
+      expect(harness.stopWatching).toHaveBeenCalledOnce();
+      expect(harness.signalListeners.size).toBe(0);
+    });
+
+    it('watches the catalog sources under the project root', () => {
+      const harness = createHarness();
+      void runCatalogWorkerDevelopment(harness.options);
+
+      expect(harness.watchedPaths).toEqual([
+        '/catalog-root/src/lib/catalog',
+        '/catalog-root/scripts/catalog',
+        '/catalog-root/catalog.local',
+      ]);
+    });
+
+    it('restarts the worker once for a burst of source changes', async () => {
+      vi.useFakeTimers();
+      try {
+        const harness = createHarness();
+        const development = runCatalogWorkerDevelopment(harness.options);
+
+        harness.change('worker/examples/hello/workflow.ts');
+        harness.change('browser/catalog.generated.json');
+        vi.advanceTimersByTime(199);
+        expect(harness.kills).toEqual([]);
+
+        vi.advanceTimersByTime(1);
+        expect(harness.kills).toEqual(['SIGTERM']);
+
+        harness.exits[0](null);
+        expect(harness.spawnWorker).toHaveBeenCalledTimes(2);
+
+        harness.exits[1](0);
+        await expect(development).resolves.toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('ignores changes to files the worker does not load', () => {
+      vi.useFakeTimers();
+      try {
+        const harness = createHarness();
+        void runCatalogWorkerDevelopment(harness.options);
+
+        harness.change('README.md');
+        harness.change('worker/.workflow.ts.swp');
+        harness.change('node_modules/pkg/index.js');
+        vi.advanceTimersByTime(1000);
+
+        expect(harness.kills).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('forwards an interrupt to the worker and stops without restarting', async () => {
+      const harness = createHarness();
+      const development = runCatalogWorkerDevelopment(harness.options);
+
+      harness.signal('SIGINT');
+      expect(harness.kills).toEqual(['SIGINT']);
+
+      harness.exits[0](75);
+
+      await expect(development).resolves.toBeUndefined();
+      expect(harness.spawnWorker).toHaveBeenCalledOnce();
+      expect(harness.stopWatching).toHaveBeenCalledOnce();
+    });
+
+    it('recognizes worker source files', () => {
+      expect(isCatalogSourceChange('worker/runner.ts')).toBe(true);
+      expect(isCatalogSourceChange('browser/catalog.generated.json')).toBe(
+        true,
+      );
+      expect(isCatalogSourceChange('examples/index.mjs')).toBe(true);
+      expect(isCatalogSourceChange('README.md')).toBe(false);
+      expect(isCatalogSourceChange('node_modules/x/index.js')).toBe(false);
+    });
   });
 });

@@ -11,11 +11,19 @@
     type MenuContext,
   } from '$lib/holocene/menu/menu-container.svelte';
   import TableCellWithFilterOrCopyButtons from '$lib/holocene/table/table-cell-with-filter-or-copy-buttons.svelte';
+  import { translate } from '$lib/i18n/translate';
   import type { SearchAttributeFilter } from '$lib/models/search-attribute-filters';
   import {
     SEARCH_ATTRIBUTE_TYPE,
     type SearchAttributeType,
   } from '$lib/types/workflows';
+  import {
+    canAddValue,
+    hasUnsupportedQuery,
+    isAtQueryLimit,
+    isExcludedByQuery,
+    replaceAttributeFilters,
+  } from '$lib/utilities/query/column-filter';
   import {
     createQuickFilter,
     getQuickFilterConditional,
@@ -26,7 +34,6 @@
     toQuickFilterValue,
   } from '$lib/utilities/query/quick-filter';
   import { updateQueryParamsFromFilter } from '$lib/utilities/query/to-list-workflow-filters';
-  import { MAX_QUERY_LENGTH } from '$lib/utilities/request-from-api';
 
   import FilterEditor from './filter-editor.svelte';
 
@@ -83,17 +90,20 @@
   const quickFilterCellId = $props.id();
   const menuId = $derived(`quick-filter-${quickFilterCellId}-${attribute}`);
 
-  const atQueryLimit = $derived(
-    (page.url.searchParams.get('query') ?? '').length >= MAX_QUERY_LENGTH,
+  const atQueryLimit = $derived(isAtQueryLimit(page.url));
+  const unsupportedQuery = $derived(hasUnsupportedQuery($filters));
+  const excludedByQuery = $derived(
+    !isFiltered &&
+      !hasPopup &&
+      filterValue !== null &&
+      conditional === '=' &&
+      !canAddValue($filters, attribute, filterValue),
   );
 
   const replaceFilter = (filter: SearchAttributeFilter) => {
     // Replace rather than append, so a multi-status group collapses and
     // combineFilters can recompute the parentheses from scratch.
-    $filters = [
-      ...$filters.filter((f) => f.attribute !== filter.attribute),
-      filter,
-    ];
+    $filters = replaceAttributeFilters($filters, filter.attribute, [filter]);
     updateQueryParamsFromFilter(page.url, $filters);
   };
 
@@ -145,8 +155,11 @@
 
 <TableCellWithFilterOrCopyButtons
   {...cellProps}
-  onFilter={filterValue === null ? undefined : onFilter}
+  onFilter={filterValue === null || unsupportedQuery ? undefined : onFilter}
   {isFiltered}
+  filterDisabledTitle={excludedByQuery
+    ? translate('common.value-excluded-by-query')
+    : undefined}
   menuId={hasPopup ? menuId : undefined}
   menuOpen={$open}
 >
@@ -167,6 +180,10 @@
           idPrefix={menuId}
           defaultTimeMode="absolute"
           applyOnEnter
+          getApplyBlockedReason={(filter) =>
+            isExcludedByQuery($filters, filter)
+              ? translate('common.value-excluded-by-query')
+              : null}
           onApply={(filter) => {
             if (!isFiltered && atQueryLimit) return;
             replaceFilter(filter);

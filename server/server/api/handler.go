@@ -363,12 +363,29 @@ func errorHandler(
 }
 
 func getTemporalClientMux(c echo.Context, temporalConn *grpc.ClientConn, apiMiddleware []Middleware) (*runtime.ServeMux, error) {
+	tMux := newTemporalServeMux(c, apiMiddleware)
+
+	if wfErr := workflowservice.RegisterWorkflowServiceHandler(context.Background(), tMux, temporalConn); wfErr != nil {
+		return nil, wfErr
+	}
+
+	if opErr := operatorservice.RegisterOperatorServiceHandler(context.Background(), tMux, temporalConn); opErr != nil {
+		return nil, opErr
+	}
+	return tMux, nil
+}
+
+// newTemporalServeMux builds the gateway mux for one request, without any
+// services registered on it. Handlers that call the Temporal API directly use
+// it with runtime.AnnotateContext so the backend sees the same caller headers
+// (Authorization and the configured forward headers) as the gateway sends.
+func newTemporalServeMux(c echo.Context, apiMiddleware []Middleware) *runtime.ServeMux {
 	var muxOpts []runtime.ServeMuxOption
 	for _, m := range apiMiddleware {
 		muxOpts = append(muxOpts, m(c))
 	}
 
-	tMux := runtime.NewServeMux(
+	return runtime.NewServeMux(
 		append(muxOpts,
 			withMarshaler(),
 			version.WithVersionHeader(c),
@@ -385,15 +402,6 @@ func getTemporalClientMux(c echo.Context, temporalConn *grpc.ClientConn, apiMidd
 			runtime.WithDisableHTTPMethodOverride(),
 		)...,
 	)
-
-	if wfErr := workflowservice.RegisterWorkflowServiceHandler(context.Background(), tMux, temporalConn); wfErr != nil {
-		return nil, wfErr
-	}
-
-	if opErr := operatorservice.RegisterOperatorServiceHandler(context.Background(), tMux, temporalConn); opErr != nil {
-		return nil, opErr
-	}
-	return tMux, nil
 }
 
 func withMarshaler() runtime.ServeMuxOption {

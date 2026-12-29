@@ -34,10 +34,12 @@ import {
   routeForSchedule,
   routeForScheduleCreate,
   routeForSchedules,
+  routeForStandaloneNexusOperationCallbacks,
   routeForTaskQueue,
   routeForWorkerDeploymentCreate,
   routeForWorkerDeploymentVersionCreate,
   routeForWorkerDeploymentVersionEdit,
+  routeForWorkflowExecutionChain,
   routeForWorkflowQuery,
   routeForWorkflows,
   routeForWorkflowsWithQuery,
@@ -64,6 +66,29 @@ describe('routeFor', () => {
     });
     expect(path).toBe(
       `${base}/namespaces/default/workflows?query=ExecutionStatus%3D%22Running%22`,
+    );
+  });
+
+  it('should route to a standalone Nexus operation "callbacks" tab', () => {
+    const path = routeForStandaloneNexusOperationCallbacks({
+      namespace: 'default',
+      operationId: 'operation/1',
+      runId: 'run-1',
+    });
+    expect(path).toBe(
+      `${base}/namespaces/default/nexus-operations/operation%2F1/run-1/callbacks`,
+    );
+  });
+
+  it('should route to a standalone Nexus operation "callbacks" tab with query params', () => {
+    const path = routeForStandaloneNexusOperationCallbacks({
+      namespace: 'default',
+      operationId: 'operation-1',
+      runId: 'run-1',
+      queryParams: { requestId: 'req-1' },
+    });
+    expect(path).toBe(
+      `${base}/namespaces/default/nexus-operations/operation-1/run-1/callbacks?requestId=req-1`,
     );
   });
 
@@ -595,6 +620,30 @@ describe('routeForWorkflow', () => {
     });
     expect(path).toContain('sort=ascending');
     expect(path).not.toContain('sort=descending');
+  });
+});
+
+describe('routeForWorkflowExecutionChain', () => {
+  it('should route to a chain', () => {
+    const path = routeForWorkflowExecutionChain({
+      namespace: 'default',
+      workflow: 'abc',
+      firstRunId: 'first-run',
+    });
+    expect(path).toBe(
+      `${base}/namespaces/default/workflows/abc/chains/first-run`,
+    );
+  });
+
+  it('should encode the workflow ID', () => {
+    const path = routeForWorkflowExecutionChain({
+      namespace: 'default',
+      workflow: 'order/42 #1',
+      firstRunId: 'first-run',
+    });
+    expect(path).toBe(
+      `${base}/namespaces/default/workflows/order%2F42%20%231/chains/first-run`,
+    );
   });
 });
 

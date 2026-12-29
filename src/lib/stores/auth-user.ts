@@ -1,4 +1,4 @@
-import { get } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 
 import { resolve } from '$app/paths';
 
@@ -7,6 +7,11 @@ import type { User } from '$lib/types/global';
 import { getApiOrigin } from '$lib/utilities/get-api-origin';
 
 export const authUser = persistStore<User>('AuthUser', {});
+
+export const authUserDisplayName = derived(
+  authUser,
+  (user) => user?.email?.trim() || user?.name?.trim() || '',
+);
 
 export const getAuthUser = (): User => get(authUser);
 

@@ -13,6 +13,8 @@
     IconHeartbeat,
   } from '$lib/io/icon';
 
+  import usage from './badge-status.usage.md?raw';
+
   const sizes: BadgeStatusSize[] = ['sm', 'md'];
   const counts: {
     label: string;
@@ -36,7 +38,8 @@
   ];
 
   const { Story } = defineMeta({
-    title: 'IO/Design System/Badge Status',
+    title: 'Components/Badge Status',
+    tags: ['autodocs'],
     component: BadgeStatus,
     args: {
       status: 'Running',
@@ -55,6 +58,14 @@
       class: { table: { disable: true } },
     },
     parameters: {
+      docs: {
+        group: 'Labels and status',
+        description: {
+          component:
+            'A non-interactive workflow status label with consistent colors and translated text.',
+        },
+        usage,
+      },
       layout: 'padded',
     },
     render: template,
@@ -62,12 +73,10 @@
 </script>
 
 {#snippet template(args: ComponentProps<typeof BadgeStatus>)}
-  <div class="border border-primary bg-surface-primary p-6 text-primary">
-    <BadgeStatus {...args} />
-  </div>
+  <BadgeStatus {...args} />
 {/snippet}
 
-<Story name="Playground" />
+<Story tags={['!dev']} name="Playground" />
 
 <Story name="With trail icon" args={{ TrailIcon: IconHeartbeat }} />
 
@@ -103,7 +112,7 @@
 
 <Story name="Default truncation">
   {#snippet template()}
-    <div class="w-64 border border-primary bg-surface-primary p-6">
+    <div class="w-64">
       <BadgeStatus
         status="Paused"
         text="A long paused status label that should truncate"
@@ -117,9 +126,7 @@
 
 <Story name="Count formatting">
   {#snippet template()}
-    <div
-      class="flex flex-wrap items-start gap-6 border border-primary bg-surface-primary p-6"
-    >
+    <div class="flex flex-wrap items-start gap-6">
       {#each counts as count (count.label)}
         <div class="flex flex-col items-start gap-2">
           <span class="text-xs text-secondary">{count.label}</span>
@@ -132,9 +139,7 @@
 
 <Story name="Sizes">
   {#snippet template()}
-    <div
-      class="flex flex-wrap items-end gap-4 border border-primary bg-surface-primary p-6"
-    >
+    <div class="flex flex-wrap items-end gap-4">
       {#each sizes as size (size)}
         <div class="flex flex-col items-start gap-2">
           <span class="text-xs text-secondary">{size}</span>
@@ -147,9 +152,7 @@
 
 <Story name="Statuses">
   {#snippet template()}
-    <div
-      class="flex flex-wrap items-center gap-4 border border-primary bg-surface-primary p-6"
-    >
+    <div class="flex flex-wrap items-center gap-4">
       {#each statuses as status (status)}
         <div class="flex flex-col items-start gap-2">
           <span class="text-xs text-secondary">{status}</span>

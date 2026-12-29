@@ -162,6 +162,19 @@
     if (topLeft) return 'top-left';
     return 'top';
   });
+
+  const hasPosition = $derived(
+    !!(
+      top ||
+      topRight ||
+      right ||
+      bottomRight ||
+      bottom ||
+      bottomLeft ||
+      left ||
+      topLeft
+    ),
+  );
 </script>
 
 <svelte:window onkeydowncapture={handleWindowKeydown} />
@@ -236,13 +249,21 @@
       >
         <div
           class={merge(
-            'inline-block rounded bg-neutral-7 px-2 py-2 text-white',
+            'relative inline-block rounded bg-neutral-7 px-2 py-2 text-white',
             tooltipClass,
           )}
         >
           <div class="flex gap-2">
             {@render tooltipContent()}
           </div>
+          {#if hasPosition}
+            <span
+              class="caret"
+              data-position={portalPosition}
+              data-testid="tooltip-caret"
+              aria-hidden="true"
+            ></span>
+          {/if}
         </div>
       </div>
     {/if}
@@ -280,5 +301,58 @@
 
   .tooltip.bottomRight {
     @apply bottom-0 left-auto right-0 -mb-2 translate-x-0 translate-y-full;
+  }
+
+  /* The caret fills the 8px gap between the tooltip and its trigger and
+     inherits the tooltip's background. Corner positions inset it 8px. */
+  .caret {
+    @apply absolute bg-inherit;
+  }
+
+  .caret[data-position^='top'],
+  .caret[data-position^='bottom'] {
+    @apply h-2 w-4;
+  }
+
+  .caret[data-position^='top'] {
+    @apply top-full;
+
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+
+  .caret[data-position^='bottom'] {
+    @apply bottom-full;
+
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+
+  .caret[data-position='top'],
+  .caret[data-position='bottom'] {
+    @apply left-1/2 -translate-x-1/2;
+  }
+
+  .caret[data-position$='-left'] {
+    @apply left-2;
+  }
+
+  .caret[data-position$='-right'] {
+    @apply right-2;
+  }
+
+  .caret[data-position='left'],
+  .caret[data-position='right'] {
+    @apply top-1/2 h-4 w-2 -translate-y-1/2;
+  }
+
+  .caret[data-position='left'] {
+    @apply left-full;
+
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  .caret[data-position='right'] {
+    @apply right-full;
+
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
   }
 </style>

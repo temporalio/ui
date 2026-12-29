@@ -10,15 +10,23 @@ The release management system enforces version bump PRs before any release can b
 
 ## Fork-safe PR metadata checks
 
-`.github/workflows/check-pr-metadata.yml` defines the `check-pr-metadata` workflow and job. It runs on `pull_request_target` and uses the built-in `GITHUB_TOKEN` to read PR metadata and maintain a single bot comment. It does not need a GitHub App token.
+`.github/workflows/check-pr-metadata.yml` defines the `check-pr-metadata` workflow and job. It runs on `pull_request` and uses the built-in `GITHUB_TOKEN` to read PR metadata and maintain a single bot comment. It does not need a GitHub App token. Fork and Dependabot PRs get a read-only token, so for them the workflow skips the comment and reports only through the job summary and annotations.
 
 The workflow enforces a meaningful PR description, warns when a PR changes more than 600 files, and reminds maintainers to release when `server/go.mod` updates `go.temporal.io/api`. Editing the description reruns the checks. Warnings do not block merging; description failures and API failures fail the job.
 
-The privileged workflow executes an inline script from the trusted base-side workflow. It performs no checkout, dependency installation, or execution of PR code. Contributor input must never be interpolated into executable scripts; PR descriptions, file patches, and comments are treated only as data.
+The workflow runs an inline script and performs no checkout, dependency installation, or execution of PR code. Contributor input must never be interpolated into executable scripts; PR descriptions, file patches, and comments are treated only as data.
 
 Strict TypeScript checking remains in the existing `check-types` job in `.github/workflows/lint-and-test.yml`, using `pnpm check` and `tsconfig.json`. The separate changed-file strict checker and redundant strict config have been removed.
 
-Merge workflow changes into the target branch before expecting fork PRs to use them. Once merged, editing an open PR's description or pushing a new commit triggers the metadata workflow. Verify required-check settings during rollout; the old strict failures are now covered by `check-types`, not the metadata job. At the time of this change, the `main` ruleset does not require either metadata or type checking. Require `check-pr-metadata` and `check-types` if those failures must prevent merging; a failed job alone does not make it a merge gate. Replace any legacy `danger` requirement with `check-pr-metadata`. Existing comments authored by the former Danger app are not modified by the new bot.
+Editing an open PR's description or pushing a new commit triggers the metadata workflow. Verify required-check settings during rollout; the old strict failures are now covered by `check-types`, not the metadata job. At the time of this change, the `main` ruleset does not require either metadata or type checking. Require `check-pr-metadata` and `check-types` if those failures must prevent merging; a failed job alone does not make it a merge gate. Replace any legacy `danger` requirement with `check-pr-metadata`. Existing comments authored by the former Danger app are not modified by the new bot.
+
+## Chromatic visual tests
+
+`.github/workflows/chromatic.yml` runs Chromatic on every push to a branch in this repo. It checks out the pushed commit, so the required `UI Tests` status reflects the PR's own code.
+
+Fork PRs push to the fork, so they don't trigger it and have no access to `CHROMATIC_PROJECT_TOKEN`. After reviewing a fork PR's code, a maintainer with write access comments `/chromatic` on the PR. The workflow then runs Chromatic on the PR's head commit with the project token and posts `UI Tests` on that commit. Comment again after each new push, because the status belongs to a single commit. The comment trigger runs from the workflow on `main`.
+
+Dependabot's pushes can't read `CHROMATIC_PROJECT_TOKEN`, so the push job skips them. Use `/chromatic` on Dependabot PRs too.
 
 ## 🧩 Custom Actions
 

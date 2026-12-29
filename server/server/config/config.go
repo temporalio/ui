@@ -47,10 +47,13 @@ type (
 		UIAssetPath         string `yaml:"uiAssetPath"`
 		Banner              Banner `yaml:"banner"`
 		CORS                CORS   `yaml:"cors"`
-		DefaultNamespace    string `yaml:"defaultNamespace"`
-		FeedbackURL         string `yaml:"feedbackUrl"`
-		DisableNewsFetch    bool   `yaml:"disableNewsFetch"`
-		NotifyOnNewVersion  bool   `yaml:"notifyOnNewVersion"`
+		// Extra Host header values to serve when Host is a loopback address.
+		// localhost and IP addresses are always served; "*" serves any Host.
+		AllowedHosts       []string `yaml:"allowedHosts"`
+		DefaultNamespace   string   `yaml:"defaultNamespace"`
+		FeedbackURL        string   `yaml:"feedbackUrl"`
+		DisableNewsFetch   bool     `yaml:"disableNewsFetch"`
+		NotifyOnNewVersion bool     `yaml:"notifyOnNewVersion"`
 		// How this server was installed: cli, docker, helm, or server
 		Distribution string `yaml:"distribution"`
 		// Version of the distribution, such as the CLI or Helm chart version
@@ -158,9 +161,10 @@ type (
 		// OIDC .well-known/openid-configuration URL, ex. https://accounts.google.com/
 		ProviderURL string `yaml:"providerUrl"`
 		// IssuerUrl - optional. Needed only when differs from the auth provider URL
-		IssuerUrl    string `yaml:"issuerUrl"`
-		ClientID     string `yaml:"clientId"`
-		ClientSecret string `yaml:"clientSecret"`
+		IssuerUrl           string `yaml:"issuerUrl"`
+		ClientID            string `yaml:"clientId"`
+		ClientSecret        string `yaml:"clientSecret"`
+		ClientAssertionFile string `yaml:"clientAssertionFile"`
 		// Scopes for auth. Typically [openid, profile, email]
 		Scopes []string `yaml:"scopes"`
 		// CallbackURL - URL for the callback URL, ex. https://localhost:8080/sso/callback

@@ -22,7 +22,7 @@ const descriptor: BrowserCatalogDescriptor = {
   startOptions: { defaultValue: {}, schema: {} },
   execution: {
     kind: 'workflow',
-    targetId: 'catalog',
+    workspaceId: 'catalog',
     namespace: 'catalog-demo',
     taskQueue: 'catalog-queue',
     workflowType: 'orderWorkflow',
@@ -34,7 +34,7 @@ const activityDescriptor: BrowserCatalogDescriptor = {
   id: 'priority-activity',
   execution: {
     kind: 'standalone-activity',
-    targetId: 'catalog',
+    workspaceId: 'catalog',
     namespace: 'catalog-demo',
     taskQueue: 'catalog-queue',
     activityType: 'priorityActivity',
@@ -48,7 +48,7 @@ const nexusDescriptor: BrowserCatalogDescriptor = {
   id: 'nexus-greeting',
   execution: {
     kind: 'standalone-nexus-operation',
-    targetId: 'nexus-caller',
+    workspaceId: 'nexus-caller',
     namespace: 'caller-demo',
     taskQueue: 'caller-queue',
     endpoint: 'greeting-endpoint',
@@ -319,6 +319,87 @@ describe('createApiWorkbenchHost', () => {
     vi.useRealTimers();
   });
 
+  it('counts a serverless deployment with no pollers as ready', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          pollers: [],
+          versioningInfo: {
+            currentDeploymentVersion: {
+              deploymentName: 'catalog-deployment',
+              buildId: 'build-1',
+            },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          workerDeploymentInfo: {
+            name: 'catalog-deployment',
+            routingConfig: {
+              currentDeploymentVersion: {
+                deploymentName: 'catalog-deployment',
+                buildId: 'build-1',
+              },
+            },
+            versionSummaries: [
+              {
+                deploymentVersion: {
+                  deploymentName: 'catalog-deployment',
+                  buildId: 'build-1',
+                },
+                computeConfig: {
+                  scalingGroups: {
+                    default: { provider: { type: 'aws-lambda' } },
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      );
+    const host = createApiWorkbenchHost({ descriptors: [descriptor], request });
+
+    expect((await host.checkReadiness(descriptor.id))[0]).toMatchObject({
+      state: 'ready',
+      serverless: true,
+    });
+    expect(request.mock.calls[1][0]).toMatch(
+      /\/api\/v1\/namespaces\/catalog-demo\/worker-deployments\/catalog-deployment/,
+    );
+  });
+
+  it('keeps a self-managed deployment with no pollers unavailable', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          pollers: [],
+          versioningInfo: {
+            currentDeploymentVersion: {
+              deploymentName: 'catalog-deployment',
+              buildId: 'build-1',
+            },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          workerDeploymentInfo: {
+            name: 'catalog-deployment',
+            routingConfig: {},
+            versionSummaries: [],
+          },
+        }),
+      );
+    const host = createApiWorkbenchHost({ descriptors: [descriptor], request });
+
+    expect((await host.checkReadiness(descriptor.id))[0].state).toBe(
+      'unavailable',
+    );
+  });
+
   it('checks activity readiness with task queue type 2', async () => {
     const request = vi.fn().mockResolvedValue(jsonResponse({ pollers: [] }));
     const host = createApiWorkbenchHost({
@@ -586,7 +667,7 @@ describe('createApiWorkbenchHost', () => {
         kind: 'workflow',
         attempt: { attemptId: 'attempt-6', executionId: 'workflow-6' },
         target: {
-          targetId: 'catalog',
+          workspaceId: 'catalog',
           namespace: 'catalog-demo',
           taskQueue: 'catalog-queue',
         },
@@ -621,7 +702,7 @@ describe('createApiWorkbenchHost', () => {
           kind,
           attempt: { attemptId: 'attempt-7', executionId: 'execution-7' },
           target: {
-            targetId: 'catalog',
+            workspaceId: 'catalog',
             namespace: 'catalog-demo',
             taskQueue: 'catalog-queue',
           },
@@ -657,7 +738,7 @@ describe('createApiWorkbenchHost', () => {
             executionId: 'workflow-observe',
           },
           target: {
-            targetId: 'catalog',
+            workspaceId: 'catalog',
             namespace: 'catalog-demo',
             taskQueue: 'catalog-queue',
           },
@@ -701,7 +782,7 @@ describe('createApiWorkbenchHost', () => {
             executionId: 'activity-observe',
           },
           target: {
-            targetId: 'catalog',
+            workspaceId: 'catalog',
             namespace: 'catalog-demo',
             taskQueue: 'catalog-queue',
           },
@@ -745,7 +826,7 @@ describe('createApiWorkbenchHost', () => {
             executionId: 'activity-first',
           },
           target: {
-            targetId: 'catalog',
+            workspaceId: 'catalog',
             namespace: 'catalog-demo',
             taskQueue: 'catalog-queue',
           },
@@ -784,7 +865,7 @@ describe('createApiWorkbenchHost', () => {
             executionId: 'nexus-observe',
           },
           target: {
-            targetId: 'nexus-caller',
+            workspaceId: 'nexus-caller',
             namespace: 'caller-demo',
             taskQueue: 'caller-queue',
           },
@@ -830,7 +911,7 @@ describe('createApiWorkbenchHost', () => {
             executionId: 'workflow-delay',
           },
           target: {
-            targetId: 'catalog',
+            workspaceId: 'catalog',
             namespace: 'catalog-demo',
             taskQueue: 'catalog-queue',
           },
@@ -870,7 +951,7 @@ describe('createApiWorkbenchHost', () => {
             executionId: 'workflow-abort-delay',
           },
           target: {
-            targetId: 'catalog',
+            workspaceId: 'catalog',
             namespace: 'catalog-demo',
             taskQueue: 'catalog-queue',
           },
@@ -906,7 +987,7 @@ describe('createApiWorkbenchHost', () => {
               executionId: 'workflow-forbidden',
             },
             target: {
-              targetId: 'catalog',
+              workspaceId: 'catalog',
               namespace: 'catalog-demo',
               taskQueue: 'catalog-queue',
             },
@@ -947,7 +1028,7 @@ describe('createApiWorkbenchHost', () => {
                 executionId: `workflow-${status}`,
               },
               target: {
-                targetId: 'catalog',
+                workspaceId: 'catalog',
                 namespace: 'catalog-demo',
                 taskQueue: 'catalog-queue',
               },
@@ -977,7 +1058,7 @@ describe('createApiWorkbenchHost', () => {
               executionId: 'workflow-transport',
             },
             target: {
-              targetId: 'catalog',
+              workspaceId: 'catalog',
               namespace: 'catalog-demo',
               taskQueue: 'catalog-queue',
             },

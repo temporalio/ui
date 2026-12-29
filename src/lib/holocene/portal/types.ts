@@ -17,7 +17,7 @@ export interface PortalOffset {
 }
 
 export interface PortalProps {
-  anchor: HTMLElement | string;
+  anchor: HTMLElement | string | null;
   open?: boolean;
   position?: PortalPosition;
   offset?: PortalOffset;
@@ -25,6 +25,8 @@ export interface PortalProps {
   hideWhenAnchorHidden?: boolean;
   scrollContainer?: HTMLElement | Window | string;
   flipOnCollision?: boolean;
+  onAncestorScroll?: () => void;
+  keepMounted?: boolean;
   class?: ClassNameValue;
   children: Snippet;
 }

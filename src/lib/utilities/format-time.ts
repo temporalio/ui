@@ -78,6 +78,21 @@ export function validTimeToDate(validTime: ValidTime): Date {
   return parsedDate;
 }
 
+export function getValidTimeMs(
+  time: ValidTime | null | undefined,
+): number | undefined {
+  if (time == null) {
+    return undefined;
+  }
+
+  try {
+    const milliseconds = validTimeToDate(time).getTime();
+    return Number.isFinite(milliseconds) ? milliseconds : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Returns the latest `Date` from the given times.
  *
@@ -110,9 +125,26 @@ export function formatDuration(
 
 export function formatDurationAbbreviated(
   duration: Duration | string,
-  delimiter?: string,
+  delimiter = ' ',
 ): string {
-  return formatDistanceToSingleLetters(formatDuration(duration, delimiter));
+  return formatDistanceToSingleLetters(
+    formatDuration(roundToWholeMilliseconds(duration), delimiter),
+  );
+}
+
+function roundToWholeMilliseconds(
+  duration: Duration | string,
+): Duration | string {
+  if (typeof duration !== 'string') {
+    return duration;
+  }
+
+  const milliseconds = durationStringToMilliseconds(duration);
+  if (milliseconds === null) {
+    return duration;
+  }
+
+  return `${Math.round(milliseconds) / 1000}s`;
 }
 
 function formatDistanceToSingleLetters(distance: string) {

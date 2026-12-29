@@ -16,7 +16,7 @@ export const Strings = {
     'To delete a search attribute, open a Support Ticket.',
 
   // Buttons
-  'add-attribute-button': 'Add New Custom Search Attribute',
+  'add-attribute-button': 'Add New Search Attribute',
   'save-button': 'Save',
   'saving-button': 'Saving...',
   'cancel-button': 'Cancel',
@@ -32,10 +32,6 @@ export const Strings = {
   // Validation messages
   'validation-name-required': 'Attribute name is required',
   'validation-names-unique': 'Attribute names must be unique',
-
-  // Development messages
-  'crud-not-implemented':
-    'CRUD operations will be implemented when SDK team adds endpoints',
 
   // Type labels
   'type-keyword': 'Keyword',

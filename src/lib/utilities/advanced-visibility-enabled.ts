@@ -1,6 +1,6 @@
 import type { ClusterInformation } from '$lib/types/global';
 
-import { isVersionNewer } from './version-check';
+import { serverMeetsMinimumVersion } from './version-check';
 
 export const advancedVisibilityEnabled = (
   cluster: ClusterInformation,
@@ -8,12 +8,6 @@ export const advancedVisibilityEnabled = (
 ) => {
   return (
     cluster?.visibilityStore?.includes('elasticsearch') ||
-    isVersionNewer(version, '1.19')
+    serverMeetsMinimumVersion('1.20', version)
   );
-};
-
-export const advancedVisibilityEnabledWithOrderBy = (
-  cluster: ClusterInformation,
-) => {
-  return cluster?.visibilityStore?.includes('elasticsearch');
 };

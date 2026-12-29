@@ -1,6 +1,6 @@
 import type { DescMessage } from '@bufbuild/protobuf';
 
-import type { Payload } from '$lib/types';
+import type { EventLink, Payload } from '$lib/types';
 import type { WorkflowEvent } from '$lib/types/events';
 import { decodeBinaryProtobuf } from '$lib/utilities/decode-binary-protobuf';
 import {
@@ -73,6 +73,7 @@ const targetFromSignalLink = (
 
 export const signalWithStartWorkflow: SystemNexusOperationDefinition = {
   kind: 'signal-with-start-workflow',
+  serviceName: 'temporal.api.workflowservice.v1.WorkflowService',
   operationName: 'SignalWithStartWorkflowExecution',
   requestMessageType: REQUEST_MESSAGE_TYPE,
   responseMessageType: RESPONSE_MESSAGE_TYPE,
@@ -119,6 +120,18 @@ export const signalWithStartWorkflow: SystemNexusOperationDefinition = {
         ? { key: 'signalName', value: signalName }
         : undefined,
     };
+  },
+
+  targetLink: (event: WorkflowEvent) => {
+    if (!isNexusOperationCompletedEvent(event)) return undefined;
+    const result = event.nexusOperationCompletedEventAttributes?.result;
+    const decoded = result
+      ? decodeWith(result as Payload, responseSchema)
+      : null;
+
+    if (targetFromSignalLink(decoded?.signalLink))
+      return decoded?.signalLink as EventLink;
+    return event.links?.find((link) => link?.workflowEvent) ?? undefined;
   },
 
   describeTerminal: (event: WorkflowEvent, context: SystemNexusContext) => {

@@ -1,8 +1,17 @@
+import { get } from 'svelte/store';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { base } from '$app/paths';
 
-import { clearAuthUser, getAuthUser, logout, setAuthUser } from './auth-user';
+import {
+  authUser,
+  authUserDisplayName,
+  clearAuthUser,
+  getAuthUser,
+  logout,
+  setAuthUser,
+} from './auth-user';
 
 const realLocation = window.location;
 const fakeLocation = {
@@ -49,5 +58,36 @@ describe('auth-user logout', () => {
 
     expect(getAuthUser()).toEqual({});
     expect(window.location.assign).toHaveBeenCalledWith(`${base}/`);
+  });
+});
+
+describe('authUserDisplayName', () => {
+  afterEach(() => {
+    clearAuthUser();
+  });
+
+  it('returns the email when present', () => {
+    authUser.set({ email: 'test@temporal.io', name: 'Test User' });
+    expect(get(authUserDisplayName)).toBe('test@temporal.io');
+  });
+
+  it('falls back to the name when the email is missing', () => {
+    authUser.set({ name: 'Test User' });
+    expect(get(authUserDisplayName)).toBe('Test User');
+  });
+
+  it('falls back to the name when the email is empty', () => {
+    authUser.set({ email: '', name: 'Test User' });
+    expect(get(authUserDisplayName)).toBe('Test User');
+  });
+
+  it('falls back to the name when the email is whitespace', () => {
+    authUser.set({ email: '  ', name: 'Test User' });
+    expect(get(authUserDisplayName)).toBe('Test User');
+  });
+
+  it('returns an empty string when neither is present', () => {
+    authUser.set({});
+    expect(get(authUserDisplayName)).toBe('');
   });
 });

@@ -166,7 +166,7 @@ func TestAuthenticateCb_ClearsCodeVerifier_OnSuccessPath(t *testing.T) {
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
 
-	handler := authenticateCb(context.Background(), oauthCfg, provider, time.Hour, 0, false)
+	handler := authenticateCb(context.Background(), oauthCfg, provider, time.Hour, 0, []string{}, false)
 	require.NoError(t, handler(c))
 
 	require.Equal(t, http.StatusSeeOther, rec.Code)

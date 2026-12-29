@@ -43,7 +43,7 @@ const descriptor: BrowserCatalogDescriptor = {
   },
   execution: {
     kind: 'workflow',
-    targetId: 'catalog',
+    workspaceId: 'catalog',
     namespace: 'default',
     taskQueue: 'catalog-tasks',
     workflowType: 'OrderLifecycle',
@@ -58,7 +58,7 @@ const localDescriptor: BrowserCatalogDescriptor = {
   description: 'Send a local payment reminder.',
   execution: {
     kind: 'workflow',
-    targetId: 'catalog',
+    workspaceId: 'catalog',
     namespace: 'default',
     taskQueue: 'catalog-tasks',
     workflowType: 'PaymentReminder',
@@ -187,12 +187,14 @@ export async function renderList({
   descriptors = [descriptor, localDescriptor, cloudDescriptor],
   exampleHref = (exampleId: string) => `/examples/${exampleId}`,
   workerState = 'ready',
+  workerStartCommand,
   initialFilters,
   onfilterschange,
 }: {
   descriptors?: BrowserCatalogDescriptor[];
   exampleHref?: (exampleId: string) => string;
   workerState?: ReadinessCheck['state'];
+  workerStartCommand?: string;
   initialFilters?: CatalogFilters;
   onfilterschange?: (filters: CatalogFilters) => void;
 } = {}) {
@@ -220,6 +222,7 @@ export async function renderList({
         host,
         sessionStore: createCatalogSessionStore(host),
         exampleHref,
+        workerStartCommand,
       },
     }),
   );

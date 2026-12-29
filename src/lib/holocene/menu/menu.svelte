@@ -47,11 +47,16 @@
   import { getContext } from 'svelte';
   import { type ClassNameValue, twMerge as merge } from 'tailwind-merge';
 
+  import { buttonTextSizes } from '$lib/holocene/button.svelte';
   import Portal from '$lib/holocene/portal/portal.svelte';
   import type { PortalPosition } from '$lib/holocene/portal/types';
   import { getFocusableElements } from '$lib/utilities/focus-trap';
 
-  import { MENU_CONTEXT, type MenuContext } from './menu-container.svelte';
+  import {
+    FALLBACK_MENU_SIZE,
+    MENU_CONTEXT,
+    type MenuContext,
+  } from './menu-container.svelte';
 
   export interface Props extends Omit<
     HTMLAttributes<HTMLUListElement>,
@@ -64,6 +69,8 @@
     maxHeight?: string;
     class?: ClassNameValue;
     usePortal?: boolean;
+    closeOnScroll?: boolean;
+    keepMounted?: boolean;
     scrollContainer?: string;
   }
 
@@ -75,6 +82,8 @@
     menuElement = $bindable(null),
     maxHeight = 'max-h-[20rem]',
     usePortal = false,
+    closeOnScroll = false,
+    keepMounted = false,
     scrollContainer,
     children,
     ...rest
@@ -87,7 +96,10 @@
     keepOpen: keepOpenCtx,
     menuElement: menuElementCtx,
     open,
+    size: sizeCtx,
   } = getContext<MenuContext>(MENU_CONTEXT);
+
+  const textSize = $derived(buttonTextSizes[$sizeCtx ?? FALLBACK_MENU_SIZE]);
 
   $effect(() => {
     $keepOpenCtx = keepOpen;
@@ -97,11 +109,17 @@
     $menuElementCtx = menuElement;
   });
 
+  const findAnchorElement = (menuId: string): HTMLElement | null =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>('[data-menu-anchor]'),
+    ).find((element) => element.dataset.menuAnchor === menuId) ?? null;
+
   $effect(function getAnchorElement() {
-    if (usePortal && id) {
-      anchorElement = document.querySelector<HTMLElement>(
-        `[data-menu-anchor="${id}"]`,
-      );
+    if (!usePortal || !id) return;
+    // Look the anchor up again on each open: a MenuButton inside a {#key}
+    // block is replaced, and the earlier anchor is no longer in the page.
+    if ($open || !anchorElement?.isConnected) {
+      anchorElement = findAnchorElement(id);
     }
   });
 
@@ -148,19 +166,23 @@
   </ul>
 {/snippet}
 
-{#if usePortal && anchorElement}
+{#if usePortal && (anchorElement || keepMounted)}
   <Portal
     anchor={anchorElement}
     open={$open}
+    {keepMounted}
     position={portalPosition}
     offset={{ y: 4 }}
     {scrollContainer}
+    onAncestorScroll={closeOnScroll ? () => ($open = false) : undefined}
   >
-    {@render menu({ _class: merge(sharedMenuStyles, maxHeight, className) })}
+    {@render menu({
+      _class: merge(sharedMenuStyles, textSize, maxHeight, className),
+    })}
   </Portal>
 {:else}
   {@render menu({
-    _class: merge(styles, maxHeight, className),
+    _class: merge(styles, textSize, maxHeight, className),
     style:
       position === 'top-right' || position === 'top-left'
         ? `top: -${height + 16}px;`

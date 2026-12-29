@@ -1,3 +1,5 @@
+import { systemNexusEventType } from '$lib/system-nexus-endpoints';
+import { signalWithStartWorkflow } from '$lib/system-nexus-endpoints/signal-with-start-workflow/definition';
 import type { WorkflowEvent } from '$lib/types/events';
 import { isWorkflowTaskFailedEventDueToReset } from '$lib/utilities/get-workflow-task-failed-event';
 import {
@@ -40,7 +42,19 @@ export const getEventBillableActions = (
     if (isTimerStartedEvent(event)) return 1;
     // Don't charge for signaled with start workflows
     if (isWorkflowExecutionSignaledEvent(event) && event.id !== '2') return 1;
-    if (isNexusOperationScheduledEvent(event)) return 1;
+    if (isNexusOperationScheduledEvent(event)) {
+      if (
+        systemNexusEventType(event) === signalWithStartWorkflow.operationName
+      ) {
+        // Successful SignalWithStart operations are counted by the target workflow's start or signal event.
+        // Skip the caller's scheduled event to avoid counting the action twice.
+        //
+        // Known limitation: estimates can undercount if the target rejects the signal:
+        // the accepted command is billed, but no target event is written.
+        return 0;
+      }
+      return 1;
+    }
     if (isNexusOperationCancelRequestedEvent(event)) return 1;
     if (isWorkflowExecutionUpdateAcceptedEvent(event)) return 1;
     if (isWorkflowExecutionUpdateRejectedEvent(event)) return 1;

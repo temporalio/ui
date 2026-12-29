@@ -6,7 +6,10 @@ import type {
   WorkflowEvent,
 } from '$lib/types/events';
 
-import { isLocalActivityMarkerEvent } from './is-event-type';
+import {
+  isFailedWorkflowExecutionUpdateCompletedEvent,
+  isLocalActivityMarkerEvent,
+} from './is-event-type';
 import {
   isPendingActivity,
   isPendingNexusOperation,
@@ -24,22 +27,44 @@ const isFailedLocalActivity = (event: WorkflowEvent) => {
  * isEventGroup, whose `eventList` check a LazyGroup can't satisfy.
  */
 type FilterableGroup = {
-  classification: EventGroup['classification'];
+  category: EventGroup['category'];
+  finalClassification: EventGroup['finalClassification'];
   isPending: boolean;
   initialEvent: WorkflowEvent;
+  lastEvent: WorkflowEvent;
 };
 
-const isFailedGroup = (group: FilterableGroup) =>
-  group.classification === 'Failed' ||
-  group.classification === 'TimedOut' ||
-  !!isFailedLocalActivity(group.initialEvent);
+export const isFailedGroup = (group: FilterableGroup): boolean =>
+  group.finalClassification === 'Failed' ||
+  group.finalClassification === 'TimedOut' ||
+  !!isFailedLocalActivity(group.initialEvent) ||
+  isFailedWorkflowExecutionUpdateCompletedEvent(group.lastEvent);
+
+const SUCCEEDABLE_CATEGORIES: ReadonlySet<EventGroup['category']> = new Set([
+  'activity',
+  'child-workflow',
+  'nexus',
+  'update',
+]);
+
+export const isSucceededGroup = (group: FilterableGroup): boolean => {
+  if (isLocalActivityMarkerEvent(group.initialEvent)) {
+    return !isFailedLocalActivity(group.initialEvent);
+  }
+  return (
+    SUCCEEDABLE_CATEGORIES.has(group.category) &&
+    group.finalClassification === 'Completed' &&
+    !isFailedWorkflowExecutionUpdateCompletedEvent(group.lastEvent)
+  );
+};
 
 const isFailedEvent = (iterable: IterableEventWithPending) => {
   return (
     isEvent(iterable) &&
     (iterable.classification === 'Failed' ||
       iterable.classification === 'TimedOut' ||
-      isFailedLocalActivity(iterable))
+      isFailedLocalActivity(iterable) ||
+      isFailedWorkflowExecutionUpdateCompletedEvent(iterable))
   );
 };
 
@@ -68,10 +93,13 @@ export const getFailedOrPendingEvents = (
   );
 };
 
+export const isFailedOrPendingGroup = (group: FilterableGroup): boolean =>
+  isFailedGroup(group) || group.isPending;
+
 export const getFailedOrPendingGroups = <T extends FilterableGroup>(
   items: T[],
   filterForFailedOrPending: boolean,
 ): T[] => {
   if (!filterForFailedOrPending) return items;
-  return items.filter((item) => isFailedGroup(item) || item.isPending);
+  return items.filter(isFailedOrPendingGroup);
 };

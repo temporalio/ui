@@ -22,8 +22,6 @@
 #     scope: ui-main | universal
 #     files-touched: optional, list of repo-relative file paths
 #
-# See https://temporalio.atlassian.net/browse/DT-4048 §3.2.
-#
 # Initial population (2026-05-27) extracted from the audit team's
 # issues-by-complexity output (ui-main rows only). Severity values normalized
 # to the four-level rubric (critical/serious/moderate/minor) per the audit

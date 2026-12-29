@@ -279,7 +279,7 @@ func TestAuthenticateCb_ClearsCodeVerifier_OnExchangeError(t *testing.T) {
 	rec := httptest.NewRecorder()
 	c := e.NewContext(req, rec)
 
-	handler := authenticateCb(context.Background(), &oauth2.Config{}, nil, time.Hour, 0, false)
+	handler := authenticateCb(context.Background(), &oauth2.Config{}, nil, time.Hour, 0, []string{}, false)
 	err := handler(c)
 	require.Error(t, err)
 

@@ -1,5 +1,5 @@
 import type { WorkflowEvent } from '$lib/types/events';
-import { maxDate, validTimeToDate } from '$lib/utilities/format-time';
+import { validTimeToDate } from '$lib/utilities/format-time';
 import { isNullish } from '$lib/utilities/type-predicates';
 
 import { Timespan } from './timespan';
@@ -12,112 +12,128 @@ type GroupForSegments = {
   isPending: boolean;
 };
 
-function getGroupStartMs(group: GroupForSegments): number | null {
-  const { eventTime } = group.initialEvent;
-
-  if (isNullish(eventTime)) {
-    return null;
-  }
-
-  return validTimeToDate(eventTime).getTime();
+/**
+ * A group's times, parsed once. `lastEventMs` is null when the last event has
+ * no time; such a group, like a pending one, runs until the workflow's end.
+ */
+export interface GroupSpan {
+  startMs: number;
+  lastEventMs: number | null;
+  isPending: boolean;
 }
 
-function getGroupEndMs(
-  group: GroupForSegments,
-  pendingTimestampMs: number,
-): number {
-  const { eventTime } = group.lastEvent;
+/** Sorted by start time. Independent of the current time, so a clock tick can reuse it. */
+export function buildGroupSpans(lazyGroups: GroupForSegments[]): GroupSpan[] {
+  const groupSpans: GroupSpan[] = [];
 
-  if (isNullish(eventTime)) {
-    return pendingTimestampMs;
+  let isSorted = true;
+  let previousStartMs = -Infinity;
+  for (const group of lazyGroups) {
+    const startTime = group.initialEvent.eventTime;
+
+    if (isNullish(startTime)) {
+      continue;
+    }
+
+    const startMs = validTimeToDate(startTime).getTime();
+    const lastEventTime = group.lastEvent.eventTime;
+
+    if (isSorted && startMs < previousStartMs) {
+      isSorted = false;
+    }
+
+    groupSpans.push({
+      startMs,
+      lastEventMs: isNullish(lastEventTime)
+        ? null
+        : validTimeToDate(lastEventTime).getTime(),
+      isPending: group.isPending,
+    });
+
+    previousStartMs = startMs;
   }
 
-  if (group.isPending) {
-    return maxDate(pendingTimestampMs, eventTime).getTime();
+  if (!isSorted) {
+    groupSpans.sort((a, b) => a.startMs - b.startMs);
   }
 
-  return validTimeToDate(eventTime).getTime();
+  return groupSpans;
+}
+
+function getGroupEndMs(groupSpan: GroupSpan, workflowEndMs: number): number {
+  if (groupSpan.lastEventMs === null) {
+    return workflowEndMs;
+  }
+
+  if (groupSpan.isPending) {
+    return Math.max(workflowEndMs, groupSpan.lastEventMs);
+  }
+
+  return groupSpan.lastEventMs;
 }
 
 export function buildTimeSegments({
   workflowTimespan,
-  lazyGroups,
+  groupSpans,
 }: {
   workflowTimespan: Timespan;
-  lazyGroups: GroupForSegments[];
+  groupSpans: GroupSpan[];
 }): TimeSegment[] {
-  const groupTimespans: Timespan[] = [];
+  const timeSegments: TimeSegment[] = [];
+  const workflowStartMs = workflowTimespan.startTimeMs;
+  const workflowEndMs = workflowTimespan.endTimeMs;
 
-  let isSorted = true;
-  let prevStartTimeMs = -Infinity;
-  for (const group of lazyGroups) {
-    const startMs = getGroupStartMs(group);
+  let cursorMs = workflowStartMs;
+  let activeStartMs: number | null = null;
 
-    if (isNullish(startMs)) {
-      continue;
-    }
-
-    if (isSorted && startMs < prevStartTimeMs) {
-      isSorted = false;
-    }
-
-    groupTimespans.push(
-      new Timespan(startMs, getGroupEndMs(group, workflowTimespan.endTimeMs)),
+  for (const groupSpan of groupSpans) {
+    const groupStartMs = Math.min(
+      Math.max(groupSpan.startMs, workflowStartMs),
+      workflowEndMs,
+    );
+    const groupEndMs = Math.min(
+      Math.max(getGroupEndMs(groupSpan, workflowEndMs), workflowStartMs),
+      workflowEndMs,
     );
 
-    prevStartTimeMs = startMs;
-  }
-
-  if (!isSorted) {
-    groupTimespans.sort((a, b) => a.startTimeMs - b.startTimeMs);
-  }
-
-  const timeSegments: TimeSegment[] = [];
-
-  let cursorMs: number = workflowTimespan.startTimeMs;
-
-  for (const groupTimespan of groupTimespans) {
-    const groupStart = workflowTimespan.clamp(groupTimespan.startTimeMs);
-    const groupEnd = workflowTimespan.clamp(groupTimespan.endTimeMs);
-
-    if (groupEnd <= groupStart) continue;
-
-    const currentSegment = timeSegments.at(-1);
-
-    if (
-      currentSegment?.kind === 'active' &&
-      groupStart <= currentSegment.timespan.endTimeMs
-    ) {
-      // Overlapping or touching the current active span → extend if needed
-      if (groupEnd > currentSegment.timespan.endTimeMs) {
-        currentSegment.timespan = new Timespan(
-          currentSegment.timespan.startTimeMs,
-          groupEnd,
-        );
-        cursorMs = groupEnd;
-      }
+    if (groupEndMs <= groupStartMs) {
       continue;
     }
 
-    if (cursorMs < groupStart) {
+    if (activeStartMs !== null && groupStartMs <= cursorMs) {
+      cursorMs = Math.max(cursorMs, groupEndMs);
+      continue;
+    }
+
+    if (activeStartMs !== null) {
       timeSegments.push({
-        kind: 'inactive',
-        timespan: new Timespan(cursorMs, groupStart),
+        kind: 'active',
+        timespan: new Timespan(activeStartMs, cursorMs),
       });
     }
 
-    timeSegments.push({
-      kind: 'active',
-      timespan: new Timespan(groupStart, groupEnd),
-    });
+    if (cursorMs < groupStartMs) {
+      timeSegments.push({
+        kind: 'inactive',
+        timespan: new Timespan(cursorMs, groupStartMs),
+      });
+    }
 
-    cursorMs = groupEnd;
+    activeStartMs = groupStartMs;
+    cursorMs = groupEndMs;
   }
 
-  if (cursorMs < workflowTimespan.endTimeMs) {
+  if (activeStartMs !== null) {
+    timeSegments.push({
+      kind: 'active',
+      timespan: new Timespan(activeStartMs, cursorMs),
+    });
+  }
+
+  if (cursorMs < workflowEndMs) {
     timeSegments.push({
       kind: 'inactive',
-      timespan: new Timespan(cursorMs, workflowTimespan.endTimeMs, {
+      timespan: new Timespan(cursorMs, workflowEndMs, {
         endUnbounded: workflowTimespan.endUnbounded,
       }),
     });

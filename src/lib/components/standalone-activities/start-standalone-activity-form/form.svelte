@@ -43,6 +43,8 @@
   } from '$lib/stores/search-attributes';
   import { toaster } from '$lib/stores/toaster';
   import {
+    ACTIVITY_ID_CONFLICT_POLICIES,
+    ACTIVITY_ID_REUSE_POLICIES,
     activityIDConflictPolicyOptions,
     activityIDReusePolicyOptions,
   } from '$lib/types/activity-execution';
@@ -118,8 +120,14 @@
       backoffCoefficient: z.string().default(''),
       maximumInterval: z.string().default(''),
       maximumAttempts: z.string().default(''),
-      idReusePolicy: z.string().optional(),
-      idConflictPolicy: z.string().optional(),
+      idReusePolicy: z
+        .enum(ACTIVITY_ID_REUSE_POLICIES)
+        .or(z.literal(''))
+        .optional(),
+      idConflictPolicy: z
+        .enum(ACTIVITY_ID_CONFLICT_POLICIES)
+        .or(z.literal(''))
+        .optional(),
     })
     .superRefine((data, context) => {
       if (
@@ -167,14 +175,20 @@
       if (!form.valid) return;
 
       try {
-        const { runId } = await startStandaloneActivity({
+        const { runId, started } = await startStandaloneActivity({
           ...form.data,
           searchAttributes,
         });
+        if (!runId) return;
+
         toaster.push({
           duration: 5000,
           variant: 'success',
-          message: translate('standalone-activities.form-activity-started'),
+          message: translate(
+            started
+              ? 'standalone-activities.form-activity-started'
+              : 'standalone-activities.form-activity-used-existing',
+          ),
           link: routeForStandaloneActivityDetails({
             namespace,
             activityId: form.data.activityId,
@@ -442,6 +456,9 @@
 
     <Card class="space-y-4">
       <h5>{translate('standalone-activities.form-id-policies-heading')}</h5>
+      <p class="text-xs text-secondary">
+        {translate('standalone-activities.form-id-policies-description')}
+      </p>
 
       <Select
         label={translate('standalone-activities.form-id-reuse-policy-label')}

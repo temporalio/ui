@@ -15,7 +15,7 @@ const workflowDescriptor: BrowserCatalogDescriptor = {
   startOptions: { defaultValue: {}, schema: {} },
   execution: {
     kind: 'workflow',
-    targetId: 'catalog',
+    workspaceId: 'catalog',
     namespace: 'catalog-demo',
     taskQueue: 'catalog-queue',
     workflowType: 'orderWorkflow',
@@ -27,7 +27,7 @@ const nexusDescriptor: BrowserCatalogDescriptor = {
   id: 'nexus-greeting',
   execution: {
     kind: 'standalone-nexus-operation',
-    targetId: 'nexus-caller',
+    workspaceId: 'nexus-caller',
     namespace: 'caller-demo',
     taskQueue: 'caller-queue',
     endpoint: 'greeting-endpoint',
@@ -42,7 +42,7 @@ const activityDescriptor: BrowserCatalogDescriptor = {
   id: 'priority-activity',
   execution: {
     kind: 'standalone-activity',
-    targetId: 'catalog',
+    workspaceId: 'catalog',
     namespace: 'catalog-demo',
     taskQueue: 'catalog-queue',
     activityType: 'priorityActivity',
@@ -78,7 +78,7 @@ describe('OSS WorkbenchHost', () => {
       {
         kind: 'workflow',
         target: {
-          targetId: 'catalog',
+          workspaceId: 'catalog',
           namespace: 'catalog-demo',
           taskQueue: 'catalog-queue',
         },
@@ -96,7 +96,7 @@ describe('OSS WorkbenchHost', () => {
         kind: 'workflow',
         attempt: { attemptId: 'attempt-1', executionId: 'order-1' },
         target: {
-          targetId: 'catalog',
+          workspaceId: 'catalog',
           namespace: 'catalog-demo',
           taskQueue: 'catalog-queue',
         },
@@ -155,7 +155,7 @@ describe('OSS WorkbenchHost', () => {
     expect(launch).toHaveBeenCalledWith(
       expect.objectContaining({
         target: {
-          targetId: 'catalog',
+          workspaceId: 'catalog',
           namespace: 'catalog-demo',
           taskQueue: 'catalog-queue',
         },
@@ -305,7 +305,7 @@ describe('OSS WorkbenchHost', () => {
         kind: 'workflow',
         attempt: { attemptId: 'attempt-1', executionId: 'order-1' },
         target: {
-          targetId: 'catalog',
+          workspaceId: 'catalog',
           namespace: 'catalog-demo',
           taskQueue: 'catalog-queue',
         },
@@ -465,7 +465,7 @@ describe('OSS WorkbenchHost', () => {
   });
 
   it('reports a missing workflow poller as advisory readiness', async () => {
-    const checkWorker = vi.fn().mockResolvedValue(false);
+    const checkWorker = vi.fn().mockResolvedValue('none');
     const host = assembleWorkbenchHost({
       descriptors: [workflowDescriptor],
       launch: vi.fn(),
@@ -492,12 +492,32 @@ describe('OSS WorkbenchHost', () => {
     );
   });
 
+  it('marks a serverless worker as ready', async () => {
+    const host = assembleWorkbenchHost({
+      descriptors: [workflowDescriptor],
+      launch: vi.fn(),
+      checkWorker: vi.fn().mockResolvedValue('serverless'),
+      checkNexusEndpoint: vi.fn(),
+      createEvidenceHref: vi.fn(),
+    });
+
+    await expect(host.checkReadiness('order-lifecycle')).resolves.toEqual([
+      {
+        kind: 'worker',
+        required: false,
+        state: 'ready',
+        taskQueueType: 1,
+        serverless: true,
+      },
+    ]);
+  });
+
   it('checks a required Nexus endpoint separately from its advisory worker', async () => {
     const checkNexusEndpoint = vi.fn().mockResolvedValue(false);
     const host = assembleWorkbenchHost({
       descriptors: [nexusDescriptor],
       launch: vi.fn(),
-      checkWorker: vi.fn().mockResolvedValue(true),
+      checkWorker: vi.fn().mockResolvedValue('polling'),
       checkNexusEndpoint,
       createEvidenceHref: vi.fn(),
     });
@@ -542,7 +562,7 @@ describe('OSS WorkbenchHost', () => {
       kind: 'workflow' as const,
       attempt: { attemptId: 'attempt-observe', executionId: 'workflow-1' },
       target: {
-        targetId: 'catalog',
+        workspaceId: 'catalog',
         namespace: 'catalog-demo',
         taskQueue: 'catalog-queue',
       },
@@ -587,7 +607,7 @@ describe('OSS WorkbenchHost', () => {
               executionId: 'workflow-forged',
             },
             target: {
-              targetId: 'catalog',
+              workspaceId: 'catalog',
               namespace: 'other-namespace',
               taskQueue: 'catalog-queue',
             },
