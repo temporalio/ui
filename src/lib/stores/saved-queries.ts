@@ -28,6 +28,7 @@ export type SavedQuery = {
   disabled?: boolean;
   active?: boolean;
   type?: string;
+  tooltip?: string;
 };
 
 const getToday = () => {
@@ -53,8 +54,9 @@ export const DEFAULT_WORKFLOW_SYSTEM_VIEW: SavedQuery = {
 
 const TASK_FAILURES_VIEW: SavedQuery = {
   id: 'task-failures',
-  name: 'Failures',
+  name: 'Task Failures',
   query: TASK_FAILURES_QUERY,
+  tooltip: 'Running workflows with failed or timed-out workflow tasks',
   Icon: IconHappyLappy,
   type: 'system',
 };
