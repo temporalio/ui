@@ -527,11 +527,13 @@
 />
 
 {#snippet queryButton(view: SavedQuery)}
+  {@const label =
+    view.count != undefined ? `${view.name} • ${view.count}` : view.name}
   <Tooltip
-    text={view.count != undefined ? `${view.name} • ${view.count}` : view.name}
+    text={view.tooltip ? `${label} — ${view.tooltip}` : label}
     top
     usePortal
-    tooltipClass="max-w-[280px] xl:hidden"
+    tooltipClass={view.tooltip ? 'max-w-[280px]' : 'max-w-[280px] xl:hidden'}
   >
     <Button
       variant="ghost"
